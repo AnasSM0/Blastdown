@@ -121,7 +121,20 @@ const config: ExpoConfig = {
         enableBackgroundPlayback: false,
       },
     ],
-    "expo-font",
+    [
+      "expo-font",
+      // Built in, not loaded at start: the first screen is measured before a
+      // loaded font arrives, and its labels then lose their last word.
+      {
+        fonts: [
+          "./node_modules/@expo-google-fonts/geist/400Regular/Geist_400Regular.ttf",
+          "./node_modules/@expo-google-fonts/geist/600SemiBold/Geist_600SemiBold.ttf",
+          "./node_modules/@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf",
+          "./node_modules/@expo-google-fonts/jetbrains-mono/600SemiBold/JetBrainsMono_600SemiBold.ttf",
+          "./node_modules/@expo-google-fonts/jetbrains-mono/700Bold/JetBrainsMono_700Bold.ttf",
+        ],
+      },
+    ],
     "expo-status-bar",
     [
       "expo-splash-screen",

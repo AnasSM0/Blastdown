@@ -8,7 +8,10 @@ import { JetBrainsMono_600SemiBold } from "@expo-google-fonts/jetbrains-mono/600
 import { JetBrainsMono_700Bold } from "@expo-google-fonts/jetbrains-mono/700Bold";
 import { useFonts } from "expo-font";
 
-/** Loads the approved font faces (Geist + JetBrains Mono, both SIL OFL — see
+/** The same faces are built into the Android app (`expo-font` in app.config.ts),
+ *  where they are ready for the first screen and this call has nothing to do.
+ *
+ *  Loads the approved font faces (Geist + JetBrains Mono, both SIL OFL — see
  *  assets/licenses). Returns whether they have loaded. The caller renders
  *  immediately regardless: until a face loads, or if loading fails, React
  *  Native draws the system fallback for that family name, so startup is never

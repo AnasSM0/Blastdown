@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, Text } from "react-native";
 
 import { useTheme } from "../../ui/ThemeProvider";
-import { fonts } from "../../ui/theme";
 import { getTimerVisualState } from "../../ui/timerStates";
 import { getPulseConfig } from "../../ui/timerPulse";
 import { getBadgeVisual } from "./timerBadgeStyle";
@@ -144,7 +143,6 @@ const styles = StyleSheet.create({
   },
   digit: {
     fontSize: 14,
-    fontFamily: fonts.monoBold,
     fontWeight: "700",
     includeFontPadding: false,
     fontVariant: ["tabular-nums"],
