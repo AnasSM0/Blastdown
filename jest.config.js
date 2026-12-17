@@ -9,7 +9,15 @@ module.exports = {
   // loading under test. The resolver is shipped by worklets for exactly this
   // and only strips `.native` for its own package.
   resolver: "react-native-worklets/jest/resolver.js",
-  testPathIgnorePatterns: ["/node_modules/", "/.expo/"],
+  // `.local/` holds other worktrees and `blastdown/` an untracked second checkout.
+  // Their copies of these suites test different code.
+  testPathIgnorePatterns: [
+    "/node_modules/",
+    "/.expo/",
+    "<rootDir>/.local/",
+    "<rootDir>/blastdown/",
+  ],
+  modulePathIgnorePatterns: ["<rootDir>/.local/", "<rootDir>/blastdown/"],
   collectCoverageFrom: ["src/**/*.{ts,tsx}", "!src/**/*.d.ts"],
   // Shuffle test order within each file so no test can quietly come to depend on
   // another running first. Jest prints the seed, and `--seed=<n>` replays it.
