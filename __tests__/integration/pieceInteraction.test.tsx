@@ -6,6 +6,7 @@ import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-han
 import { GameScreenContent } from "../../app/game";
 import { createInitialGameState } from "../../src/domain/game";
 import type { GameState } from "../../src/domain/gameTypes";
+import { RETURN_TOTAL_MS } from "../../src/ui/pieceInteraction";
 
 const NOW = 1_752_800_000_000;
 
@@ -58,7 +59,7 @@ describe("piece drag interaction lifecycle", () => {
     await fireEvent.press(view.getByTestId("tray-piece-hand-0-1"));
     expect(view.getByTestId("tray-piece-hand-0-1").props.accessibilityState?.selected).toBe(true);
 
-    await act(() => jest.advanceTimersByTime(180));
+    await act(() => jest.advanceTimersByTime(RETURN_TOTAL_MS + 40));
     expect(view.queryByTestId("drag-ghost")).toBeNull();
   });
 

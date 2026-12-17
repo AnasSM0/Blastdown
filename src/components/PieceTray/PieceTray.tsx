@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Animated, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 import { HAND_SIZE } from "../../config/balance";
@@ -19,7 +19,9 @@ import {
   PICKUP_LIFT_PX,
   PICKUP_MS,
   PICKUP_SCALE,
+  REFILL_POP_SIZES,
   refillPlanForSlot,
+  sizeRange,
   trayMetrics,
   type TrayMetrics,
 } from "../../ui/pieceInteraction";
@@ -56,6 +58,8 @@ type PieceTrayProps = {
 
 /** Finger travel before a press becomes a drag; below this a tap selects. */
 const DRAG_ACTIVATION_DISTANCE = 8;
+
+const POP = sizeRange(REFILL_POP_SIZES);
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -268,6 +272,7 @@ function TraySlot({
       Animated.timing(refill, {
         toValue: 1,
         duration: plan.durationMs,
+        easing: Easing.linear,
         useNativeDriver: true,
       }),
     ]);
@@ -331,12 +336,8 @@ function TraySlot({
   const refillStyle = reducedMotion
     ? undefined
     : {
-        opacity: refill,
-        transform: [
-          {
-            translateY: refill.interpolate({ inputRange: [0, 1], outputRange: [4, 0] }),
-          },
-        ],
+        opacity: refill.interpolate({ inputRange: [0, 0.05, 1], outputRange: [0, 1, 1] }),
+        transform: [{ scale: refill.interpolate(POP) }],
       };
   const wrappedSlot = (
     <Animated.View style={refillStyle} testID={`tray-refill-${slotIndex}`}>

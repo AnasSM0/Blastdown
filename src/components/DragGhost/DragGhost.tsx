@@ -1,5 +1,5 @@
-import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { Animated, Easing, StyleSheet, View } from "react-native";
 
 import { getShapeById } from "../../domain/shapes";
 import { cellRadius, spacing } from "../../ui/theme";
@@ -12,16 +12,29 @@ import { FuseMark } from "../FuseMark";
 import {
   DRAG_GHOST_INVALID_OPACITY,
   DRAG_GHOST_OPACITY,
-  INVALID_RETURN_MS,
-  PICKUP_SCALE,
+  LEAN_LIMIT,
+  LIFT_SCALES,
+  RETURN_GLIDE_MS,
+  RETURN_SHAKE_AT_MS,
+  RETURN_SHAKE_MS,
   dragLiftForCell,
+  nextLean,
+  returnShake,
+  type Lean,
 } from "../../ui/pieceInteraction";
 
 const GUTTER = spacing.gridGutter;
+const SHADOW = "#0a0307";
+const SHADOW_OPACITY = 0.3;
+const TRAY_SIZE = LIFT_SCALES[0][1];
+const UPRIGHT: Lean = { speed: 0, lean: 0 };
+const SHAKE_STEPS = Array.from({ length: 21 }, (_, index) => index / 20);
 
 export type DragGhostHandle = {
-  /** Move the ghost so it floats above the given window-space finger point. */
-  moveTo: (x: number, y: number) => void;
+  /** Move the ghost so it floats above the given window-space finger point.
+   *  Over the board that point is snapped to a cell; `fingerX` is where the
+   *  finger really is, which is what the piece leans by. */
+  moveTo: (x: number, y: number, fingerX?: number) => void;
 };
 
 type DragGhostProps = {
@@ -65,20 +78,80 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
 ) {
   const theme = useTheme();
   const [pos] = useState(() => new Animated.ValueXY({ x: initialX, y: initialY }));
-  const [opacity] = useState(() => new Animated.Value(1));
-  // Rest at the small lift scale while motion is allowed so the piece reads as
-  // picked up the instant the drag begins; reduced motion rests at 1 (no lift).
-  const [scale] = useState(() => new Animated.Value(reducedMotion ? 1 : PICKUP_SCALE));
+  // Starts at tray size while motion is allowed and grows into the hand; reduced
+  // motion shows the full size at once.
+  const [scale] = useState(() => new Animated.Value(reducedMotion ? 1 : TRAY_SIZE));
+  const [lean] = useState(() => new Animated.Value(0));
+  const [shake] = useState(() => new Animated.Value(0));
+  const heldRef = useRef(UPRIGHT);
+  const fingerRef = useRef(initialX);
+  const frameRef = useRef<number | null>(null);
+
+  // Runs only while the piece leans, and stops once it stands up again.
+  const leanOn = useCallback(() => {
+    if (frameRef.current !== null) {
+      return;
+    }
+    const step = () => {
+      const next = nextLean(heldRef.current);
+      const still = Math.abs(next.lean) < 0.002 && Math.abs(next.speed) < 0.2;
+      heldRef.current = still ? UPRIGHT : next;
+      lean.setValue(heldRef.current.lean);
+      frameRef.current = still ? null : requestAnimationFrame(step);
+    };
+    frameRef.current = requestAnimationFrame(step);
+  }, [lean]);
+  useEffect(
+    () => () => {
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (reducedMotion) {
+      return;
+    }
+    const animation = Animated.sequence(
+      LIFT_SCALES.slice(1).map(([at, size], index) =>
+        Animated.timing(scale, {
+          toValue: size,
+          duration: at - LIFT_SCALES[index][0],
+          easing: Easing.linear,
+          useNativeDriver: true,
+        }),
+      ),
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [reducedMotion, scale]);
 
   useImperativeHandle(
     ref,
     () => ({
       // Position is pushed straight into the native-backed value — no setState,
       // so following the finger costs zero React renders.
-      moveTo: (x: number, y: number) => pos.setValue({ x, y }),
+      moveTo: (x: number, y: number, fingerX = x) => {
+        pos.setValue({ x, y });
+        if (!reducedMotion) {
+          const { speed, lean: leaning } = heldRef.current;
+          heldRef.current = { speed: speed + fingerX - fingerRef.current, lean: leaning };
+          leanOn();
+        }
+        fingerRef.current = fingerX;
+      },
     }),
-    [pos],
+    [leanOn, pos, reducedMotion],
   );
+
+  const shape = getShapeById(shapeId);
+  const maxRow = Math.max(0, ...(shape?.cells ?? []).map((cell) => cell.row));
+  const maxColumn = Math.max(0, ...(shape?.cells ?? []).map((cell) => cell.column));
+  const pitch = cellSize + GUTTER;
+  const width = (maxColumn + 1) * pitch - GUTTER;
+  const height = (maxRow + 1) * pitch - GUTTER;
 
   useEffect(() => {
     if (!returning) {
@@ -88,22 +161,23 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
       onReturnComplete?.();
       return;
     }
-    // Invalid/cancelled drop: glide back to the pick-up point (its original tray
-    // slot) while fading and shrinking, then clear. Short and deterministic.
+    // Invalid/cancelled drop: glide back to the slot it came from, shrink to tray
+    // size and shake there, then clear. The piece hangs above its anchor, so the
+    // anchor ends below the slot by as much.
+    const hang = (visualLift + height / 2) * TRAY_SIZE;
+    const glide = {
+      duration: RETURN_GLIDE_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    };
     const animation = Animated.parallel([
-      Animated.timing(pos, {
-        toValue: { x: initialX, y: initialY },
-        duration: INVALID_RETURN_MS,
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacity, {
-        toValue: 0,
-        duration: INVALID_RETURN_MS,
-        useNativeDriver: true,
-      }),
-      Animated.timing(scale, {
-        toValue: 0.85,
-        duration: INVALID_RETURN_MS,
+      Animated.timing(pos, { ...glide, toValue: { x: initialX, y: initialY + hang } }),
+      Animated.timing(scale, { ...glide, toValue: TRAY_SIZE }),
+      Animated.timing(shake, {
+        toValue: 1,
+        delay: RETURN_SHAKE_AT_MS,
+        duration: RETURN_SHAKE_MS,
+        easing: Easing.linear,
         useNativeDriver: true,
       }),
     ]);
@@ -113,9 +187,19 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
       }
     });
     return () => animation.stop();
-  }, [returning, reducedMotion, pos, opacity, scale, initialX, initialY, onReturnComplete]);
+  }, [
+    returning,
+    reducedMotion,
+    pos,
+    scale,
+    shake,
+    initialX,
+    initialY,
+    visualLift,
+    height,
+    onReturnComplete,
+  ]);
 
-  const shape = getShapeById(shapeId);
   if (!shape) {
     return null;
   }
@@ -127,12 +211,6 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
     ...blockSurface(theme, accent, "tray"),
     opacity: valid ? DRAG_GHOST_OPACITY : DRAG_GHOST_INVALID_OPACITY,
   };
-  const maxRow = Math.max(...shape.cells.map((cell) => cell.row));
-  const maxColumn = Math.max(...shape.cells.map((cell) => cell.column));
-  const pitch = cellSize + GUTTER;
-  const width = (maxColumn + 1) * pitch - GUTTER;
-  const height = (maxRow + 1) * pitch - GUTTER;
-
   // The anchor is a zero-size point translated to the finger; the piece is drawn
   // offset up-and-left from it (centered horizontally, floated above). Position
   // MUST be a transform so it can ride the native driver (top/left cannot), so a
@@ -143,14 +221,28 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
   const transform = reducedMotion
     ? pos.getTranslateTransform()
     : [...pos.getTranslateTransform(), { scale }];
+  const ownMotion = reducedMotion
+    ? null
+    : {
+        transform: [
+          {
+            translateX: shake.interpolate({
+              inputRange: SHAKE_STEPS,
+              outputRange: SHAKE_STEPS.map(returnShake),
+            }),
+          },
+          {
+            rotate: lean.interpolate({
+              inputRange: [-LEAN_LIMIT, LEAN_LIMIT],
+              outputRange: [`${-LEAN_LIMIT}rad`, `${LEAN_LIMIT}rad`],
+            }),
+          },
+        ],
+      };
 
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={[styles.anchor, { opacity, transform }]}
-      testID="drag-ghost"
-    >
-      <Animated.View
+    <Animated.View pointerEvents="none" style={[styles.anchor, { transform }]} testID="drag-ghost">
+      <View
         style={{
           position: "absolute",
           left: -width / 2,
@@ -159,38 +251,58 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
           height,
         }}
       >
-        {shape.cells.map((cell, index) => (
-          <Animated.View
-            key={`${cell.row}-${cell.column}`}
-            style={[
-              styles.cell,
-              {
-                width: cellSize,
-                height: cellSize,
-                top: cell.row * pitch,
-                left: cell.column * pitch,
-              },
-            ]}
-            testID={`drag-ghost-cell-${cell.row}-${cell.column}`}
-          >
-            <View style={styles.block}>
-              <BlockSurface size={cellSize} surface={block} sprite={blockSprite(colorId)} />
-            </View>
-            {valid ? null : (
-              <View
-                style={[
-                  styles.badEdge,
-                  { borderRadius: cellRadius(cellSize), borderColor: theme.onSurfaceVariant },
-                ]}
-                testID={`drag-ghost-bad-${cell.row}-${cell.column}`}
-              />
-            )}
-            {index === 0 && fuseCountdown !== undefined ? (
-              <FuseMark cellSize={cellSize} countdown={fuseCountdown} />
-            ) : null}
-          </Animated.View>
-        ))}
-      </Animated.View>
+        <View style={styles.shadow} testID="drag-ghost-shadow">
+          {shape.cells.map((cell) => (
+            <View
+              key={`${cell.row}-${cell.column}`}
+              style={[
+                styles.cell,
+                {
+                  width: cellSize,
+                  height: cellSize,
+                  top: cell.row * pitch,
+                  left: cell.column * pitch,
+                  borderRadius: cellRadius(cellSize),
+                  backgroundColor: SHADOW,
+                },
+              ]}
+            />
+          ))}
+        </View>
+        <Animated.View style={[styles.piece, ownMotion]} testID="drag-ghost-piece">
+          {shape.cells.map((cell, index) => (
+            <Animated.View
+              key={`${cell.row}-${cell.column}`}
+              style={[
+                styles.cell,
+                {
+                  width: cellSize,
+                  height: cellSize,
+                  top: cell.row * pitch,
+                  left: cell.column * pitch,
+                },
+              ]}
+              testID={`drag-ghost-cell-${cell.row}-${cell.column}`}
+            >
+              <View style={styles.block}>
+                <BlockSurface size={cellSize} surface={block} sprite={blockSprite(colorId)} />
+              </View>
+              {valid ? null : (
+                <View
+                  style={[
+                    styles.badEdge,
+                    { borderRadius: cellRadius(cellSize), borderColor: theme.onSurfaceVariant },
+                  ]}
+                  testID={`drag-ghost-bad-${cell.row}-${cell.column}`}
+                />
+              )}
+              {index === 0 && fuseCountdown !== undefined ? (
+                <FuseMark cellSize={cellSize} countdown={fuseCountdown} />
+              ) : null}
+            </Animated.View>
+          ))}
+        </Animated.View>
+      </View>
     </Animated.View>
   );
 });
@@ -206,6 +318,16 @@ const styles = StyleSheet.create({
     position: "absolute",
     alignItems: "center",
     justifyContent: "center",
+  },
+  shadow: {
+    position: "absolute",
+    top: 10,
+    left: 4,
+    opacity: SHADOW_OPACITY,
+  },
+  piece: {
+    width: "100%",
+    height: "100%",
   },
   block: {
     position: "absolute",

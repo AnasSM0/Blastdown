@@ -191,7 +191,7 @@ function GameBoardImpl(
       ? (contentSize - (columns - 1) * spacing.gridGutter) / columns
       : 0;
   const contentSpan = columns > 0 ? columns * cellSize + (columns - 1) * spacing.gridGutter : 0;
-  const preClear = useMemo(() => preClearVisual(theme), [theme]);
+  const preClear = useMemo(() => preClearVisual(theme, previewColorId), [previewColorId, theme]);
 
   useEffect(() => {
     if (cellSize > 0) {

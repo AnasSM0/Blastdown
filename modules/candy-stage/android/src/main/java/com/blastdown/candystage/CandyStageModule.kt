@@ -29,6 +29,7 @@ class CandyStageModule : Module() {
 
     View(CandyStageView::class) {
       Prop("session") { view: CandyStageView, session: Int -> view.keepOnly(session) }
+      Prop("ready") { view: CandyStageView, cells: IntArray -> view.tremble(cells) }
       Prop("scene") { view: CandyStageView, scene: EncodedScene? -> scene?.let(view::play) }
     }
   }

@@ -1,12 +1,14 @@
 import {
   DRAG_GHOST_INVALID_OPACITY,
   DRAG_GHOST_OPACITY,
-  INVALID_RETURN_MS,
+  INVALID_PREVIEW_MS,
+  RETURN_TOTAL_MS,
   PICKUP_LIFT_PX,
   PICKUP_MS,
   PICKUP_SCALE,
   PLACEMENT_SETTLE_MS,
-  REFILL_TOTAL_MS,
+  REFILL_POP_MS,
+  REFILL_POP_SIZES,
   dragLiftForCell,
   placementSettlePlan,
   refillPlanForSlot,
@@ -34,11 +36,12 @@ describe("piece interaction presentation contract", () => {
     expect(PICKUP_MS).toBe(120);
     expect(DRAG_GHOST_OPACITY).toBeCloseTo(0.85);
     expect(DRAG_GHOST_INVALID_OPACITY).toBeCloseTo(0.4);
-    expect(INVALID_RETURN_MS).toBe(180);
+    expect(INVALID_PREVIEW_MS).toBe(180);
+    expect(RETURN_TOTAL_MS).toBeLessThanOrEqual(400);
     expect(PLACEMENT_SETTLE_MS).toBeGreaterThanOrEqual(180);
     expect(PLACEMENT_SETTLE_MS).toBeLessThanOrEqual(220);
-    expect(REFILL_TOTAL_MS).toBeGreaterThanOrEqual(200);
-    expect(REFILL_TOTAL_MS).toBeLessThanOrEqual(300);
+    expect(REFILL_POP_MS).toBeGreaterThanOrEqual(200);
+    expect(REFILL_POP_MS).toBeLessThanOrEqual(300);
   });
 
   it.each([
@@ -75,13 +78,14 @@ describe("piece interaction presentation contract", () => {
     expect(placementSettlePlan(cells, true).every((step) => step.delayMs === 0)).toBe(true);
   });
 
-  it("uses a restrained nonblocking refill stagger and removes it for reduced motion", () => {
+  it("pops new pieces in one after another and shows them at once under reduced motion", () => {
     expect([0, 1, 2].map((slot) => refillPlanForSlot(slot, false))).toEqual([
-      { delayMs: 0, durationMs: REFILL_TOTAL_MS },
-      { delayMs: 36, durationMs: REFILL_TOTAL_MS - 36 },
-      { delayMs: 72, durationMs: REFILL_TOTAL_MS - 72 },
+      { delayMs: 0, durationMs: REFILL_POP_MS },
+      { delayMs: 55, durationMs: REFILL_POP_MS },
+      { delayMs: 110, durationMs: REFILL_POP_MS },
     ]);
     expect(refillPlanForSlot(2, true)).toEqual({ delayMs: 0, durationMs: 0 });
+    expect(REFILL_POP_SIZES.map(([, size]) => size)).toEqual([0, 1.16, 0.95, 1]);
   });
 });
 

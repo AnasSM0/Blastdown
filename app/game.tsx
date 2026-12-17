@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 
 import { BOARD_CONTENT_INSET } from "../src/components/GameBoard";
 import { BoardImpulseFrame } from "../src/components/BoardImpulseFrame";
+import { ComboHeat } from "../src/components/ComboHeat";
 import { CandyStage, HAS_CANDY_STAGE } from "../src/components/effects/CandyStage";
 import { EffectStack } from "../src/components/effects/EffectStack";
 import { PraiseOverlay } from "../src/components/PraiseOverlay";
@@ -71,7 +72,7 @@ import { spacing } from "../src/ui/theme";
 import { useTheme } from "../src/ui/ThemeProvider";
 import { resolveDangerState } from "../src/ui/dangerState";
 import { resolveScoreImpactForTurn } from "../src/ui/scoreImpact";
-import { INVALID_RETURN_MS, dragLiftForCell } from "../src/ui/pieceInteraction";
+import { INVALID_PREVIEW_MS, dragLiftForCell } from "../src/ui/pieceInteraction";
 
 type DragState = {
   id: number;
@@ -171,6 +172,24 @@ export function computeBoardSide(content: { width: number; height: number }): nu
 }
 
 const NO_EVENTS: readonly GameEvent[] = [];
+const NO_CELLS: readonly number[] = [];
+
+/** Cells with a block on them in these lines, counted row by row. */
+function blocksInLines(
+  grid: GameController["state"]["grid"],
+  { rows, columns }: { rows: readonly number[]; columns: readonly number[] },
+): readonly number[] {
+  if (rows.length + columns.length === 0) {
+    return NO_CELLS;
+  }
+  return grid.flatMap((line, row) =>
+    line.flatMap((cell, column) =>
+      cell.kind !== "empty" && (rows.includes(row) || columns.includes(column))
+        ? [row * line.length + column]
+        : [],
+    ),
+  );
+}
 const resolvedFlush = (): Promise<void> => Promise.resolve();
 
 /** Presentational gameplay screen over a supplied controller. Holds no
@@ -372,7 +391,15 @@ export function GameView({
     [dragPreview, tapPreview],
   );
 
-  const previewColorId = state.hand.find((piece) => piece.handId === selectedHandId)?.colorId;
+  const previewColorId = dragPreview
+    ? drag?.colorId
+    : state.hand.find((piece) => piece.handId === selectedHandId)?.colorId;
+  // The blocks that would clear if the piece were let go here. The stage makes
+  // them tremble.
+  const ready = useMemo(
+    () => (onStage && preview?.valid ? blocksInLines(state.grid, preview.clear) : NO_CELLS),
+    [onStage, preview, state.grid],
+  );
 
   // Per-empty-cell anchor validity for the selected piece, for the board's
   // accessibility placement hints. Reuses the domain's own read-only preview
@@ -445,7 +472,7 @@ export function GameView({
         invalidPreviewTimerRef.current = setTimeout(() => {
           invalidPreviewTimerRef.current = null;
           setPreviewOrigin(null);
-        }, INVALID_RETURN_MS);
+        }, INVALID_PREVIEW_MS);
         feedback.emit("invalidPlacement");
         track({ name: "piece_rejected" });
       }
@@ -577,7 +604,7 @@ export function GameView({
       const snappedPoint = origin
         ? ghostPointForOrigin(activeDrag.shapeId, origin, activeDrag.visualLift)
         : null;
-      ghostRef.current?.moveTo(snappedPoint?.x ?? point.x, snappedPoint?.y ?? point.y);
+      ghostRef.current?.moveTo(snappedPoint?.x ?? point.x, snappedPoint?.y ?? point.y, point.x);
       const changed =
         (origin === null) !== (last === null) ||
         (origin !== null &&
@@ -920,6 +947,7 @@ export function GameView({
                       onStarted={animator.startedDrawing}
                     />
                   ) : null}
+                  <ComboHeat combo={state.combo} reducedMotion={reducedMotion} />
                 </BoardImpulseFrame>
                 {activePraise ? (
                   <PraiseOverlay
@@ -981,7 +1009,9 @@ export function GameView({
             />
           </View>
         </View>
-        {onStage ? <CandyStage scene={scene} session={controller.sessionGeneration} /> : null}
+        {onStage ? (
+          <CandyStage scene={scene} session={controller.sessionGeneration} ready={ready} />
+        ) : null}
         {defuseConfirmOpen ? (
           <DefuseConfirmCard
             onConfirm={handleDefuseConfirm}

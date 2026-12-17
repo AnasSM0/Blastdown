@@ -21,6 +21,12 @@ describe("candy stage module", () => {
     expect(source("Scene")).toContain(`const val STRIDE = ${ACTOR_STRIDE}`);
   });
 
+  it("takes every value the app hands it", () => {
+    for (const prop of ["session", "scene", "ready"]) {
+      expect(source("CandyStageModule")).toContain(`Prop("${prop}")`);
+    }
+  });
+
   it("lists its pictures in the order the app numbers them", () => {
     const listed = [...source("Pictures").matchAll(/listOf\(([^)]*)\)/g)].map((match) =>
       [...match[1].matchAll(/"([^"]+)"/g)].map((name) => name[1]),

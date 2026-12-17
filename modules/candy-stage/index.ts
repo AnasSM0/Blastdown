@@ -9,6 +9,9 @@ export type CandyStageNativeProps = {
   scene: EncodedScene | null;
   /** The current run. Scenes of an earlier run stop at once. */
   session: number;
+  /** Cells that tremble because the held piece would clear them, counted row by
+   *  row. */
+  ready: readonly number[];
   style?: StyleProp<ViewStyle>;
 };
 

@@ -7,11 +7,16 @@ import { encodeScene, type CandyScene } from "../../ui/effects/candy";
 /** Whether this build has the native stage. Without it the older layers draw. */
 export const HAS_CANDY_STAGE = CandyStageNative !== null;
 
-type CandyStageProps = { scene: CandyScene | null; session: number };
+type CandyStageProps = {
+  scene: CandyScene | null;
+  session: number;
+  /** Cells that would clear if the held piece were let go now. */
+  ready: readonly number[];
+};
 
 /** Lies over the whole game screen, so points can fly from the board to the
  *  score. Never takes a touch. */
-export function CandyStage({ scene, session }: CandyStageProps) {
+export function CandyStage({ scene, session, ready }: CandyStageProps) {
   const encoded = useMemo(() => (scene ? encodeScene(scene) : null), [scene]);
   if (!CandyStageNative) {
     return null;
@@ -19,7 +24,12 @@ export function CandyStage({ scene, session }: CandyStageProps) {
   const words = scene?.words.map((word) => word.lines.map((line) => line.text).join(" "));
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <CandyStageNative scene={encoded} session={session} style={StyleSheet.absoluteFill} />
+      <CandyStageNative
+        scene={encoded}
+        session={session}
+        ready={ready}
+        style={StyleSheet.absoluteFill}
+      />
       {/* The stage paints its words, so a screen reader gets them from here. */}
       <Text accessibilityLiveRegion="polite" style={styles.spoken} testID="candy-words">
         {words?.join(". ") ?? ""}

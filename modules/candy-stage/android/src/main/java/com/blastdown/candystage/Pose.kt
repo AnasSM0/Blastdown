@@ -45,6 +45,11 @@ internal class Pose {
     }
   }
 
+  /** A block in a line that is about to clear cannot keep still. */
+  fun tremble(row: Int, column: Int, clock: Float) {
+    y += sin(clock / 70 + column * 0.9f + row) * 1.1f
+  }
+
   fun applyTo(view: View, unit: Float) {
     view.translationX = x * unit
     view.translationY = y * unit

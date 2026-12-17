@@ -7,13 +7,63 @@ export const PICKUP_MS = 120;
 /** The held piece looks solid over a good landing and faded over a bad one. */
 export const DRAG_GHOST_OPACITY = 0.85;
 export const DRAG_GHOST_INVALID_OPACITY = 0.4;
-export const INVALID_RETURN_MS = 180;
+/** How long the board shows where a tapped piece does not fit. */
+export const INVALID_PREVIEW_MS = 180;
 export const PLACEMENT_START_SCALE = 0.85;
 export const PLACEMENT_SETTLE_MS = 200;
 export const PLACEMENT_CELL_STAGGER_MS = 18;
-export const REFILL_TOTAL_MS = 240;
-export const REFILL_SLOT_STAGGER_MS = 36;
+export const REFILL_SLOT_STAGGER_MS = 55;
 export const DRAG_HYSTERESIS_RATIO = 0.12;
+
+/** Moments in milliseconds and the size at each. */
+export type SizeCurve = readonly (readonly [at: number, size: number])[];
+
+/** A lifted piece grows from its tray size, a little past full, and settles. */
+export const LIFT_SCALES: SizeCurve = [
+  [0, 0.66],
+  [70, 1.12],
+  [140, 0.98],
+  [200, 1.03],
+];
+/** A new piece pops into its tray slot. */
+export const REFILL_POP_SIZES: SizeCurve = [
+  [0, 0],
+  [120, 1.16],
+  [200, 0.95],
+  [270, 1],
+];
+export const REFILL_POP_MS = 270;
+
+/** The size as a function of an animated value that runs from 0 to 1. */
+export function sizeRange(curve: SizeCurve): { inputRange: number[]; outputRange: number[] } {
+  const last = curve[curve.length - 1][0];
+  return {
+    inputRange: curve.map(([at]) => at / last),
+    outputRange: curve.map(([, size]) => size),
+  };
+}
+
+/** Radians. */
+export const LEAN_LIMIT = 0.2;
+export type Lean = { speed: number; lean: number };
+
+/** One frame of a held piece leaning into its sideways movement. `speed` is what
+ *  the finger has moved lately, in points. */
+export function nextLean({ speed, lean }: Lean): Lean {
+  const wanted = clamp(speed * 0.016, -LEAN_LIMIT, LEAN_LIMIT);
+  return { speed: speed * 0.84, lean: lean + (wanted - lean) * 0.22 };
+}
+
+/** A refused piece glides back, and shakes its head as it arrives. */
+export const RETURN_GLIDE_MS = 220;
+export const RETURN_SHAKE_AT_MS = 160;
+export const RETURN_SHAKE_MS = 200;
+export const RETURN_TOTAL_MS = RETURN_SHAKE_AT_MS + RETURN_SHAKE_MS;
+
+/** How far the piece stands aside, in points, as the shake goes from 0 to 1. */
+export function returnShake(progress: number): number {
+  return Math.sin((progress * RETURN_SHAKE_MS) / 22) * 5 * (1 - progress);
+}
 
 const TRAY_MIN_SLOT = 58;
 const TRAY_MAX_SLOT = 72;
@@ -99,6 +149,5 @@ export function refillPlanForSlot(
   if (reducedMotion) {
     return { delayMs: 0, durationMs: 0 };
   }
-  const delayMs = Math.max(0, slot) * REFILL_SLOT_STAGGER_MS;
-  return { delayMs, durationMs: Math.max(0, REFILL_TOTAL_MS - delayMs) };
+  return { delayMs: Math.max(0, slot) * REFILL_SLOT_STAGGER_MS, durationMs: REFILL_POP_MS };
 }

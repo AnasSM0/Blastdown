@@ -47,6 +47,9 @@ class CandyStageView(context: Context, appContext: AppContext) :
   private val cells = arrayOfNulls<View>(CELLS)
   private val badges = arrayOfNulls<View>(CELLS)
   private val poses = Array(CELLS) { Pose() }
+  private var ready = IntArray(0)
+  /** The views have to be looked up again before the next frame. */
+  private var stale = false
 
   private var left0 = 0f
   private var top0 = 0f
@@ -81,6 +84,16 @@ class CandyStageView(context: Context, appContext: AppContext) :
     if (!Pictures.ready || !isAttachedToWindow) return
     if (scenes.size >= MAX_SCENES) scenes.removeAt(0)
     scenes += Scene(encoded)
+    stale = true
+    watch()
+    invalidate()
+  }
+
+  internal fun tremble(next: IntArray) {
+    if (next.isEmpty() && ready.isEmpty()) return
+    ready = next.filter { it in 0 until CELLS }.toIntArray()
+    if (!isAttachedToWindow) return
+    if (ready.isNotEmpty() && watched == null) stale = true
     watch()
     invalidate()
   }
@@ -125,12 +138,13 @@ class CandyStageView(context: Context, appContext: AppContext) :
     if (lastFrame != 0L) clock += min(now - lastFrame, MAX_STEP_MS).toFloat()
     lastFrame = now
 
-    if (scenes.any { it.begin < 0 }) {
+    if (stale) {
+      stale = false
       findViews()
       scenes.forEach { if (it.begin < 0) it.begin = clock }
     }
     scenes.removeAll { clock - it.begin >= it.life }
-    if (scenes.isEmpty()) {
+    if (scenes.isEmpty() && ready.isEmpty()) {
       finish()
       return true
     }
@@ -233,6 +247,7 @@ class CandyStageView(context: Context, appContext: AppContext) :
         if (t < nudge.kind.life) poses[nudge.cell].add(nudge, t)
       }
     }
+    for (cell in ready) poses[cell].tremble(cell / SIDE, cell % SIDE, clock)
     for (index in 0 until CELLS) {
       cells[index]?.let { poses[index].applyTo(it, unit) }
       badges[index]?.let { poses[index].applyTo(it, unit) }

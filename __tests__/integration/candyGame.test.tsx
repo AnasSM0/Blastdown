@@ -163,6 +163,16 @@ describe("the game with the candy stage", () => {
     expect(result.getByTestId("score-value").props.children).toBe("126");
   });
 
+  it("tells the stage which blocks are about to clear", async () => {
+    const { result } = await game(clearingState());
+    const ready = () => result.getByTestId("stage").props.ready;
+    expect(ready()).toEqual([]);
+    await fireEvent.press(result.getByTestId("tray-piece-h-clear"));
+    await fireEvent(result.getByTestId("cell-0-0"), "pressIn");
+    // The blocks of row 0; its empty first cell has nothing to move.
+    expect(ready()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+
   it("names the places the stage has to find", async () => {
     const { result } = await game(clearingState());
     const ids: string[] = [];
