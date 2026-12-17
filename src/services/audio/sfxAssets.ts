@@ -22,6 +22,7 @@ export const SFX_SOURCES: Record<SfxAssetName, number> = {
   freeze: require("../../../assets/audio/freeze.wav"),
   gameOver: require("../../../assets/audio/gameOver.wav"),
   newBest: require("../../../assets/audio/newBest.wav"),
+  star: require("../../../assets/audio/star.wav"),
   button: require("../../../assets/audio/button.wav"),
 };
 

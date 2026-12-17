@@ -21,6 +21,8 @@ export type SemanticFeedbackCue =
   | "rubbleCleared"
   | "gameOver"
   | "newBest"
+  | "bestPassed"
+  | "starReached"
   | "rewardFailure";
 
 /** One native haptic call per semantic event. Relative strength is expressed

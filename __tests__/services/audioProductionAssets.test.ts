@@ -97,6 +97,8 @@ const expectedCueAssets: Record<SemanticFeedbackCue, keyof typeof SFX_AUDIO_MANI
   rubbleCleared: "rubbleClear",
   gameOver: "gameOver",
   newBest: "newBest",
+  bestPassed: "newBest",
+  starReached: "star",
   rewardFailure: "invalid",
 };
 

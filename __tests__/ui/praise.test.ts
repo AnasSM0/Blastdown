@@ -55,6 +55,30 @@ describe("semantic praise resolver", () => {
     });
   });
 
+  it.each([
+    [{ kind: "star", stars: 1 }, "1 STAR!"],
+    [{ kind: "star", stars: 2 }, "2 STARS!"],
+    [{ kind: "star", stars: 3 }, "3 STARS!"],
+    [{ kind: "best" }, "NEW BEST!"],
+  ] as const)("names the goal %o", (goal, text) => {
+    expect(resolvePraiseForTurn([], identity, goal)).toMatchObject({
+      tier: 3,
+      text,
+      reason: "goal",
+    });
+    expect(resolvePraiseForTurn(lines(4), identity, goal)?.text).toBe(text);
+  });
+
+  it("keeps a last-second save ahead of a goal, and a calm defuse behind it", () => {
+    const defusedAt = (remainingTurns: number): GameEvent[] => [
+      ...lines(1),
+      { type: "pieceDefused", pieceId: "timed", bonus: 35, remainingTurns },
+    ];
+    const goal = { kind: "star", stars: 1 } as const;
+    expect(resolvePraiseForTurn(defusedAt(1), identity, goal)?.text).toBe("CLUTCH!");
+    expect(resolvePraiseForTurn(defusedAt(3), identity, goal)?.text).toBe("1 STAR!");
+  });
+
   it("never calls an ordinary clear DEFUSED and ignores non-outcomes", () => {
     expect(resolvePraiseForTurn(lines(1), identity)?.text).not.toContain("DEFUSE");
     expect(

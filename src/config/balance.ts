@@ -39,6 +39,10 @@ export const PIECE_COLOR_IDS = ["cyan", "purple", "amber"] as const;
 
 export const PLACEMENT_SCORE_PER_CELL = 1;
 
+/** Scores for one, two and three stars in a run. Display only: they change no
+ *  rule and no score. Provisional, set from simulated players (2026-12-17). */
+export const STAR_SCORES = [1_000, 3_000, 7_000] as const;
+
 export const LINE_CLEAR_SCORE = 100;
 
 export const MULTI_LINE_MULTIPLIERS: readonly {

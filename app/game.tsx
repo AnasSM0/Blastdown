@@ -45,6 +45,7 @@ import {
 } from "../src/hooks/useGameController";
 import { useEffectiveReducedMotion } from "../src/hooks/useEffectiveReducedMotion";
 import { useEventAnimator } from "../src/hooks/useEventAnimator";
+import { useRunGoal } from "../src/hooks/useRunGoal";
 import { usePraiseCelebration } from "../src/hooks/usePraiseCelebration";
 import { useGameAnalytics } from "../src/hooks/useGameAnalytics";
 import { useGameFeedback } from "../src/hooks/useGameFeedback";
@@ -188,11 +189,22 @@ export function GameView({
     grid: state.grid,
     reducedMotion,
   });
+  const { moment: goalMoment } = useRunGoal({
+    score: state.score,
+    best,
+    classic: state.startedOnClassicRules === true,
+    sessionGeneration: controller.sessionGeneration,
+    turn: state.turn,
+  });
   const {
     current: activePraise,
     complete: completePraise,
     reset: resetPraise,
-  } = usePraiseCelebration({ turn: state.turn, events: controller.lastEvents });
+  } = usePraiseCelebration({
+    turn: state.turn,
+    events: controller.lastEvents,
+    goal: goalMoment,
+  });
   // Turn-scoped gameplay analytics (placed/line/defused/explosion/rubble),
   // logged once per turn from the domain event stream.
   useGameAnalytics({ turn: state.turn, events: controller.lastEvents });
@@ -217,6 +229,7 @@ export function GameView({
     combo: state.combo,
     score: state.score,
     previousBest: best,
+    goal: goalMoment,
   });
   const beforeReward = useCallback(async () => {
     await flushActiveRun();

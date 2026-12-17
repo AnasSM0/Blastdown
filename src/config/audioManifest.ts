@@ -50,6 +50,7 @@ export const SFX_AUDIO_MANIFEST: Readonly<Record<SfxAssetName, SfxAssetDefinitio
   rubbleClear: sfx("rubbleClear.wav", 0.6, 70),
   gameOver: sfx("gameOver.wav", 0.72, 180),
   newBest: sfx("newBest.wav", 0.78, 180),
+  star: sfx("star.wav", 0.76, 180),
 };
 
 export const GAMEPLAY_MUSIC_MANIFEST = {

@@ -5,6 +5,7 @@ import type { GameEvent } from "../domain/events";
 import type { GameState } from "../domain/gameTypes";
 import { useAudioService } from "../services/audio/AudioServiceProvider";
 import { resolveTurnFeedback } from "../services/feedback";
+import type { GoalMoment } from "../ui/runGoal";
 import { useSettings } from "../state/SettingsProvider";
 import { useFeedback } from "./useFeedback";
 
@@ -30,6 +31,7 @@ export function useGameFeedback({
   combo,
   score,
   previousBest,
+  goal = null,
 }: {
   sessionGeneration: number;
   turn: number;
@@ -39,6 +41,7 @@ export function useGameFeedback({
   combo: number;
   score: number;
   previousBest: number;
+  goal?: GoalMoment | null;
 }) {
   const audio = useAudioService();
   const { emit, suspend, resume } = useFeedback();
@@ -60,6 +63,7 @@ export function useGameFeedback({
       events,
       combo,
       newBest: events.some((event) => event.type === "gameOver") && score > previousBest,
+      goal,
     });
     if (resolved) {
       emit(resolved.cue, {
@@ -67,7 +71,7 @@ export function useGameFeedback({
         semitones: resolved.semitones,
       });
     }
-  }, [combo, emit, events, previousBest, score, sessionGeneration, turn]);
+  }, [combo, emit, events, goal, previousBest, score, sessionGeneration, turn]);
 
   useEffect(() => {
     if (!loaded) return;

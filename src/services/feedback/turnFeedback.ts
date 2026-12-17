@@ -1,4 +1,5 @@
 import type { GameEvent } from "../../domain/events";
+import type { GoalMoment } from "../../ui/runGoal";
 import { feedbackSpec } from "./catalog";
 import type { ResolvedFeedback, SemanticFeedbackCue } from "./types";
 
@@ -8,6 +9,8 @@ export type TurnFeedbackInput = {
   events: readonly GameEvent[];
   combo: number;
   newBest: boolean;
+  /** A star or the best score passed on this turn. */
+  goal?: GoalMoment | null;
 };
 
 export function comboPitchSemitones(combo: number): number {
@@ -70,6 +73,7 @@ export function resolveTurnFeedback(input: TurnFeedbackInput): ResolvedFeedback 
 
   const resolvedClear = clearCue(clearedLines);
   if (resolvedClear) candidates.push(resolvedClear);
+  if (input.goal) candidates.push(input.goal.kind === "best" ? "bestPassed" : "starReached");
   if (hasGameOver) candidates.push(input.newBest ? "newBest" : "gameOver");
 
   const cue = candidates.sort((a, b) => feedbackSpec(b).priority - feedbackSpec(a).priority)[0];
