@@ -133,7 +133,7 @@ function MiniShape({
 
   return (
     <View style={{ width, height }}>
-      {shape.cells.map((cell, index) => (
+      {shape.cells.map((cell) => (
         <View
           key={`${cell.row}-${cell.column}`}
           style={[
@@ -149,12 +149,26 @@ function MiniShape({
             },
           ]}
           testID={`tray-mini-cell-${handId}-${cell.row}-${cell.column}`}
-        >
-          {index === 0 && fuseCountdown !== undefined ? (
-            <FuseMark cellSize={miniCell} countdown={fuseCountdown} />
-          ) : null}
-        </View>
+        />
       ))}
+      {/* Drawn after every cell: on a four-long piece the mark is wider than
+          its cell, and the next cell must not cover the number. */}
+      {fuseCountdown !== undefined ? (
+        <View
+          style={[
+            styles.fuseMark,
+            {
+              top: shape.cells[0].row * (miniCell + metrics.cellGap),
+              left: shape.cells[0].column * (miniCell + metrics.cellGap),
+              width: miniCell,
+              height: miniCell,
+            },
+          ]}
+          testID={`tray-fuse-${handId}`}
+        >
+          <FuseMark cellSize={miniCell} countdown={fuseCountdown} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -494,10 +508,13 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     opacity: 0.35,
   },
-  miniCell: {
+  fuseMark: {
     position: "absolute",
     alignItems: "center",
     justifyContent: "center",
+  },
+  miniCell: {
+    position: "absolute",
     borderWidth: 1,
     borderRadius: 2,
   },

@@ -1,4 +1,5 @@
 import { render, within } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 
 import { ComboIndicator } from "../../src/components/ComboIndicator";
 import { DragGhost } from "../../src/components/DragGhost";
@@ -24,7 +25,13 @@ describe("showing which pieces carry a fuse", () => {
     expect(marks).toHaveLength(1);
     // The first cell of this shape is its top row's second column.
     const cell = result.getByTestId("tray-mini-cell-hand-0-1-0-1", { includeHiddenElements: true });
-    expect(within(cell).getByText("6", { includeHiddenElements: true })).toBeTruthy();
+    const mark = result.getByTestId("tray-fuse-hand-0-1", { includeHiddenElements: true });
+    expect(within(mark).getByText("6", { includeHiddenElements: true })).toBeTruthy();
+    const { top, left, width, height } = StyleSheet.flatten(cell.props.style);
+    expect(StyleSheet.flatten(mark.props.style)).toMatchObject({ top, left, width, height });
+    // Last, so no neighbouring cell is painted over the number.
+    const siblings = mark.parent?.children ?? [];
+    expect(siblings[siblings.length - 1]).toBe(mark);
     expect(result.getByTestId("tray-piece-hand-0-1").props.accessibilityLabel).toBe(
       "purple lSmallMirrored piece with fuse, 6 moves",
     );

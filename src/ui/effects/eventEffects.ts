@@ -566,6 +566,8 @@ export function buildEffectPlan(
   let score = 0;
   let combo: number | null = null;
 
+  const placed = events.find((event) => event.type === "piecePlaced");
+
   for (const event of events) {
     switch (event.type) {
       case "linesCleared":
@@ -579,7 +581,14 @@ export function buildEffectPlan(
           // The piece is already gone from the post-turn grid, so its footprint
           // is read from the pre-turn one. Without it the effect has no target
           // and the layer falls back to the cleared lines.
-          cells: context.previousGrid ? cellsOfPiece(context.previousGrid, event.pieceId) : [],
+          // A piece defused on the turn it was placed is not there yet, so its
+          // own placement says where it is.
+          cells:
+            event.pieceId === placed?.pieceId
+              ? uniqueCells(placed.cells)
+              : context.previousGrid
+                ? cellsOfPiece(context.previousGrid, event.pieceId)
+                : [],
         });
         break;
       case "explosionStarted": {
