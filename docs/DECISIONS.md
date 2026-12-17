@@ -2350,3 +2350,36 @@ as bulky and cartoonish, so the whole screen changes together this time.
 
 Star targets start at 1,000, 3,000 and 7,000. They come from simulated players,
 not people, and are provisional.
+
+---
+
+## 2026-12-18 — Owner approves candy effects, drawn by our own Android view
+
+On 2026-12-17 the owner asked for much stronger effects, "like in Candy Crush".
+They judged nine moments on a private playable page and approved all of them:
+placing, one to three lines, a long combo, an early fuse clear, a last-second
+save, an explosion and a star. The plan is
+`docs/superpowers/plans/2026-12-18-v2-stage-2-candy-effects.md`.
+
+The page draws up to 320 moving pictures in one scene. React Native views were
+never tried at that count, and the Skia renderer stays out of the production
+build, so the effects are drawn by a small local module, `modules/candy-stage`:
+one plain Android canvas view above the board. It is our own code and adds no
+outside dependency. TypeScript decides everything in a scene
+(`src/ui/effects/candy/`); the view only plays it.
+
+- The older effects remain for reduced motion and for any build without the
+  module. iOS has no module yet and keeps the older effects.
+- The stage never takes touches. A piece can be placed while a scene plays.
+- Big words use Lilita One (SIL Open Font License 1.1). The owner approved the
+  font; its licence is in `assets/licenses/ART_LICENSES.md`.
+- The sound service no longer asks players whether they are playing. Each
+  question waits for Android's main thread, which is busy drawing the effect. It
+  held the score still for about 0.4 s around an explosion. The service now
+  works it out from each recording's length.
+
+Rules, score values, timers, the deal, dependencies, advertisements, consent and
+release settings do not change.
+
+Checked on the Android test emulator only. Smoothness on a real phone has not
+been measured. iOS has not been built.

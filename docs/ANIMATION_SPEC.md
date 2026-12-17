@@ -330,3 +330,29 @@ eye catches during ordinary play.
 
 Development builds only, and absent rather than disabled elsewhere. Access and
 the diagnostics readout are documented in `docs/CINEMATIC_PERFORMANCE.md`.
+
+## Candy stage (implemented, seen on the Android emulator, 2026-12-18)
+
+`modules/candy-stage` draws these on Android when motion is allowed. Reduced
+motion, iOS and builds without the module use the sections above. Exact values
+live in `src/ui/effects/candy/tiers.ts` and `src/ui/pieceInteraction.ts`; they
+are the ones approved on the private page. Change them there, not here.
+
+| Moment           | What happens                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| Pick up          | The piece pops from tray size past full size, casts a shadow and leans with sideways movement.                |
+| Ready line       | The line takes the held piece's colour and its blocks tremble.                                                |
+| Place            | The piece squashes as it lands and its neighbours hop away.                                                   |
+| Refused          | It stands up, glides to the middle of its slot in 220 ms and shakes there.                                    |
+| Clear            | Blocks swell, crack and burst outward from the placed piece. Shards, push and words grow with the lines.      |
+| Points           | Stars fly to the score. The number starts counting when the first one arrives and always ends exact.          |
+| Early fuse clear | DEFUSED or CLOSE ONE, with the clear.                                                                         |
+| Last-second save | The board dims and holds for 250 ms, then bursts. CLUTCH!                                                     |
+| Explosion        | The number turns to 0 and shakes for 430 ms, the piece bursts, rubble drops in. BOOM! After a clear it waits. |
+| Star             | The star grows over the board, shows its words and flies to its place in the goal row.                        |
+| Combo            | The board's edge glows, warmer with a longer combo.                                                           |
+| New pieces       | They pop into the tray one after another, 55 ms apart.                                                        |
+
+Limits: at most 320 pictures in a scene; no flashing; red is used only for a fuse
+at 1 and its explosion; nothing blocks touches; a newer word fades the older one
+out. A scene always leaves every block where the board says it is.

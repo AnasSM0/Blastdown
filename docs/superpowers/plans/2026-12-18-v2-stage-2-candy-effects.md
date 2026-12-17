@@ -42,8 +42,8 @@ Those of the stage 2 plan stay in force, with one change: "At most 40 particles 
 
 **Interfaces, produced:** `CANDY_SPRITES: readonly string[]`, whose index is the sprite number sent to the stage; `spriteIndex(name: string): number`; `CANDY_PIECES: readonly { x: number; y: number; w: number; h: number }[]` (six pieces, as shares of a block).
 
-- [ ] Tests: every name in `CANDY_SPRITES` has a PNG in the stage's assets and every PNG has a name; the font file and its licence text are there; the licence page names Lilita One with the SIL Open Font License.
-- [ ] Run; fails. Move the approved page's picture tool in, write the files, add the licence rows. Run; passes. Commit.
+- [x] Tests: every name in `CANDY_SPRITES` has a PNG in the stage's assets and every PNG has a name; the font file and its licence text are there; the licence page names Lilita One with the SIL Open Font License.
+- [x] Run; fails. Move the approved page's picture tool in, write the files, add the licence rows. Run; passes. Commit.
 
 ### Task 2: The planner
 
@@ -70,8 +70,8 @@ Timings per 1, 2, 3 and 4 or more lines, from the page:
 
 A save waits 250 ms. An explosion goes off at 430 ms.
 
-- [ ] Tests: each cleared cell has one swelling copy in its own colour, the block just placed included; cells break outward from the placed piece; counts follow the table; the same turn gives the same scene; no scene has more than 320 pictures, eight rows at once included; a save says CLUTCH!, dims the board and starts 250 ms later; every rubble cell made by an explosion is hidden and then dropped; a plain placement lands its own cells and nudges neighbours; words follow the page (NICE, GREAT, SUPER, AMAZING, UNREAL by combo; DOUBLE!; TRIPLE BLAST!; OVERLOAD!; DEFUSED; CLOSE ONE; DOUBLE DEFUSE; a star wins unless there was a save); a run event with no placement gives null; encoding keeps every field and shares equal tracks.
-- [ ] Run; fails. Implement. Run; passes. Commit.
+- [x] Tests: each cleared cell has one swelling copy in its own colour, the block just placed included; cells break outward from the placed piece; counts follow the table; the same turn gives the same scene; no scene has more than 320 pictures, eight rows at once included; a save says CLUTCH!, dims the board and starts 250 ms later; every rubble cell made by an explosion is hidden and then dropped; a plain placement lands its own cells and nudges neighbours; words follow the page (NICE, GREAT, SUPER, AMAZING, UNREAL by combo; DOUBLE!; TRIPLE BLAST!; OVERLOAD!; DEFUSED; CLOSE ONE; DOUBLE DEFUSE; a star wins unless there was a save); a run event with no placement gives null; encoding keeps every field and shares equal tracks.
+- [x] Run; fails. Implement. Run; passes. Commit.
 
 ### Task 3: The stage
 
@@ -81,8 +81,8 @@ A save waits 250 ms. An explosion goes off at 430 ms.
 
 Rules: the clock starts on the first frame after the scene arrives; cell, badge and board views are moved in the same pre-draw step as the canvas; when the last scene ends, the session changes, or the view detaches, every touched view goes back to its own place, size and visibility; no work at all between scenes; touches pass through.
 
-- [ ] Test: without the native module `CandyStageNative` is `null` and importing it does not throw.
-- [ ] Run; fails. Implement; build the test app; `BUILD SUCCESSFUL`. Run; passes. Commit.
+- [x] Test: without the native module `CandyStageNative` is `null` and importing it does not throw.
+- [x] Run; fails. Implement; build the test app; `BUILD SUCCESSFUL`. Run; passes. Commit.
 
 ### Task 4: Into the game
 
@@ -90,22 +90,22 @@ Rules: the clock starts on the first frame after the scene arrives; cell, badge 
 
 **Interfaces, produced:** `useCandyScene(args): CandyScene | null`, ready in the same render as its turn; `useCountUp(value, { reducedMotion, startFrom, delayMs, durationMs })`; `useGameFeedback({ ..., soundDelayMs })`.
 
-- [ ] Tests with the stage present: a clear gives the stage one scene and mounts no shards, no floating text and no praise words; the rewarded defuse and the revive still use the existing layers; the number waits for `countFrom` and lands on the exact score even when a new score arrives during the wait; the sound plays `soundAt` after the turn, and is dropped if the run is left first. Without the stage, or with reduced motion: today's layers and praise, and no delay.
-- [ ] Run; fails. Implement. Run; passes. Commit.
+- [x] Tests with the stage present: a clear gives the stage one scene and mounts no shards, no floating text and no praise words; the rewarded defuse and the revive still use the existing layers; the number waits for `countFrom` and lands on the exact score even when a new score arrives during the wait; the sound plays `soundAt` after the turn, and is dropped if the run is left first. Without the stage, or with reduced motion: today's layers and praise, and no delay.
+- [x] Run; fails. Implement. Run; passes. Commit.
 
 ### Task 5: The piece in the hand and the combo glow
 
 **Files:** Create `src/components/ComboHeat/{ComboHeat.tsx,index.ts}`; Modify `src/components/DragGhost/DragGhost.tsx`, `src/components/PieceTray/PieceTray.tsx`, `src/ui/pieceInteraction.ts`, `app/game.tsx`; Test `__tests__/components/{DragGhost,PieceTray,ComboHeat}.test.tsx`.
 
-- [ ] Tests: a lifted piece pops to full size and casts a soft shadow; it leans with sideways movement and never past 0.2 radians; a refused piece glides back to its slot and shakes once there; new pieces pop in one after another; the glow appears from combo 2, changes colour by combo and is gone when the combo ends; none of it runs under reduced motion.
-- [ ] Run; fails. Implement with `Animated` and the native driver. Run; passes. Commit.
+- [x] Tests: a lifted piece pops to full size and casts a soft shadow; it leans with sideways movement and never past 0.2 radians; a refused piece glides back to its slot and shakes once there; new pieces pop in one after another; the glow appears from combo 2, changes colour by combo and is gone when the combo ends; none of it runs under reduced motion.
+- [x] Run; fails. Implement with `Animated` and the native driver. Run; passes. Commit.
 
 ### Task 6: Seen on a device
 
-- [ ] `npx tsc --noEmit`, `npx eslint`, `npx prettier --check` on changed files, full Jest; all pass. Build with the local script; `BUILD SUCCESSFUL`.
-- [ ] On the emulator record and look at, frame by frame: placing, one to three lines, a combo, an early fuse clear, a save, an explosion, a star; then a piece placed during a clear, Home during an explosion, app to background and back, reduced motion, 360x640. Keep the recordings in `qa-evidence/V2-STAGE-2/`.
-- [ ] Compare with the page. Fix what differs. Record the stage in `docs/DECISIONS.md` and `docs/ANIMATION_SPEC.md`. Push.
-- [ ] Emulator timing says nothing about phones. Report smoothness as not measured until a real phone is connected.
+- [x] `npx tsc --noEmit`, `npx eslint`, `npx prettier --check` on changed files, full Jest; all pass. Build with the local script; `BUILD SUCCESSFUL`.
+- [x] On the emulator record and look at, frame by frame: placing, one to three lines, a combo, an early fuse clear, a save, an explosion, a star; then a piece placed during a clear, Home during an explosion, app to background and back, reduced motion, 360x640. Keep the recordings in `qa-evidence/V2-STAGE-2/`.
+- [x] Compare with the page. Fix what differs. Record the stage in `docs/DECISIONS.md` and `docs/ANIMATION_SPEC.md`. Push.
+- [x] Emulator timing says nothing about phones. Report smoothness as not measured until a real phone is connected.
 
 ## Not in this plan
 
