@@ -385,13 +385,13 @@ Complete a line
 
 Step 3
 Introduce countdown
-"Every placed piece has a countdown."
+"Some blocks carry a fuse."
 
         ↓
 
 Step 4
 Save a timer
-"Clear every cell before the timer reaches zero."
+"Clear the numbered block before it reaches zero."
 
         ↓
 

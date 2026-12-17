@@ -18,8 +18,8 @@ BlastDown is a **single-player, offline, ad-supported mobile puzzle game** for
 Android (iOS is scaffolded but not a target yet).
 
 The core loop, in one sentence: **you drop tetromino-like pieces onto an 8×8
-grid to complete rows and columns, but every piece you place is on a countdown,
-and when a countdown reaches zero the piece detonates and leaves rubble that
+grid to complete rows and columns, but some pieces carry a countdown, and when
+a countdown reaches zero the piece detonates and leaves rubble that
 permanently blocks the board until you clear it.**
 
 That timer is the whole design. It turns a familiar block-fitting game
@@ -208,10 +208,11 @@ place is a first-class accessibility path**, not a fallback afterthought.
 
 ### Timers
 
-Every placed piece becomes one timed instance: all its cells share an ID, a
-remaining-turn count, and a colour. Partial clears keep the timer running on
-survivors. The countdown renders on the top-left surviving cell as a floating
-circular badge.
+Only some pieces carry a fuse (`docs/GAME_RULES.md`). A placed fuse piece is one
+timed instance: all its cells share an ID, a remaining-turn count, and a colour.
+The countdown sits on one numbered cell. Clearing that cell defuses the piece
+and leaves its other cells as ordinary blocks; clearing only other cells keeps
+the timer running.
 
 Starting countdown by run turn: **1–15 → 7 · 16–40 → 6 · 41–75 → 5 · 76+ → 4**.
 
