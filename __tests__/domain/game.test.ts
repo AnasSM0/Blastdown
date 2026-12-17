@@ -1,4 +1,4 @@
-import { createInitialGameState, placePiece } from "../../src/domain/game";
+import { createInitialGameState, GAME_STATE_VERSION, placePiece } from "../../src/domain/game";
 import type { GameState, GridCell } from "../../src/domain/gameTypes";
 import { getShapeById } from "../../src/domain/shapes";
 import type { GameEvent } from "../../src/domain/events";
@@ -30,7 +30,8 @@ describe("createInitialGameState", () => {
     expect(state.grid.every((row) => row.every((cell) => cell.kind === "empty"))).toBe(true);
     expect(state.hand).toHaveLength(3);
     expect(state.status).toBe("playing");
-    expect(state.version).toBe(1);
+    expect(state.version).toBe(GAME_STATE_VERSION);
+    expect(state.placementsSinceClear).toBe(0);
     expect(state.seed).toBe("seed-1");
     expect(state.turn).toBe(0);
     expect(state.score).toBe(0);
@@ -64,7 +65,7 @@ describe("placePiece — rejection", () => {
   it("rejects an invalid placement without consuming the turn or the rng", () => {
     const base = createInitialGameState("seed-1", NOW);
     const state = craftState({
-      hand: [{ handId: "h1", shapeId: "square2x2", colorId: "cyan" }],
+      hand: [{ handId: "h1", shapeId: "square2x2", colorId: "cyan", live: true }],
     });
     const result = placePiece(state, "h1", { row: 7, column: 7 }, NOW);
     expect(result.ok).toBe(false);
@@ -79,8 +80,8 @@ describe("placePiece — classic resolution", () => {
   it("places the piece cells as blocks with the hand piece's color", () => {
     const state = craftState({
       hand: [
-        { handId: "h1", shapeId: "line3h", colorId: "purple" },
-        { handId: "h2", shapeId: "single", colorId: "cyan" },
+        { handId: "h1", shapeId: "line3h", colorId: "purple", live: true },
+        { handId: "h2", shapeId: "single", colorId: "cyan", live: true },
       ],
     });
     const result = placePiece(state, "h1", { row: 2, column: 1 }, NOW);
@@ -93,8 +94,8 @@ describe("placePiece — classic resolution", () => {
   it("consumes the placed piece from the hand", () => {
     const state = craftState({
       hand: [
-        { handId: "h1", shapeId: "single", colorId: "cyan" },
-        { handId: "h2", shapeId: "single", colorId: "cyan" },
+        { handId: "h1", shapeId: "single", colorId: "cyan", live: true },
+        { handId: "h2", shapeId: "single", colorId: "cyan", live: true },
       ],
     });
     const result = placePiece(state, "h1", { row: 0, column: 0 }, NOW);
@@ -104,8 +105,8 @@ describe("placePiece — classic resolution", () => {
   it("increments turn and piecesPlaced, and awards placement score", () => {
     const state = craftState({
       hand: [
-        { handId: "h1", shapeId: "line3h", colorId: "cyan" },
-        { handId: "h2", shapeId: "single", colorId: "cyan" },
+        { handId: "h1", shapeId: "line3h", colorId: "cyan", live: true },
+        { handId: "h2", shapeId: "single", colorId: "cyan", live: true },
       ],
     });
     const result = placePiece(state, "h1", { row: 0, column: 0 }, NOW);
@@ -117,8 +118,8 @@ describe("placePiece — classic resolution", () => {
   it("emits piecePlaced and scoreChanged events", () => {
     const state = craftState({
       hand: [
-        { handId: "h1", shapeId: "single", colorId: "cyan" },
-        { handId: "h2", shapeId: "single", colorId: "cyan" },
+        { handId: "h1", shapeId: "single", colorId: "cyan", live: true },
+        { handId: "h2", shapeId: "single", colorId: "cyan", live: true },
       ],
     });
     const result = placePiece(state, "h1", { row: 4, column: 5 }, NOW);
@@ -132,7 +133,7 @@ describe("placePiece — classic resolution", () => {
 
   it("refills the hand with 3 new unique pieces when the last hand piece is used", () => {
     const state = craftState({
-      hand: [{ handId: "h-last", shapeId: "single", colorId: "cyan" }],
+      hand: [{ handId: "h-last", shapeId: "single", colorId: "cyan", live: true }],
     });
     const result = placePiece(state, "h-last", { row: 0, column: 0 }, NOW);
     expect(result.state.hand).toHaveLength(3);
@@ -147,8 +148,8 @@ describe("placePiece — classic resolution", () => {
   it("does not refill the hand while pieces remain", () => {
     const state = craftState({
       hand: [
-        { handId: "h1", shapeId: "single", colorId: "cyan" },
-        { handId: "h2", shapeId: "single", colorId: "cyan" },
+        { handId: "h1", shapeId: "single", colorId: "cyan", live: true },
+        { handId: "h2", shapeId: "single", colorId: "cyan", live: true },
       ],
     });
     const result = placePiece(state, "h1", { row: 0, column: 0 }, NOW);
@@ -165,8 +166,8 @@ describe("placePiece — classic resolution", () => {
     const state = craftState({
       grid,
       hand: [
-        { handId: "h1", shapeId: "single", colorId: "cyan" },
-        { handId: "h2", shapeId: "single", colorId: "cyan" },
+        { handId: "h1", shapeId: "single", colorId: "cyan", live: true },
+        { handId: "h2", shapeId: "single", colorId: "cyan", live: true },
       ],
     });
     const result = placePiece(state, "h1", { row: 0, column: 7 }, NOW);
@@ -184,13 +185,14 @@ describe("placePiece — classic resolution", () => {
     expect(eventTypes(result.events)).toContain("comboChanged");
   });
 
-  it("resets the combo on a non-clearing placement and emits comboChanged", () => {
+  it("resets the combo on the third placement without a clear and emits comboChanged", () => {
     const state = craftState({
       combo: 3,
       bestCombo: 3,
+      placementsSinceClear: 2,
       hand: [
-        { handId: "h1", shapeId: "single", colorId: "cyan" },
-        { handId: "h2", shapeId: "single", colorId: "cyan" },
+        { handId: "h1", shapeId: "single", colorId: "cyan", live: true },
+        { handId: "h2", shapeId: "single", colorId: "cyan", live: true },
       ],
     });
     const result = placePiece(state, "h1", { row: 0, column: 0 }, NOW);
@@ -202,8 +204,8 @@ describe("placePiece — classic resolution", () => {
   it("does not emit comboChanged when the combo stays at 0", () => {
     const state = craftState({
       hand: [
-        { handId: "h1", shapeId: "single", colorId: "cyan" },
-        { handId: "h2", shapeId: "single", colorId: "cyan" },
+        { handId: "h1", shapeId: "single", colorId: "cyan", live: true },
+        { handId: "h2", shapeId: "single", colorId: "cyan", live: true },
       ],
     });
     const result = placePiece(state, "h1", { row: 0, column: 0 }, NOW);
@@ -229,8 +231,8 @@ describe("placePiece — classic resolution", () => {
     const state = craftState({
       grid,
       hand: [
-        { handId: "h1", shapeId: "single", colorId: "cyan" },
-        { handId: "h2", shapeId: "square2x2", colorId: "cyan" },
+        { handId: "h1", shapeId: "single", colorId: "cyan", live: true },
+        { handId: "h2", shapeId: "square2x2", colorId: "cyan", live: true },
       ],
     });
     const result = placePiece(state, "h1", { row: 0, column: 0 }, NOW);
@@ -242,8 +244,8 @@ describe("placePiece — classic resolution", () => {
   it("keeps playing when at least one hand piece still fits", () => {
     const state = craftState({
       hand: [
-        { handId: "h1", shapeId: "single", colorId: "cyan" },
-        { handId: "h2", shapeId: "single", colorId: "cyan" },
+        { handId: "h1", shapeId: "single", colorId: "cyan", live: true },
+        { handId: "h2", shapeId: "single", colorId: "cyan", live: true },
       ],
     });
     const result = placePiece(state, "h1", { row: 0, column: 0 }, NOW);
@@ -254,8 +256,8 @@ describe("placePiece — classic resolution", () => {
   it("updates lastUpdatedAt to the provided timestamp", () => {
     const state = craftState({
       hand: [
-        { handId: "h1", shapeId: "single", colorId: "cyan" },
-        { handId: "h2", shapeId: "single", colorId: "cyan" },
+        { handId: "h1", shapeId: "single", colorId: "cyan", live: true },
+        { handId: "h2", shapeId: "single", colorId: "cyan", live: true },
       ],
     });
     const later = NOW + 60_000;
@@ -267,8 +269,8 @@ describe("placePiece — classic resolution", () => {
   it("does not mutate the input state", () => {
     const state = craftState({
       hand: [
-        { handId: "h1", shapeId: "line3h", colorId: "cyan" },
-        { handId: "h2", shapeId: "single", colorId: "cyan" },
+        { handId: "h1", shapeId: "line3h", colorId: "cyan", live: true },
+        { handId: "h2", shapeId: "single", colorId: "cyan", live: true },
       ],
     });
     const before = JSON.parse(JSON.stringify(state));
@@ -280,8 +282,8 @@ describe("placePiece — classic resolution", () => {
     const tShape = getShapeById("tShape")!;
     const state = craftState({
       hand: [
-        { handId: "h1", shapeId: "tShape", colorId: "cyan" },
-        { handId: "h2", shapeId: "single", colorId: "cyan" },
+        { handId: "h1", shapeId: "tShape", colorId: "cyan", live: true },
+        { handId: "h2", shapeId: "single", colorId: "cyan", live: true },
       ],
     });
     const result = placePiece(state, "h1", { row: 3, column: 2 }, NOW);

@@ -53,7 +53,7 @@ function step1(): TutorialStep {
     grid: emptyGrid(),
     badges: [],
     highlightCells: [],
-    interactiveHand: [{ handId: "tut-1", shapeId: "single", colorId: "cyan" }],
+    interactiveHand: [{ handId: "tut-1", shapeId: "single", colorId: "cyan", live: false }],
   };
 }
 

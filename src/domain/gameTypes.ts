@@ -1,3 +1,5 @@
+import type { CellPosition } from "./placement";
+
 export type CellKind = "empty" | "timed" | "normal" | "rubble";
 
 export type GridCell =
@@ -24,12 +26,16 @@ export type ActiveTimedPiece = {
   remainingTurns: number;
   placedOnTurn: number;
   colorId: string;
+  /** Board position of the numbered cell. Clearing it defuses the piece. */
+  core: CellPosition;
 };
 
 export type HandPiece = {
   handId: string;
   shapeId: string;
   colorId: string;
+  /** True when the piece carries a fuse and will be placed as a timed piece. */
+  live: boolean;
 };
 
 export type GameStatus =
@@ -53,6 +59,8 @@ export type GameState = {
   score: number;
   combo: number;
   bestCombo: number;
+  /** Placements in a row without a clear; the combo ends at COMBO_WINDOW. */
+  placementsSinceClear: number;
   linesCleared: number;
   piecesPlaced: number;
   piecesDefused: number;
@@ -66,6 +74,9 @@ export type GameState = {
   /** Count of hands generated so far; also the next refill's unique-id prefix. */
   handRefills: number;
   lastExplosionId?: string;
+  /** Set only on a run migrated from the rules before V2, so its score settles
+   *  into the classic best instead of the current one. */
+  startedOnClassicRules?: true;
   status: GameStatus;
   startedAt: number;
   lastUpdatedAt: number;

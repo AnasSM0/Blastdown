@@ -124,7 +124,9 @@ describe("reduced-motion Android transform guards (P1-10)", () => {
   });
 
   it("PieceTray honors the effective reduced-motion prop (no lift transform)", async () => {
-    const hand: HandPiece[] = [{ handId: "hand-0-0", shapeId: "single", colorId: "cyan" }];
+    const hand: HandPiece[] = [
+      { handId: "hand-0-0", shapeId: "single", colorId: "cyan", live: true },
+    ];
     const tray = await render(
       <PieceTray hand={hand} selectedHandId="hand-0-0" onSelect={jest.fn()} reducedMotion />,
     );

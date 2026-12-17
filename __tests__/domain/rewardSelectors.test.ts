@@ -10,7 +10,14 @@ import type { ActiveTimedPiece, GameState } from "../../src/domain/gameTypes";
 const NOW = 1_752_800_000_000;
 
 function timer(id: string, remainingTurns: number, placedOnTurn: number): ActiveTimedPiece {
-  return { id, shapeId: "single", remainingTurns, placedOnTurn, colorId: "cyan" };
+  return {
+    id,
+    shapeId: "single",
+    remainingTurns,
+    placedOnTurn,
+    colorId: "cyan",
+    core: { row: 0, column: 0 },
+  };
 }
 
 function withTimers(...timers: ActiveTimedPiece[]): GameState {

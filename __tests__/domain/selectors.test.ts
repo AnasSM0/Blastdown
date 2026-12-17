@@ -24,7 +24,14 @@ describe("getTimerBadgePlacements", () => {
     const state = craftState({
       grid,
       activeTimers: {
-        p1: { id: "p1", shapeId: "lSmall", remainingTurns: 5, placedOnTurn: 1, colorId: "cyan" },
+        p1: {
+          id: "p1",
+          shapeId: "lSmall",
+          remainingTurns: 5,
+          placedOnTurn: 1,
+          colorId: "cyan",
+          core: { row: 2, column: 3 },
+        },
       },
     });
 
@@ -45,7 +52,14 @@ describe("getTimerBadgePlacements", () => {
     const state = craftState({
       grid,
       activeTimers: {
-        p1: { id: "p1", shapeId: "line2h", remainingTurns: 3, placedOnTurn: 2, colorId: "purple" },
+        p1: {
+          id: "p1",
+          shapeId: "line2h",
+          remainingTurns: 3,
+          placedOnTurn: 2,
+          colorId: "purple",
+          core: { row: 4, column: 5 },
+        },
       },
     });
 
@@ -60,7 +74,14 @@ describe("getTimerBadgePlacements", () => {
     const state = craftState({
       grid,
       activeTimers: {
-        p1: { id: "p1", shapeId: "line2v", remainingTurns: 2, placedOnTurn: 3, colorId: "amber" },
+        p1: {
+          id: "p1",
+          shapeId: "line2v",
+          remainingTurns: 2,
+          placedOnTurn: 3,
+          colorId: "amber",
+          core: { row: 1, column: 0 },
+        },
       },
     });
 
@@ -79,8 +100,22 @@ describe("getTimerBadgePlacements", () => {
     const state = craftState({
       grid,
       activeTimers: {
-        a: { id: "a", shapeId: "single", remainingTurns: 7, placedOnTurn: 1, colorId: "cyan" },
-        b: { id: "b", shapeId: "single", remainingTurns: 1, placedOnTurn: 2, colorId: "amber" },
+        a: {
+          id: "a",
+          shapeId: "single",
+          remainingTurns: 7,
+          placedOnTurn: 1,
+          colorId: "cyan",
+          core: { row: 0, column: 0 },
+        },
+        b: {
+          id: "b",
+          shapeId: "single",
+          remainingTurns: 1,
+          placedOnTurn: 2,
+          colorId: "amber",
+          core: { row: 7, column: 7 },
+        },
       },
     });
 

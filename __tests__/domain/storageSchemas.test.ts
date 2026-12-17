@@ -48,6 +48,7 @@ function envelopeWithTimedPiece(): PersistedActiveRun {
           remainingTurns: 7,
           placedOnTurn: 1,
           colorId: "cyan",
+          core: { row: 0, column: 0 },
         },
       },
     },
@@ -128,13 +129,13 @@ describe("parseActiveRun", () => {
     ["non-array", { invalid: true }],
     ["empty", []],
     ["too many pieces", [...validEnvelope().state.hand, ...validEnvelope().state.hand]],
-    ["unknown shape", [{ handId: "h", shapeId: "missing", colorId: "cyan" }]],
-    ["unknown color", [{ handId: "h", shapeId: "single", colorId: "green" }]],
+    ["unknown shape", [{ handId: "h", shapeId: "missing", colorId: "cyan", live: true }]],
+    ["unknown color", [{ handId: "h", shapeId: "single", colorId: "green", live: true }]],
     [
       "duplicate hand ids",
       [
-        { handId: "duplicate", shapeId: "single", colorId: "cyan" },
-        { handId: "duplicate", shapeId: "line2h", colorId: "amber" },
+        { handId: "duplicate", shapeId: "single", colorId: "cyan", live: true },
+        { handId: "duplicate", shapeId: "line2h", colorId: "amber", live: true },
       ],
     ],
   ])("rejects a malformed hand: %s", (_label, hand) => {
@@ -245,15 +246,24 @@ describe("parseActiveRun", () => {
   });
 
   it("migrates the supported v1 envelope deterministically and validates the result", () => {
-    expect(ACTIVE_RUN_SCHEMA_VERSION).toBe(2);
-    const legacy = { ...validEnvelope(), schemaVersion: 1 };
+    expect(ACTIVE_RUN_SCHEMA_VERSION).toBe(3);
+    const current = validEnvelope();
+    const legacy = {
+      ...current,
+      schemaVersion: 1,
+      state: { ...current.state, version: 1, placementsSinceClear: undefined },
+    };
 
     const first = parseActiveRun(JSON.stringify(legacy));
     const second = parseActiveRun(JSON.stringify(legacy));
 
     expect(first).toEqual(second);
     expect(first?.schemaVersion).toBe(ACTIVE_RUN_SCHEMA_VERSION);
-    expect(first?.state).toEqual(legacy.state);
+    expect(first?.state).toEqual({
+      ...current.state,
+      hand: current.state.hand.map((piece) => ({ ...piece, live: true })),
+      startedOnClassicRules: true,
+    });
   });
 });
 

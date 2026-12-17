@@ -33,9 +33,9 @@ describe("BlastDown engine integration", () => {
     let state = craftState({
       grid,
       hand: [
-        { handId: "t1", shapeId: "single", colorId: "amber" },
-        { handId: "t2", shapeId: "single", colorId: "amber" },
-        { handId: "t3", shapeId: "single", colorId: "amber" },
+        { handId: "t1", shapeId: "single", colorId: "amber", live: true },
+        { handId: "t2", shapeId: "single", colorId: "amber", live: true },
+        { handId: "t3", shapeId: "single", colorId: "amber", live: true },
       ],
       activeTimers: {
         doomed: {
@@ -44,6 +44,7 @@ describe("BlastDown engine integration", () => {
           remainingTurns: 1,
           placedOnTurn: 1,
           colorId: "purple",
+          core: { row: 7, column: 0 },
         },
       },
     });
@@ -85,10 +86,10 @@ describe("BlastDown engine integration", () => {
     let state = craftState({
       grid,
       hand: [
-        { handId: "p1", shapeId: "single", colorId: "amber" },
-        { handId: "p2", shapeId: "single", colorId: "amber" },
-        { handId: "p3", shapeId: "single", colorId: "amber" },
-        { handId: "p4", shapeId: "single", colorId: "amber" },
+        { handId: "p1", shapeId: "single", colorId: "amber", live: true },
+        { handId: "p2", shapeId: "single", colorId: "amber", live: true },
+        { handId: "p3", shapeId: "single", colorId: "amber", live: true },
+        { handId: "p4", shapeId: "single", colorId: "amber", live: true },
       ],
       activeTimers: {
         watched: {
@@ -97,6 +98,7 @@ describe("BlastDown engine integration", () => {
           remainingTurns: 6,
           placedOnTurn: 1,
           colorId: "purple",
+          core: { row: 7, column: 7 },
         },
       },
     });
@@ -131,8 +133,8 @@ describe("BlastDown engine integration", () => {
     let state = craftState({
       grid,
       hand: [
-        { handId: "p1", shapeId: "single", colorId: "amber" },
-        { handId: "p2", shapeId: "single", colorId: "amber" },
+        { handId: "p1", shapeId: "single", colorId: "amber", live: true },
+        { handId: "p2", shapeId: "single", colorId: "amber", live: true },
       ],
       activeTimers: {
         low: {
@@ -141,6 +143,7 @@ describe("BlastDown engine integration", () => {
           remainingTurns: 2,
           placedOnTurn: 3,
           colorId: "purple",
+          core: { row: 7, column: 6 },
         },
         high: {
           id: "high",
@@ -148,6 +151,7 @@ describe("BlastDown engine integration", () => {
           remainingTurns: 7,
           placedOnTurn: 5,
           colorId: "cyan",
+          core: { row: 0, column: 0 },
         },
       },
     });
@@ -186,9 +190,10 @@ describe("BlastDown engine integration", () => {
           remainingTurns: 4,
           placedOnTurn: 9,
           colorId: "purple",
+          core: { row: 5, column: 5 },
         },
       },
-      hand: [{ handId: "stuck", shapeId: "line4v", colorId: "amber" }],
+      hand: [{ handId: "stuck", shapeId: "line4v", colorId: "amber", live: true }],
     });
 
     const reviveResult = applyRevive(state, NOW);
@@ -220,9 +225,9 @@ describe("BlastDown engine integration", () => {
         {
           grid,
           hand: [
-            { handId: "s1", shapeId: "single", colorId: "amber" },
-            { handId: "s2", shapeId: "single", colorId: "amber" },
-            { handId: "s3", shapeId: "single", colorId: "amber" },
+            { handId: "s1", shapeId: "single", colorId: "amber", live: true },
+            { handId: "s2", shapeId: "single", colorId: "amber", live: true },
+            { handId: "s3", shapeId: "single", colorId: "amber", live: true },
           ],
           activeTimers: {
             bomb: {
@@ -231,6 +236,7 @@ describe("BlastDown engine integration", () => {
               remainingTurns: 2,
               placedOnTurn: 1,
               colorId: "purple",
+              core: { row: 6, column: 6 },
             },
           },
         },

@@ -50,6 +50,7 @@ import { useRewardedAction } from "../src/hooks/useRewardedAction";
 import { useRewardOutcome } from "../src/hooks/useRewardOutcome";
 import { AudioServiceProvider } from "../src/services/audio";
 import type { AudioService } from "../src/services/audio";
+import { bestScoreFor } from "../src/services/profile/settlement";
 import { StorageServiceProvider, createMemoryStorageService } from "../src/services/storage";
 import { SettingsProvider } from "../src/state/SettingsProvider";
 import { AdServiceProvider, REWARD_PLACEMENTS } from "../src/services/ads";
@@ -1065,7 +1066,7 @@ export default function GameScreen() {
   return (
     <GameView
       controller={controller}
-      best={profile.bestScore}
+      best={bestScoreFor(profile, controller.state)}
       flushActiveRun={flushActiveRun}
       onRestart={startNewRun}
       onExit={handleExit}

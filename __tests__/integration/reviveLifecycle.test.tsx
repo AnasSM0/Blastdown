@@ -24,7 +24,14 @@ function gameOverState(overrides: Partial<GameState> = {}): GameState {
     score: 8450,
     grid,
     activeTimers: {
-      t1: { id: "t1", shapeId: "single", remainingTurns: 1, placedOnTurn: 1, colorId: "cyan" },
+      t1: {
+        id: "t1",
+        shapeId: "single",
+        remainingTurns: 1,
+        placedOnTurn: 1,
+        colorId: "cyan",
+        core: { row: 0, column: 0 },
+      },
     },
     ...overrides,
   };

@@ -1,4 +1,4 @@
-import type { ActiveTimedPiece, GameState } from "./gameTypes";
+import type { ActiveTimedPiece, GameState, GridCell } from "./gameTypes";
 import type { GameEvent } from "./events";
 import { createEmptyBoard } from "./board";
 import { createInitialRngState } from "./seededRandom";
@@ -8,7 +8,7 @@ import { applyPlacement, isValidPlacement, type CellPosition } from "./placement
 import { clearLines, detectCompletedLines } from "./lineClearing";
 import { calculateTurnScore } from "./scoring";
 import { isGameOver } from "./gameOver";
-import { countSurvivingCells, startingCountdownForTurn } from "./timers";
+import { startingCountdownForTurn } from "./timers";
 import { resolveExpirations } from "./explosions";
 import {
   DEFUSE_BONUS_BASE,
@@ -23,7 +23,7 @@ import {
   TIMER_WARNING_VALUES,
 } from "../config/balance";
 
-export const GAME_STATE_VERSION = 1;
+export const GAME_STATE_VERSION = 2;
 
 export type TurnResult = {
   ok: boolean;
@@ -33,7 +33,7 @@ export type TurnResult = {
 
 export function createInitialGameState(seed: string, now: number): GameState {
   const rngState = createInitialRngState(seed);
-  const { hand, nextRngState } = generateHand(rngState, { refillIndex: 0 });
+  const { hand, nextRngState } = generateHand(rngState, { refillIndex: 0, turn: 1 });
 
   return {
     version: GAME_STATE_VERSION,
@@ -46,6 +46,7 @@ export function createInitialGameState(seed: string, now: number): GameState {
     score: 0,
     combo: 0,
     bestCombo: 0,
+    placementsSinceClear: 0,
     linesCleared: 0,
     piecesPlaced: 0,
     piecesDefused: 0,
@@ -64,6 +65,20 @@ export function createInitialGameState(seed: string, now: number): GameState {
 
 function reject(state: GameState): TurnResult {
   return { ok: false, state, events: [] };
+}
+
+/** Turn what is left of a defused piece into ordinary blocks. */
+function releasePieceCells(
+  grid: readonly (readonly GridCell[])[],
+  pieceInstanceId: string,
+): GridCell[][] {
+  return grid.map((row) =>
+    row.map((cell): GridCell =>
+      cell.kind === "timed" && cell.pieceInstanceId === pieceInstanceId
+        ? { kind: "normal", colorId: cell.colorId }
+        : cell,
+    ),
+  );
 }
 
 export function placePiece(
@@ -93,30 +108,42 @@ export function placePiece(
   const events: GameEvent[] = [];
   const turnNumber = state.turn + 1;
 
-  // Place the new piece as a timed piece instance.
+  // Place the new piece: a fuse piece becomes a timed piece instance, any
+  // other piece becomes ordinary blocks.
   const pieceId = `piece-${turnNumber}`;
   const placedCells: CellPosition[] = shape.cells.map((cell) => ({
     row: origin.row + cell.row,
     column: origin.column + cell.column,
   }));
-  let grid = applyPlacement(state.grid, shape, origin, handPiece.colorId, pieceId);
+  let grid = applyPlacement(
+    state.grid,
+    shape,
+    origin,
+    handPiece.colorId,
+    handPiece.live ? pieceId : undefined,
+  );
   events.push({ type: "piecePlaced", handId, pieceId, cells: placedCells });
 
-  let activeTimers: Record<string, ActiveTimedPiece> = {
-    ...state.activeTimers,
-    [pieceId]: {
+  let activeTimers: Record<string, ActiveTimedPiece> = { ...state.activeTimers };
+  if (handPiece.live) {
+    activeTimers[pieceId] = {
       id: pieceId,
       shapeId: shape.id,
       remainingTurns: startingCountdownForTurn(turnNumber),
       placedOnTurn: turnNumber,
       colorId: handPiece.colorId,
-    },
-  };
+      core: placedCells[0],
+    };
+  }
 
   // Detect and clear completed lines, tracking rubble removed by the clear.
+  // A fuse piece whose numbered cell is cleared is defused before any timer
+  // decrement, so a piece at 1 can be saved this turn.
   const { rows, columns } = detectCompletedLines(grid);
   const clearedLineCount = rows.length + columns.length;
   let rubbleClearedThisTurn = 0;
+  let defuseBonusTotal = 0;
+  let piecesDefusedThisTurn = 0;
   if (clearedLineCount > 0) {
     const rowSet = new Set(rows);
     const columnSet = new Set(columns);
@@ -134,15 +161,10 @@ export function placePiece(
       rubbleClearedThisTurn = clearedRubbleCells.length;
       events.push({ type: "rubbleCleared", cells: clearedRubbleCells });
     }
-  }
 
-  // Identify fully cleared timed pieces and award defuse bonuses
-  // before any timer decrement, so a piece at 1 can be saved this turn.
-  let defuseBonusTotal = 0;
-  let piecesDefusedThisTurn = 0;
-  if (clearedLineCount > 0) {
     for (const timer of Object.values(activeTimers)) {
-      if (countSurvivingCells(grid, timer.id) === 0) {
+      if (rowSet.has(timer.core.row) || columnSet.has(timer.core.column)) {
+        grid = releasePieceCells(grid, timer.id);
         const bonus = DEFUSE_BONUS_BASE + DEFUSE_BONUS_PER_REMAINING_TURN * timer.remainingTurns;
         defuseBonusTotal += bonus;
         piecesDefusedThisTurn += 1;
@@ -194,10 +216,11 @@ export function placePiece(
 
   // Score and combo. Explosions apply a per-explosion penalty (score floored
   // at zero) and reset the combo after any line-clear increment.
-  const { scoreDelta, nextCombo } = calculateTurnScore({
+  const { scoreDelta, nextCombo, nextPlacementsSinceClear } = calculateTurnScore({
     cellsPlaced: shape.cells.length,
     linesCleared: clearedLineCount,
     previousCombo: state.combo,
+    previousPlacementsSinceClear: state.placementsSinceClear,
   });
   const penalty = expiration.explosionCount * EXPLOSION_SCORE_PENALTY;
   const totalScoreDelta = scoreDelta + defuseBonusTotal - penalty;
@@ -212,7 +235,11 @@ export function placePiece(
   let hand = state.hand.filter((piece) => piece.handId !== handId);
   let handRefills = state.handRefills;
   if (hand.length === 0) {
-    const refill = generateHand(rngState, { refillIndex: handRefills });
+    const refill = generateHand(rngState, {
+      refillIndex: handRefills,
+      turn: turnNumber + 1,
+      grid,
+    });
     hand = refill.hand;
     rngState = refill.nextRngState;
     handRefills += 1;
@@ -233,6 +260,7 @@ export function placePiece(
     score,
     combo: comboAfterExplosions,
     bestCombo: Math.max(state.bestCombo, nextCombo),
+    placementsSinceClear: expiration.explosionCount > 0 ? 0 : nextPlacementsSinceClear,
     turn: turnNumber,
     piecesPlaced: state.piecesPlaced + 1,
     piecesDefused: state.piecesDefused + piecesDefusedThisTurn,
@@ -297,13 +325,7 @@ export function applyRewardedDefuse(state: GameState, now: number): TurnResult {
       : lowest,
   );
 
-  const grid = state.grid.map((row) =>
-    row.map((cell): typeof cell =>
-      cell.kind === "timed" && cell.pieceInstanceId === target.id
-        ? { kind: "normal", colorId: cell.colorId }
-        : cell,
-    ),
-  );
+  const grid = releasePieceCells(state.grid, target.id);
   const activeTimers = Object.fromEntries(
     Object.entries(state.activeTimers).filter(([id]) => id !== target.id),
   );
@@ -354,6 +376,8 @@ export function applyRevive(state: GameState, now: number): TurnResult {
   const refill = generateHand(state.rngState, {
     refillIndex: state.handRefills,
     categories: REVIVE_HAND_CATEGORIES,
+    turn: state.turn + 1,
+    grid,
   });
 
   events.push({ type: "reviveApplied" });
@@ -370,6 +394,7 @@ export function applyRevive(state: GameState, now: number): TurnResult {
     rngState: refill.nextRngState,
     handRefills: state.handRefills + 1,
     combo: 0,
+    placementsSinceClear: 0,
     reviveUsed: true,
     status: "playing",
     lastUpdatedAt: now,

@@ -26,8 +26,8 @@ function clearingState(): GameState {
     ...createInitialGameState("effects-seed", NOW),
     grid,
     hand: [
-      { handId: "h-single", shapeId: "single", colorId: "amber" },
-      { handId: "h-spare", shapeId: "single", colorId: "purple" },
+      { handId: "h-single", shapeId: "single", colorId: "amber", live: true },
+      { handId: "h-spare", shapeId: "single", colorId: "purple", live: true },
     ],
   };
 }
@@ -39,8 +39,8 @@ function explosionState(): GameState {
     ...createInitialGameState("explosion-seed", NOW),
     grid,
     hand: [
-      { handId: "h-trigger", shapeId: "single", colorId: "amber" },
-      { handId: "h-follow", shapeId: "single", colorId: "cyan" },
+      { handId: "h-trigger", shapeId: "single", colorId: "amber", live: true },
+      { handId: "h-follow", shapeId: "single", colorId: "cyan", live: true },
     ],
     activeTimers: {
       doomed: {
@@ -49,6 +49,7 @@ function explosionState(): GameState {
         remainingTurns: 1,
         placedOnTurn: 0,
         colorId: "purple",
+        core: { row: 7, column: 7 },
       },
     },
   };
@@ -64,8 +65,8 @@ function consecutiveClearState(): GameState {
     ...createInitialGameState("consecutive-effects", NOW),
     grid,
     hand: [
-      { handId: "h-row-0", shapeId: "single", colorId: "amber" },
-      { handId: "h-row-1", shapeId: "single", colorId: "cyan" },
+      { handId: "h-row-0", shapeId: "single", colorId: "amber", live: true },
+      { handId: "h-row-1", shapeId: "single", colorId: "cyan", live: true },
     ],
   };
 }
@@ -80,8 +81,8 @@ function explosionThenClearState(): GameState {
     ...createInitialGameState("explosion-then-clear", NOW),
     grid,
     hand: [
-      { handId: "h-trigger", shapeId: "single", colorId: "amber" },
-      { handId: "h-clear", shapeId: "single", colorId: "cyan" },
+      { handId: "h-trigger", shapeId: "single", colorId: "amber", live: true },
+      { handId: "h-clear", shapeId: "single", colorId: "cyan", live: true },
     ],
     activeTimers: {
       doomed: {
@@ -90,6 +91,7 @@ function explosionThenClearState(): GameState {
         remainingTurns: 1,
         placedOnTurn: 0,
         colorId: "purple",
+        core: { row: 7, column: 7 },
       },
     },
   };
@@ -108,6 +110,7 @@ function dangerRecoveryState(): GameState {
     remainingTurns: 3,
     placedOnTurn: 0,
     colorId: "cyan",
+    core: { row: 6, column: 6 },
   };
   return state;
 }
@@ -223,8 +226,8 @@ describe("gameplay effects pipeline", () => {
     const initialState: GameState = {
       ...createInitialGameState("gesture-duplicate", NOW),
       hand: [
-        { handId: "h-drag", shapeId: "single", colorId: "cyan" },
-        { handId: "h-other", shapeId: "single", colorId: "purple" },
+        { handId: "h-drag", shapeId: "single", colorId: "cyan", live: true },
+        { handId: "h-other", shapeId: "single", colorId: "purple", live: true },
       ],
     };
     const result = await render(

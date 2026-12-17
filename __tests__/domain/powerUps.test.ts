@@ -31,13 +31,20 @@ function timer(
   placedOnTurn: number,
   colorId = "purple",
 ): ActiveTimedPiece {
-  return { id, shapeId: "single", remainingTurns, placedOnTurn, colorId };
+  return {
+    id,
+    shapeId: "single",
+    remainingTurns,
+    placedOnTurn,
+    colorId,
+    core: { row: 0, column: 0 },
+  };
 }
 
 function basicHand(): GameState["hand"] {
   return [
-    { handId: "h1", shapeId: "single", colorId: "amber" },
-    { handId: "h2", shapeId: "single", colorId: "amber" },
+    { handId: "h1", shapeId: "single", colorId: "amber", live: true },
+    { handId: "h2", shapeId: "single", colorId: "amber", live: true },
   ];
 }
 
@@ -110,10 +117,10 @@ describe("freeze power-up", () => {
     let state = craftState({
       grid,
       hand: [
-        { handId: "h1", shapeId: "single", colorId: "amber" },
-        { handId: "h2", shapeId: "single", colorId: "amber" },
-        { handId: "h3", shapeId: "single", colorId: "amber" },
-        { handId: "h4", shapeId: "single", colorId: "amber" },
+        { handId: "h1", shapeId: "single", colorId: "amber", live: true },
+        { handId: "h2", shapeId: "single", colorId: "amber", live: true },
+        { handId: "h3", shapeId: "single", colorId: "amber", live: true },
+        { handId: "h4", shapeId: "single", colorId: "amber", live: true },
       ],
       freezeTurnsRemaining: 2,
       activeTimers: { old: timer("old", 5, 1) },
@@ -161,6 +168,7 @@ describe("rewarded defuse power-up", () => {
           remainingTurns: 2,
           placedOnTurn: 3,
           colorId: "purple",
+          core: { row: 1, column: 1 },
         },
         high: timer("high", 6, 5, "cyan"),
       },
@@ -245,7 +253,7 @@ describe("revive power-up", () => {
       score: 1234,
       combo: 3,
       activeTimers: { survivor: timer("survivor", 8, 4) },
-      hand: [{ handId: "stuck", shapeId: "line4h", colorId: "amber" }],
+      hand: [{ handId: "stuck", shapeId: "line4h", colorId: "amber", live: true }],
     });
   }
 

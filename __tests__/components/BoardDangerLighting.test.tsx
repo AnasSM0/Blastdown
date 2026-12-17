@@ -22,6 +22,7 @@ function danger(remainingTurns: number) {
         remainingTurns,
         placedOnTurn: 0,
         colorId: "cyan",
+        core: { row: 0, column: 0 },
       },
     },
   });

@@ -19,6 +19,7 @@ describe("gameTypes", () => {
       score: 0,
       combo: 0,
       bestCombo: 0,
+      placementsSinceClear: 0,
       linesCleared: 0,
       piecesPlaced: 0,
       piecesDefused: 0,
@@ -61,11 +62,13 @@ describe("gameTypes", () => {
       remainingTurns: 7,
       placedOnTurn: 0,
       colorId: "cyan",
+      core: { row: 0, column: 0 },
     };
     const handPiece: HandPiece = {
       handId: "h1",
       shapeId: "single",
       colorId: "cyan",
+      live: true,
     };
 
     expect(timedPiece.remainingTurns).toBe(7);

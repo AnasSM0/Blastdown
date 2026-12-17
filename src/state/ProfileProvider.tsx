@@ -20,8 +20,9 @@ export type ProfileContextValue = {
   /** True once the persisted profile has loaded (before this, `profile` is the
    *  default and must not be written back). */
   loaded: boolean;
-  /** Apply a pure update and persist it. The updater must be idempotent-safe;
-   *  callers (run settlement) guard against double-application themselves. */
+  /** Apply a pure update and persist it. An update made before the stored
+   *  profile has loaded waits for it, so it is never lost. The updater must be
+   *  idempotent-safe. */
   updateProfile: (updater: (current: PersistedProfile) => PersistedProfile) => void;
 };
 
@@ -40,9 +41,39 @@ export function ProfileProvider({
   const [profile, setProfile] = useState<PersistedProfile>(() => defaultProfile(now()));
   const [loaded, setLoaded] = useState(false);
   const loadedRef = useRef(false);
+  const waitingRef = useRef<((current: PersistedProfile) => PersistedProfile)[]>([]);
+
+  const applyUpdate = useCallback(
+    (updater: (current: PersistedProfile) => PersistedProfile) => {
+      setProfile((current) => {
+        const next = { ...updater(current), updatedAt: now() };
+        void saveProfile(storage, next).catch((error) =>
+          reportCaught("persistence", error, { op: "saveProfile" }),
+        );
+        return next;
+      });
+    },
+    [storage, now],
+  );
+
+  const updateProfile = useCallback(
+    (updater: (current: PersistedProfile) => PersistedProfile) => {
+      if (loadedRef.current) {
+        applyUpdate(updater);
+      } else {
+        waitingRef.current.push(updater);
+      }
+    },
+    [applyUpdate],
+  );
 
   useEffect(() => {
     let cancelled = false;
+    const finishLoading = () => {
+      loadedRef.current = true;
+      setLoaded(true);
+      waitingRef.current.splice(0).forEach(applyUpdate);
+    };
     void (async () => {
       let stored: PersistedProfile;
       try {
@@ -51,9 +82,8 @@ export function ProfileProvider({
         // Load failure: keep the default profile (already in state) so the
         // player is never blocked; record for diagnostics.
         reportCaught("persistence", error, { op: "loadProfile" });
-        loadedRef.current = true;
         if (!cancelled) {
-          setLoaded(true);
+          finishLoading();
         }
         return;
       }
@@ -61,31 +91,13 @@ export function ProfileProvider({
         return;
       }
       setProfile(stored);
-      loadedRef.current = true;
-      setLoaded(true);
+      finishLoading();
     })();
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const updateProfile = useCallback(
-    (updater: (current: PersistedProfile) => PersistedProfile) => {
-      setProfile((current) => {
-        const next = { ...updater(current), updatedAt: now() };
-        // Only persist after the initial load so a default never overwrites a
-        // real profile mid-hydration.
-        if (loadedRef.current) {
-          void saveProfile(storage, next).catch((error) =>
-            reportCaught("persistence", error, { op: "saveProfile" }),
-          );
-        }
-        return next;
-      });
-    },
-    [storage, now],
-  );
 
   const value = useMemo<ProfileContextValue>(
     () => ({ profile, loaded, updateProfile }),

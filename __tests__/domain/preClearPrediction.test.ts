@@ -14,7 +14,7 @@ function stateWithSingle(grid: GridCell[][]): GameState {
   return {
     ...createInitialGameState("prediction-seed", NOW),
     grid,
-    hand: [{ handId: "candidate", shapeId: "single", colorId: "cyan" }],
+    hand: [{ handId: "candidate", shapeId: "single", colorId: "cyan", live: true }],
   };
 }
 
@@ -147,6 +147,7 @@ describe("pure pre-clear placement prediction", () => {
           remainingTurns: 2,
           placedOnTurn: 1,
           colorId: "purple",
+          core: { row: 0, column: 0 },
         },
       },
     };

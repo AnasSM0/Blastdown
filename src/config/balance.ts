@@ -8,6 +8,33 @@ export const HAND_CATEGORY_WEIGHTS: Record<ShapeCategory, number> = {
 
 export const HAND_SIZE = 3;
 
+/** Draws allowed per slot to avoid repeating a shape already in the hand. */
+export const HAND_UNIQUE_SHAPE_TRIES = 10;
+
+/** Extra whole-hand draws allowed when nothing in a refill fits the board. */
+export const HAND_FIT_REDRAWS = 20;
+
+/** The first hands of a run use only the gentle categories. */
+export const GENTLE_OPENING_HANDS = 2;
+
+export const GENTLE_HAND_CATEGORIES: readonly ShapeCategory[] = ["small", "medium"];
+
+/** Fuse pieces per hand by the turn the hand starts on. Scanned for the
+ *  highest minTurn <= turn, so keep entries sorted descending. */
+export const FUSE_RAMP: readonly {
+  minTurn: number;
+  fuses: number;
+  /** Chance of one more fuse piece. */
+  extraChance: number;
+}[] = [
+  { minTurn: 81, fuses: 2, extraChance: 0 },
+  { minTurn: 31, fuses: 1, extraChance: 0.35 },
+  { minTurn: 1, fuses: 1, extraChance: 0 },
+];
+
+/** Shapes with fewer cells never carry a fuse. */
+export const FUSE_MIN_CELLS = 3;
+
 export const PIECE_COLOR_IDS = ["cyan", "purple", "amber"] as const;
 
 export const PLACEMENT_SCORE_PER_CELL = 1;
@@ -27,6 +54,9 @@ export const MULTI_LINE_MULTIPLIERS: readonly {
 export const COMBO_MULTIPLIER_STEP = 0.25;
 
 export const COMBO_MULTIPLIER_CAP = 3;
+
+/** The combo ends on this many placements in a row without a clear. */
+export const COMBO_WINDOW = 3;
 
 /** Starting countdown by run turn (BUILD_SPEC.md §6.9). Scanned for the
  *  highest minTurn <= turn, so keep entries sorted descending. */

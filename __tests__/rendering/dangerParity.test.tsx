@@ -18,6 +18,7 @@ describe("danger renderer parity", () => {
           remainingTurns: 2,
           placedOnTurn: 0,
           colorId: "cyan",
+          core: { row: 0, column: 0 },
         },
       },
     };

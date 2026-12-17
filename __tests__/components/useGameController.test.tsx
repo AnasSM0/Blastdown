@@ -206,8 +206,8 @@ describe("useGameController", () => {
     const initialState: GameState = {
       ...createInitialGameState("fast-follow", NOW),
       hand: [
-        { handId: "first", shapeId: "single", colorId: "cyan" },
-        { handId: "second", shapeId: "single", colorId: "purple" },
+        { handId: "first", shapeId: "single", colorId: "cyan", live: true },
+        { handId: "second", shapeId: "single", colorId: "purple", live: true },
       ],
     };
     const { result } = await renderHook(() => useGameController({ ...options(), initialState }));
@@ -264,7 +264,14 @@ describe("useGameController lifecycle actions", () => {
       ...base(),
       status: "playing",
       activeTimers: {
-        t1: { id: "t1", shapeId: "single", remainingTurns: 3, placedOnTurn: 1, colorId: "cyan" },
+        t1: {
+          id: "t1",
+          shapeId: "single",
+          remainingTurns: 3,
+          placedOnTurn: 1,
+          colorId: "cyan",
+          core: { row: 0, column: 0 },
+        },
       },
     };
   }

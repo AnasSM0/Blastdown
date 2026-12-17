@@ -1,4 +1,5 @@
 import {
+  COMBO_WINDOW,
   FREEZE_PLACEMENTS,
   HAND_SIZE,
   MAX_REWARDED_DEFUSES_PER_RUN,
@@ -9,15 +10,18 @@ import {
 import { BOARD_SIZE } from "../../domain/board";
 import { GAME_STATE_VERSION } from "../../domain/game";
 import type { GameState } from "../../domain/gameTypes";
+import type { CellPosition } from "../../domain/placement";
 import { SHAPE_CATALOG } from "../../domain/shapes";
 import { DEFAULT_UNLOCKED_THEME_IDS, sanitizeUnlocked } from "../../economy/themeCatalog";
 
 /** Envelope schema versions, bumped independently of `GAME_STATE_VERSION`.
  *  The envelope version guards the persisted *shape*; the inner
  *  `state.version` guards the domain GameState shape. */
-export const ACTIVE_RUN_SCHEMA_VERSION = 2;
-/** v2 added legacy theme ownership; fields remain parseable but dormant in V1. */
-export const PROFILE_SCHEMA_VERSION = 2;
+export const ACTIVE_RUN_SCHEMA_VERSION = 3;
+/** v2 added legacy theme ownership; fields remain parseable but dormant in V1.
+ *  v3 split the best score when the V2 rules arrived: the old best moved to
+ *  `classicBestScore` and `bestScore` started again at zero. */
+export const PROFILE_SCHEMA_VERSION = 3;
 export const SETTINGS_SCHEMA_VERSION = 1;
 
 /** A saved, resumable run. `seq` is a monotonic per-session counter used to
@@ -34,7 +38,12 @@ export type PersistedActiveRun = {
  *  or Bolts field ever lives on GameState). */
 export type PersistedProfile = {
   schemaVersion: number;
+  /** Best score under the current rules. */
   bestScore: number;
+  /** Best score from the rules before V2, kept for display only. */
+  classicBestScore: number;
+  /** Run already counted in this profile, so it can never be counted twice. */
+  lastSettledRunId: string | null;
   /** @deprecated Backward-compatible parse-only economy field. */
   bolts: number;
   totalRuns: number;
@@ -70,6 +79,8 @@ export function defaultProfile(now: number): PersistedProfile {
   return {
     schemaVersion: PROFILE_SCHEMA_VERSION,
     bestScore: 0,
+    classicBestScore: 0,
+    lastSettledRunId: null,
     bolts: 0,
     totalRuns: 0,
     piecesPlaced: 0,
@@ -204,6 +215,12 @@ export function isValidGameState(value: unknown): value is GameState {
   if (value.lastExplosionId !== undefined && !isNonEmptyString(value.lastExplosionId)) {
     return false;
   }
+  if (
+    !isIntegerInRange(value.placementsSinceClear, 0, COMBO_WINDOW - 1) ||
+    (value.startedOnClassicRules !== undefined && value.startedOnClassicRules !== true)
+  ) {
+    return false;
+  }
 
   if (
     !Array.isArray(value.grid) ||
@@ -268,6 +285,7 @@ export function isValidGameState(value: unknown): value is GameState {
       !SHAPE_IDS.has(piece.shapeId) ||
       typeof piece.colorId !== "string" ||
       !COLOR_IDS.has(piece.colorId) ||
+      typeof piece.live !== "boolean" ||
       handIds.has(piece.handId)
     ) {
       return false;
@@ -289,7 +307,11 @@ export function isValidGameState(value: unknown): value is GameState {
       !isIntegerInRange(timer.remainingTurns, 1, REVIVE_TIMER_CAP) ||
       !isIntegerInRange(timer.placedOnTurn, 1, value.turn as number) ||
       typeof timer.colorId !== "string" ||
-      !COLOR_IDS.has(timer.colorId)
+      !COLOR_IDS.has(timer.colorId) ||
+      !isRecord(timer.core) ||
+      !isIntegerInRange(timer.core.row, 0, BOARD_SIZE - 1) ||
+      !isIntegerInRange(timer.core.column, 0, BOARD_SIZE - 1) ||
+      value.grid[timer.core.row][timer.core.column].pieceInstanceId !== timer.id
     ) {
       return false;
     }
@@ -315,17 +337,63 @@ export type ActiveRunParseResult =
   | { kind: "invalid"; reason: ActiveRunInvalidReason }
   | { kind: "valid"; value: PersistedActiveRun; migratedFrom?: number };
 
-/** Pure schema migration. V1 and V2 carry the same gameplay fields; V2 marks
- * that the envelope is subject to the deep validation contract. No state is
- * synthesized, defaulted, or otherwise repaired. */
+function firstCellOfPiece(grid: unknown, pieceId: string): CellPosition | undefined {
+  if (!Array.isArray(grid)) {
+    return undefined;
+  }
+  for (let row = 0; row < grid.length; row++) {
+    const cells: unknown = grid[row];
+    const column = Array.isArray(cells)
+      ? cells.findIndex((cell) => isRecord(cell) && cell.pieceInstanceId === pieceId)
+      : -1;
+    if (column >= 0) {
+      return { row, column };
+    }
+  }
+  return undefined;
+}
+
+/** Carry a run saved under the rules before V2 into the current state shape.
+ * Every piece had a fuse then, so every hand piece keeps one, and the numbered
+ * cell is the one that already showed the countdown. Damaged input stays
+ * damaged, so `isValidGameState` still rejects it. */
+function migrateClassicState(state: unknown): unknown {
+  if (!isRecord(state) || state.version !== 1) {
+    return state;
+  }
+  return {
+    ...state,
+    version: GAME_STATE_VERSION,
+    placementsSinceClear: 0,
+    startedOnClassicRules: true,
+    hand: Array.isArray(state.hand)
+      ? state.hand.map((piece: unknown) => (isRecord(piece) ? { ...piece, live: true } : piece))
+      : state.hand,
+    activeTimers: isRecord(state.activeTimers)
+      ? Object.fromEntries(
+          Object.entries(state.activeTimers).map(([id, timer]) => [
+            id,
+            isRecord(timer) ? { ...timer, core: firstCellOfPiece(state.grid, id) } : timer,
+          ]),
+        )
+      : state.activeTimers,
+  };
+}
+
+/** Pure schema migration. V1 and V2 envelopes carry the same gameplay fields;
+ * V3 added fuse pieces, the numbered cell, and the combo window. */
 export function migrateActiveRunEnvelope(
   value: Record<string, unknown>,
 ): Record<string, unknown> | null {
   if (value.schemaVersion === ACTIVE_RUN_SCHEMA_VERSION) {
     return { ...value };
   }
-  if (value.schemaVersion === 1) {
-    return { ...value, schemaVersion: ACTIVE_RUN_SCHEMA_VERSION };
+  if (value.schemaVersion === 1 || value.schemaVersion === 2) {
+    return {
+      ...value,
+      schemaVersion: ACTIVE_RUN_SCHEMA_VERSION,
+      state: migrateClassicState(value.state),
+    };
   }
   return null;
 }
@@ -382,13 +450,15 @@ export function parseProfile(raw: string | null, now: number): PersistedProfile 
   if (!isObject(value)) {
     return base;
   }
-  // Accept the current version and migrate the one prior version forward,
+  // Accept the current version and migrate both prior versions forward,
   // preserving Bolts and all stats. Any other/unknown version is discarded.
-  if (value.schemaVersion !== PROFILE_SCHEMA_VERSION && value.schemaVersion !== 1) {
+  const isClassic = value.schemaVersion === 1 || value.schemaVersion === 2;
+  if (value.schemaVersion !== PROFILE_SCHEMA_VERSION && !isClassic) {
     return base;
   }
   const numericKeys: (keyof PersistedProfile)[] = [
     "bestScore",
+    "classicBestScore",
     "bolts",
     "totalRuns",
     "piecesPlaced",
@@ -407,6 +477,13 @@ export function parseProfile(raw: string | null, now: number): PersistedProfile 
     if (isFiniteNumber(candidate)) {
       (merged[key] as number) = candidate;
     }
+  }
+  if (isClassic) {
+    merged.classicBestScore = merged.bestScore;
+    merged.bestScore = 0;
+  }
+  if (isNonEmptyString(value.lastSettledRunId)) {
+    merged.lastSettledRunId = value.lastSettledRunId;
   }
   if (typeof value.tutorialCompleted === "boolean") {
     merged.tutorialCompleted = value.tutorialCompleted;

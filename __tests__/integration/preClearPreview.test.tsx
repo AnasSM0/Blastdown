@@ -29,8 +29,8 @@ function previewState(): GameState {
     ...createInitialGameState("preclear-ui", NOW),
     grid,
     hand: [
-      { handId: "candidate", shapeId: "single", colorId: "cyan" },
-      { handId: "spare", shapeId: "single", colorId: "purple" },
+      { handId: "candidate", shapeId: "single", colorId: "cyan", live: true },
+      { handId: "spare", shapeId: "single", colorId: "purple", live: true },
     ],
   };
 }

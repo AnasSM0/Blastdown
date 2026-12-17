@@ -19,6 +19,7 @@ function handOf(...shapeIds: string[]): HandPiece[] {
     handId: `hand-${index}`,
     shapeId,
     colorId: "cyan",
+    live: false,
   }));
 }
 

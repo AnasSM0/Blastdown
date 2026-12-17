@@ -13,9 +13,9 @@ function interactionState(handCount = 2): GameState {
   return {
     ...createInitialGameState("b07-interaction", NOW),
     hand: [
-      { handId: "hand-0-0", shapeId: "single", colorId: "cyan" },
-      { handId: "hand-0-1", shapeId: "single", colorId: "purple" },
-      { handId: "hand-0-2", shapeId: "single", colorId: "amber" },
+      { handId: "hand-0-0", shapeId: "single", colorId: "cyan", live: true },
+      { handId: "hand-0-1", shapeId: "single", colorId: "purple", live: true },
+      { handId: "hand-0-2", shapeId: "single", colorId: "amber", live: true },
     ].slice(0, handCount),
   };
 }

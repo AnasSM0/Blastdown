@@ -27,8 +27,8 @@ function clearingState(): GameState {
     ...createInitialGameState("fx-seed", NOW),
     grid,
     hand: [
-      { handId: "h-single", shapeId: "single", colorId: "amber" },
-      { handId: "h-spare", shapeId: "single", colorId: "purple" },
+      { handId: "h-single", shapeId: "single", colorId: "amber", live: true },
+      { handId: "h-spare", shapeId: "single", colorId: "purple", live: true },
     ],
   };
 }

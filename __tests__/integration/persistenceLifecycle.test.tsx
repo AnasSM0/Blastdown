@@ -71,7 +71,7 @@ function playingRun(): GameState {
     status: "playing",
     score: 1200,
     grid,
-    hand: [{ handId: "h-a", shapeId: "single", colorId: "amber" }],
+    hand: [{ handId: "h-a", shapeId: "single", colorId: "amber", live: true }],
   };
 }
 
@@ -143,7 +143,7 @@ describe("active run persistence lifecycle", () => {
     });
   });
 
-  it("clears the saved run when the run reaches game over", async () => {
+  it("keeps the finished run saved so closing the app cannot lose it", async () => {
     // Restore a run one move from game over, then finish it.
     const grid: GridCell[][] = Array.from({ length: 8 }, () =>
       Array.from({ length: 8 }, (): GridCell => ({ kind: "normal", colorId: "cyan" })),
@@ -157,8 +157,8 @@ describe("active run persistence lifecycle", () => {
       status: "playing",
       grid,
       hand: [
-        { handId: "h-single", shapeId: "single", colorId: "amber" },
-        { handId: "h-square", shapeId: "square2x2", colorId: "purple" },
+        { handId: "h-single", shapeId: "single", colorId: "amber", live: true },
+        { handId: "h-square", shapeId: "square2x2", colorId: "purple", live: true },
       ],
     };
     const storage = createMemoryStorageService();
@@ -172,7 +172,10 @@ describe("active run persistence lifecycle", () => {
     });
 
     await waitFor(() => expect(result.current.controller.state.status).toBe("gameOver"));
-    await waitFor(async () => expect(await loadActiveRun(storage)).toBeNull());
+    await waitFor(async () =>
+      expect((await loadActiveRun(storage))?.state.status).toBe("gameOver"),
+    );
+    expect(result.current.persistence.canContinue).toBe(false);
   });
 
   it("End Run clears the saved run and deactivates the session", async () => {

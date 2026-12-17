@@ -42,8 +42,8 @@ function stateWithDoomedPiece(overrides: Partial<GameState> = {}): GameState {
   return craftState({
     grid,
     hand: [
-      { handId: "trigger", shapeId: "single", colorId: "amber" },
-      { handId: "spare", shapeId: "single", colorId: "amber" },
+      { handId: "trigger", shapeId: "single", colorId: "amber", live: true },
+      { handId: "spare", shapeId: "single", colorId: "amber", live: true },
     ],
     activeTimers: {
       doomed: {
@@ -52,6 +52,7 @@ function stateWithDoomedPiece(overrides: Partial<GameState> = {}): GameState {
         remainingTurns: 1,
         placedOnTurn: 1,
         colorId: "purple",
+        core: { row: 4, column: 4 },
       },
     },
     ...overrides,
@@ -162,8 +163,8 @@ describe("simultaneous expirations", () => {
     return craftState({
       grid,
       hand: [
-        { handId: "trigger", shapeId: "single", colorId: "amber" },
-        { handId: "spare", shapeId: "single", colorId: "amber" },
+        { handId: "trigger", shapeId: "single", colorId: "amber", live: true },
+        { handId: "spare", shapeId: "single", colorId: "amber", live: true },
       ],
       activeTimers: {
         "doomed-a": {
@@ -172,6 +173,7 @@ describe("simultaneous expirations", () => {
           remainingTurns: 1,
           placedOnTurn: 1,
           colorId: "purple",
+          core: { row: 1, column: 1 },
         },
         "doomed-b": {
           id: "doomed-b",
@@ -179,6 +181,7 @@ describe("simultaneous expirations", () => {
           remainingTurns: 1,
           placedOnTurn: 2,
           colorId: "cyan",
+          core: { row: 6, column: 6 },
         },
       },
     });
@@ -231,8 +234,8 @@ describe("simultaneous expirations", () => {
     const state = craftState({
       grid,
       hand: [
-        { handId: "trigger", shapeId: "single", colorId: "amber" },
-        { handId: "spare", shapeId: "single", colorId: "amber" },
+        { handId: "trigger", shapeId: "single", colorId: "amber", live: true },
+        { handId: "spare", shapeId: "single", colorId: "amber", live: true },
       ],
       activeTimers: {
         doomed: {
@@ -241,6 +244,7 @@ describe("simultaneous expirations", () => {
           remainingTurns: 1,
           placedOnTurn: 1,
           colorId: "purple",
+          core: { row: 2, column: 7 },
         },
       },
     });
@@ -262,8 +266,8 @@ describe("rubble interaction with placement and clearing", () => {
     const state = craftState({
       grid,
       hand: [
-        { handId: "h1", shapeId: "single", colorId: "amber" },
-        { handId: "h2", shapeId: "single", colorId: "amber" },
+        { handId: "h1", shapeId: "single", colorId: "amber", live: true },
+        { handId: "h2", shapeId: "single", colorId: "amber", live: true },
       ],
     });
     const result = placePiece(state, "h1", { row: 0, column: 0 }, NOW);
@@ -279,8 +283,8 @@ describe("rubble interaction with placement and clearing", () => {
     const state = craftState({
       grid,
       hand: [
-        { handId: "filler", shapeId: "single", colorId: "amber" },
-        { handId: "spare", shapeId: "single", colorId: "amber" },
+        { handId: "filler", shapeId: "single", colorId: "amber", live: true },
+        { handId: "spare", shapeId: "single", colorId: "amber", live: true },
       ],
     });
     const result = placePiece(state, "filler", { row: 7, column: 7 }, NOW);
@@ -323,8 +327,8 @@ describe("rubble interaction with placement and clearing", () => {
     const state = craftState({
       grid,
       hand: [
-        { handId: "trigger", shapeId: "single", colorId: "amber" },
-        { handId: "spare", shapeId: "line4h", colorId: "amber" },
+        { handId: "trigger", shapeId: "single", colorId: "amber", live: true },
+        { handId: "spare", shapeId: "line4h", colorId: "amber", live: true },
       ],
       activeTimers: {
         doomed: {
@@ -333,6 +337,7 @@ describe("rubble interaction with placement and clearing", () => {
           remainingTurns: 1,
           placedOnTurn: 1,
           colorId: "purple",
+          core: { row: 4, column: 4 },
         },
       },
     });

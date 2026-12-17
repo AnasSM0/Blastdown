@@ -1,10 +1,15 @@
-import { MAX_REWARDED_DEFUSES_PER_RUN, MAX_REWARDED_FREEZES_PER_RUN } from "../config/balance";
+import {
+  COMBO_WINDOW,
+  MAX_REWARDED_DEFUSES_PER_RUN,
+  MAX_REWARDED_FREEZES_PER_RUN,
+} from "../config/balance";
 import type { ActiveTimedPiece, GameState } from "./gameTypes";
 import type { CellPosition } from "./placement";
 import { applyPlacement, isValidPlacement } from "./placement";
 import { getShapeById } from "./shapes";
 import type { ShapeDefinition } from "./shapes";
 import { detectCompletedLines } from "./lineClearing";
+import { startingCountdownForTurn } from "./timers";
 
 export type TimerBadgePlacement = {
   pieceId: string;
@@ -13,34 +18,25 @@ export type TimerBadgePlacement = {
   colorId: string;
 };
 
-/** One badge per active timed piece, positioned on its topmost surviving
- *  cell (leftmost on a tie) per BUILD_SPEC.md §6.11 and the resolved
- *  timer-badge convention in docs/DECISIONS.md. */
+/** One badge per active timed piece, on its numbered cell: the cell that
+ *  defuses the piece when it is cleared. */
 export function getTimerBadgePlacements(state: GameState): TimerBadgePlacement[] {
-  const placements: TimerBadgePlacement[] = [];
-  for (const timer of Object.values(state.activeTimers)) {
-    let best: CellPosition | undefined;
-    for (let row = 0; row < state.grid.length; row++) {
-      for (let column = 0; column < state.grid[row].length; column++) {
-        const cell = state.grid[row][column];
-        if (cell.kind !== "timed" || cell.pieceInstanceId !== timer.id) {
-          continue;
-        }
-        if (!best || row < best.row || (row === best.row && column < best.column)) {
-          best = { row, column };
-        }
-      }
-    }
-    if (best) {
-      placements.push({
-        pieceId: timer.id,
-        position: best,
-        remainingTurns: timer.remainingTurns,
-        colorId: timer.colorId,
-      });
-    }
-  }
-  return placements;
+  return Object.values(state.activeTimers).map((timer) => ({
+    pieceId: timer.id,
+    position: timer.core,
+    remainingTurns: timer.remainingTurns,
+    colorId: timer.colorId,
+  }));
+}
+
+/** The countdown a fuse piece would start with if it were placed next. */
+export function getNextFuseCountdown(state: GameState): number {
+  return startingCountdownForTurn(state.turn + 1);
+}
+
+/** Placements without a clear the current combo can still survive. */
+export function getComboMovesLeft(state: GameState): number {
+  return state.combo > 0 ? COMBO_WINDOW - 1 - state.placementsSinceClear : 0;
 }
 
 export type PlacementPreview = {

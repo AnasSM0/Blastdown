@@ -5,17 +5,17 @@ import { PieceTray } from "../../src/components/PieceTray";
 import type { HandPiece } from "../../src/domain/gameTypes";
 
 const hand: HandPiece[] = [
-  { handId: "h1", shapeId: "single", colorId: "cyan" },
-  { handId: "h2", shapeId: "line3h", colorId: "purple" },
-  { handId: "h3", shapeId: "square2x2", colorId: "amber" },
+  { handId: "h1", shapeId: "single", colorId: "cyan", live: true },
+  { handId: "h2", shapeId: "line3h", colorId: "purple", live: true },
+  { handId: "h3", shapeId: "square2x2", colorId: "amber", live: true },
 ];
 
 // Domain-format handIds (`hand-<refill>-<slot>`); the trailing index is the
 // authoritative slot the tray must keep the piece in as the hand shrinks.
 const slotHand: HandPiece[] = [
-  { handId: "hand-0-0", shapeId: "single", colorId: "cyan" },
-  { handId: "hand-0-1", shapeId: "line3h", colorId: "purple" },
-  { handId: "hand-0-2", shapeId: "square2x2", colorId: "amber" },
+  { handId: "hand-0-0", shapeId: "single", colorId: "cyan", live: true },
+  { handId: "hand-0-1", shapeId: "line3h", colorId: "purple", live: true },
+  { handId: "hand-0-2", shapeId: "square2x2", colorId: "amber", live: true },
 ];
 
 function styleOf(node: { props: Record<string, unknown> }): ViewStyle {
@@ -82,9 +82,9 @@ describe("PieceTray", () => {
 
   it("restores three active pieces on refill (P1-7)", async () => {
     const refilled: HandPiece[] = [
-      { handId: "hand-1-0", shapeId: "single", colorId: "amber" },
-      { handId: "hand-1-1", shapeId: "line3h", colorId: "cyan" },
-      { handId: "hand-1-2", shapeId: "square2x2", colorId: "purple" },
+      { handId: "hand-1-0", shapeId: "single", colorId: "amber", live: true },
+      { handId: "hand-1-1", shapeId: "line3h", colorId: "cyan", live: true },
+      { handId: "hand-1-2", shapeId: "square2x2", colorId: "purple", live: true },
     ];
     const result = await render(
       <PieceTray hand={refilled} selectedHandId={null} onSelect={jest.fn()} />,

@@ -33,6 +33,7 @@ function runWithTimer(): GameState {
         remainingTurns: 3,
         placedOnTurn: 1,
         colorId: "cyan",
+        core: { row: 0, column: 0 },
       },
     },
   };
@@ -114,7 +115,7 @@ describe("active run save/load", () => {
       schemaVersion: 1,
       seq: 1,
       savedAt: NOW,
-      state: { ...state, hand: [{ handId: "h", shapeId: "missing", colorId: "cyan" }] },
+      state: { ...state, hand: [{ handId: "h", shapeId: "missing", colorId: "cyan", live: true }] },
     };
     const storage = createMemoryStorageService({
       [STORAGE_KEYS.activeRun]: JSON.stringify(corrupt),

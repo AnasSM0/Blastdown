@@ -19,6 +19,7 @@ function stateWithTimers(...remaining: number[]): GameState {
             remainingTurns,
             placedOnTurn: index,
             colorId: "cyan",
+            core: { row: 0, column: 0 },
           },
         ];
       }),

@@ -14,12 +14,24 @@ function rapidClearState(): GameState {
     if (column !== 0) grid[0][column] = { kind: "normal", colorId: "cyan" };
     if (column !== 1) grid[2][column] = { kind: "normal", colorId: "purple" };
   }
+  // A fuse far from both lines keeps the board danger layer on screen.
+  grid[6][6] = { kind: "timed", pieceInstanceId: "far-fuse", colorId: "purple" };
   return {
     ...createInitialGameState("praise-integration", NOW),
     grid,
+    activeTimers: {
+      "far-fuse": {
+        id: "far-fuse",
+        shapeId: "single",
+        remainingTurns: 7,
+        placedOnTurn: 0,
+        colorId: "purple",
+        core: { row: 6, column: 6 },
+      },
+    },
     hand: [
-      { handId: "h-first", shapeId: "line2v", colorId: "amber" },
-      { handId: "h-second", shapeId: "line2v", colorId: "cyan" },
+      { handId: "h-first", shapeId: "line2v", colorId: "amber", live: false },
+      { handId: "h-second", shapeId: "line2v", colorId: "cyan", live: false },
     ],
   };
 }

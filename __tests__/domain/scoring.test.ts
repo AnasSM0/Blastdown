@@ -6,17 +6,22 @@ describe("scoring", () => {
       cellsPlaced: 3,
       linesCleared: 0,
       previousCombo: 2,
+      previousPlacementsSinceClear: 0,
     });
     expect(result.scoreDelta).toBe(3);
   });
 
-  it("resets the combo to zero when no line clears", () => {
-    const result = calculateTurnScore({
-      cellsPlaced: 3,
-      linesCleared: 0,
-      previousCombo: 2,
-    });
-    expect(result.nextCombo).toBe(0);
+  it("keeps the combo for two placements without a clear and ends it on the third", () => {
+    const miss = (previousPlacementsSinceClear: number) =>
+      calculateTurnScore({
+        cellsPlaced: 3,
+        linesCleared: 0,
+        previousCombo: 2,
+        previousPlacementsSinceClear,
+      });
+    expect(miss(0)).toEqual({ scoreDelta: 3, nextCombo: 2, nextPlacementsSinceClear: 1 });
+    expect(miss(1)).toEqual({ scoreDelta: 3, nextCombo: 2, nextPlacementsSinceClear: 2 });
+    expect(miss(2)).toEqual({ scoreDelta: 3, nextCombo: 0, nextPlacementsSinceClear: 0 });
   });
 
   it("increments the combo when a line clears", () => {
@@ -24,6 +29,7 @@ describe("scoring", () => {
       cellsPlaced: 4,
       linesCleared: 1,
       previousCombo: 0,
+      previousPlacementsSinceClear: 0,
     });
     expect(result.nextCombo).toBe(1);
   });
@@ -35,6 +41,7 @@ describe("scoring", () => {
       cellsPlaced: 4,
       linesCleared: 1,
       previousCombo: 0,
+      previousPlacementsSinceClear: 0,
     });
     expect(result.scoreDelta).toBe(129);
   });
@@ -45,6 +52,7 @@ describe("scoring", () => {
       cellsPlaced: 0,
       linesCleared: 2,
       previousCombo: 0,
+      previousPlacementsSinceClear: 0,
     });
     expect(result.scoreDelta).toBe(375);
   });
@@ -56,6 +64,7 @@ describe("scoring", () => {
       cellsPlaced: 0,
       linesCleared: 4,
       previousCombo: 3,
+      previousPlacementsSinceClear: 0,
     });
     expect(result.scoreDelta).toBe(2400);
     expect(result.nextCombo).toBe(4);
@@ -68,6 +77,7 @@ describe("scoring", () => {
       cellsPlaced: 0,
       linesCleared: 1,
       previousCombo: 20,
+      previousPlacementsSinceClear: 0,
     });
     expect(result.scoreDelta).toBe(300);
   });
@@ -77,6 +87,7 @@ describe("scoring", () => {
       cellsPlaced: 3,
       linesCleared: 2,
       previousCombo: 5,
+      previousPlacementsSinceClear: 0,
     });
     expect(Number.isInteger(result.scoreDelta)).toBe(true);
   });
