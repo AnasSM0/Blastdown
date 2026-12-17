@@ -16,7 +16,7 @@ A triple clear shows up to about 180 pictures at once. As React Native views, ea
 
 ## Global Constraints
 
-Those of the stage 2 plan stay in force, with one change: "At most 40 particles on the board" becomes **at most 260 pictures in one scene**, and only on the candy stage. The fallback layers keep their limit of 40.
+Those of the stage 2 plan stay in force, with one change: "At most 40 particles on the board" becomes **at most 320 pictures in one scene**, and only on the candy stage. The fallback layers keep their limit of 40.
 
 - No new or upgraded app dependency. The stage is project code under `modules/`.
 - No change to rules, score values, timers, piece shapes or deal order. The stage never blocks or delays input.
@@ -70,7 +70,7 @@ Timings per 1, 2, 3 and 4 or more lines, from the page:
 
 A save waits 250 ms. An explosion goes off at 430 ms.
 
-- [ ] Tests: each cleared cell has one swelling copy in its own colour, the block just placed included; cells break outward from the placed piece; counts follow the table; the same turn gives the same scene; no scene has more than 260 pictures, eight rows at once included; a save says CLUTCH!, dims the board and starts 250 ms later; every rubble cell made by an explosion is hidden and then dropped; a plain placement lands its own cells and nudges neighbours; words follow the page (NICE, GREAT, SUPER, AMAZING, UNREAL by combo; DOUBLE!; TRIPLE BLAST!; OVERLOAD!; DEFUSED; CLOSE ONE; DOUBLE DEFUSE; a star wins unless there was a save); a run event with no placement gives null; encoding keeps every field and shares equal tracks.
+- [ ] Tests: each cleared cell has one swelling copy in its own colour, the block just placed included; cells break outward from the placed piece; counts follow the table; the same turn gives the same scene; no scene has more than 320 pictures, eight rows at once included; a save says CLUTCH!, dims the board and starts 250 ms later; every rubble cell made by an explosion is hidden and then dropped; a plain placement lands its own cells and nudges neighbours; words follow the page (NICE, GREAT, SUPER, AMAZING, UNREAL by combo; DOUBLE!; TRIPLE BLAST!; OVERLOAD!; DEFUSED; CLOSE ONE; DOUBLE DEFUSE; a star wins unless there was a save); a run event with no placement gives null; encoding keeps every field and shares equal tracks.
 - [ ] Run; fails. Implement. Run; passes. Commit.
 
 ### Task 3: The stage
