@@ -222,6 +222,8 @@ describe("buildCandyScene: fuses", () => {
       expect(drops[0].start).toBeGreaterThan(430);
     }
     expect(named(built, "well")).toHaveLength(blastRubble.length);
+    // The empty cell goes behind blocks, so its own place must count as empty.
+    expect(built.solid).toEqual([]);
     expect(named(built, "cyan")).toHaveLength(blast.length);
     expect(said(built)).toEqual(["BOOM!"]);
     expect(built.blastAt).toBe(430);
@@ -242,6 +244,7 @@ describe("buildCandyScene: placing and stars", () => {
     expect(at("hop")).toContainEqual(expect.objectContaining({ row: 5, column: 3, dx: 0, dy: 1 }));
     expect(built.words).toEqual([]);
     expect(built.countFrom).toBe(0);
+    expect(built.solid).toEqual([35, 40, 41, 42, 43, 44, 45, 46, 47]);
   });
 
   it("lets a star win the words and lands it in its slot", () => {

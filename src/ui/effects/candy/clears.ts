@@ -271,7 +271,7 @@ export function landing(
     );
   pivot.forEach(({ row, column }, index) => {
     const at = { x: cellX(column), y: cellY(row) };
-    kit.glow(at, BLOCK_LIGHT[block], CELL * 1.2, CELL * 2.6, 40, 300, 0.5, 0);
+    kit.glow(at, BLOCK_LIGHT[block], CELL * 1.2, CELL * 2.6, 40, 300, 0.85, 0);
     kit.keep({
       sprite: "flash",
       layer: 1,

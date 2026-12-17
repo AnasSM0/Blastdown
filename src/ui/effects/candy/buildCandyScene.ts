@@ -168,6 +168,7 @@ export function buildCandyScene(input: CandyInput): CandyScene | null {
     words: kit.words,
     labels: kit.labels,
     badges: kit.badges,
+    solid: settled.map(({ row, column }) => row * grid.length + column),
     starVeil,
     countFrom,
     countFor,

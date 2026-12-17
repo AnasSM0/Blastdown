@@ -73,12 +73,12 @@ export function encodeScene(scene: CandyScene): EncodedScene {
   };
   scene.actors.forEach(push);
 
-  const { id, session, words, labels, badges, nudges, kicks, starVeil } = scene;
+  const { id, session, words, labels, badges, nudges, kicks, solid, starVeil } = scene;
   return {
     id,
     session,
     numbers,
     tracks,
-    text: JSON.stringify({ words, labels, badges, nudges, kicks, starVeil }),
+    text: JSON.stringify({ words, labels, badges, nudges, kicks, solid, starVeil }),
   };
 }

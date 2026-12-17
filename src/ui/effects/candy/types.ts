@@ -11,7 +11,8 @@ export type Actor = {
   sprite: string;
   /** Replaces the picture's colours, keeping its shape. */
   tint?: string;
-  /** 0 and 1 move with the board, 2 and 3 stay still above it. */
+  /** 0 and 1 move with the board, 2 and 3 stay still above it. 0 goes behind
+   *  the blocks. */
   layer: 0 | 1 | 2 | 3;
   start: number;
   life: number;
@@ -106,6 +107,8 @@ export type CandyScene = {
   words: Words[];
   labels: Label[];
   badges: Badge[];
+  /** Cells with a block on them, counted row by row: layer 0 is hidden there. */
+  solid: number[];
   /** The earned star stays hidden in its slot until it has flown there. */
   starVeil: { index: number; until: number } | null;
   /** When the score starts to count, and for how long. */
