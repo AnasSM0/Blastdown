@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { GameBoard } from "../GameBoard";
@@ -26,6 +26,12 @@ type TutorialViewProps = {
   boardSize?: number;
 };
 
+/** Same limit as the game screen, so the board does not balloon on tablets. */
+const MAX_BOARD_SIZE = 420;
+/** Room kept under the board for the tray, on every step, so the board keeps one
+ *  size through the whole tutorial. */
+const TRAY_ROOM = 72 + spacing.lg;
+
 /** Highlight is drawn by reusing the board's valid-preview treatment. */
 function highlightPreview(cells: readonly CellPosition[]): PlacementPreview | null {
   if (cells.length === 0) {
@@ -47,6 +53,17 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
   const steps = useMemo(() => tutorialSteps(), []);
   const [index, setIndex] = useState(0);
   const [placed, setPlaced] = useState(false);
+  // The board takes what the text and buttons leave free, so NEXT stays on the
+  // screen of a short phone with large text. It only ever gets smaller: the text
+  // changes from step to step and the board must not jump with it.
+  const [fittedSize, setFittedSize] = useState<number | undefined>(undefined);
+  const handlePlayAreaLayout = useCallback((event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    const next = Math.min(width, height - TRAY_ROOM, MAX_BOARD_SIZE);
+    if (next > 0) {
+      setFittedSize((current) => (current === undefined ? next : Math.min(current, next)));
+    }
+  }, []);
 
   const step = steps[index];
 
@@ -152,23 +169,28 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
           )}
         </View>
 
-        <View style={styles.boardWrap}>
-          <GameBoard
-            grid={boardGrid}
-            badges={boardBadges}
-            preview={boardPreview}
-            boardSize={boardSize}
-            onCellPress={isInteractive ? handleCellPress : undefined}
-          />
-        </View>
+        <View style={styles.playArea} onLayout={handlePlayAreaLayout} testID="tutorial-play-area">
+          <View
+            style={[styles.boardWrap, { width: boardSize ?? fittedSize }]}
+            testID="tutorial-board"
+          >
+            <GameBoard
+              grid={boardGrid}
+              badges={boardBadges}
+              preview={boardPreview}
+              boardSize={boardSize ?? fittedSize}
+              onCellPress={isInteractive ? handleCellPress : undefined}
+            />
+          </View>
 
-        {isInteractive ? (
-          <PieceTray
-            hand={controller.state.hand}
-            selectedHandId={controller.selectedHandId}
-            onSelect={handleSelect}
-          />
-        ) : null}
+          {isInteractive ? (
+            <PieceTray
+              hand={controller.state.hand}
+              selectedHandId={controller.selectedHandId}
+              onSelect={handleSelect}
+            />
+          ) : null}
+        </View>
 
         <View style={styles.panel}>
           <Text
@@ -251,8 +273,13 @@ const styles = StyleSheet.create({
     ...typography.buttonText,
     color: colors.onSurfaceVariant,
   },
+  playArea: {
+    flex: 1,
+    gap: spacing.lg,
+  },
   boardWrap: {
     alignItems: "center",
+    alignSelf: "center",
   },
   panel: {
     position: "relative",
@@ -262,7 +289,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.panel,
     padding: spacing.lg,
     gap: spacing.md,
-    marginTop: "auto",
     marginBottom: spacing.lg,
   },
   message: {

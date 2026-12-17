@@ -1,4 +1,5 @@
-import { render, userEvent } from "@testing-library/react-native";
+import { act, fireEvent, render, userEvent } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 
 import { TutorialView } from "../../src/components/Tutorial";
 
@@ -14,6 +15,36 @@ describe("TutorialView", () => {
     expect(result.getByTestId("reactor-background")).toBeTruthy();
     // Next is disabled until the player places the block.
     expect(result.getByTestId("tutorial-next-button").props.accessibilityState.disabled).toBe(true);
+  });
+
+  it("shrinks the board on a short screen so the buttons stay on it, and never jumps back", async () => {
+    const result = await render(<TutorialView onComplete={jest.fn()} onSkip={jest.fn()} />);
+    const room = async (height: number) => {
+      await act(async () => {
+        fireEvent(result.getByTestId("tutorial-play-area"), "layout", {
+          nativeEvent: { layout: { x: 0, y: 0, width: 328, height } },
+        });
+      });
+      const { width } = StyleSheet.flatten(result.getByTestId("tutorial-board").props.style);
+      return Number(width);
+    };
+    const short = await room(340);
+    expect(short).toBeGreaterThan(200);
+    // The tray still needs its own room under the board.
+    expect(short).toBeLessThanOrEqual(340 - 72);
+    // The hint goes away after the first placement and leaves more room.
+    expect(await room(400)).toBe(short);
+  });
+
+  it("uses the full width when there is room", async () => {
+    const result = await render(<TutorialView onComplete={jest.fn()} onSkip={jest.fn()} />);
+    await act(async () => {
+      fireEvent(result.getByTestId("tutorial-play-area"), "layout", {
+        nativeEvent: { layout: { x: 0, y: 0, width: 328, height: 600 } },
+      });
+    });
+    const { width } = StyleSheet.flatten(result.getByTestId("tutorial-board").props.style);
+    expect(width).toBe(328);
   });
 
   it("enables Next and Skip after the instructional placement, then advances", async () => {
