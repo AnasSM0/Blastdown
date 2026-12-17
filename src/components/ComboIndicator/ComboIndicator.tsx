@@ -76,7 +76,7 @@ export function ComboIndicator({ combo, movesLeft, reducedMotion = false }: Comb
       <Text
         style={[styles.text, { color: theme.score }]}
         numberOfLines={1}
-        maxFontSizeMultiplier={1.4}
+        maxFontSizeMultiplier={1.2}
       >{`x${combo}`}</Text>
       {/* One pip per move the combo can still survive. Filled or hollow, so it
           never relies on colour alone. */}
@@ -107,8 +107,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    alignSelf: "center",
+    paddingVertical: 1,
   },
   pips: {
     flexDirection: "row",
@@ -121,7 +120,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   text: {
-    fontSize: 14,
+    fontSize: 13,
+    lineHeight: 17,
     fontWeight: "700",
   },
 });

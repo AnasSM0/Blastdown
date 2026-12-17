@@ -1,6 +1,9 @@
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { STAR_SCORES } from "../../config/balance";
+import { useCountUp } from "../../hooks/useCountUp";
+import { starsFor } from "../../ui/runGoal";
 import { colors, neonGlow, radius, spacing, typography } from "../../ui/theme";
 import { PressableFeedback } from "../PressableFeedback";
 import { ReactorBackground } from "../ReactorBackground";
@@ -19,6 +22,8 @@ type ResultsViewProps = {
   stats: RunStats;
   /** Player best score after this run is settled. */
   bestScore: number;
+  /** The run began under the rules before V2, so it earns no stars. */
+  classic?: boolean;
   onPlayAgain: () => void;
   onHome: () => void;
   /** Effective reduced-motion value for presentational press feedback. */
@@ -34,16 +39,37 @@ function StatRow({ label, value, accent }: { label: string; value: string; accen
   );
 }
 
+/** The nearest thing to beat next time, so the run ends on a reason to replay. */
+function nextToBeat(score: number, best: number, classic: boolean): string {
+  if (score > 0 && score >= best) {
+    return "NEW BEST!";
+  }
+  const toBest = best > score ? best - score : Infinity;
+  const star = classic ? undefined : STAR_SCORES.find((target) => score < target);
+  const toStar = star === undefined ? Infinity : star - score;
+  if (toBest === Infinity && toStar === Infinity) {
+    return "";
+  }
+  const gap = Math.min(toBest, toStar).toLocaleString("en-US");
+  if (toBest <= toStar) {
+    return `${gap} to your best`;
+  }
+  return star === STAR_SCORES[0] ? `${gap} to your first star` : `${gap} to the next star`;
+}
+
 /** Canonical V1 end-of-run presentation. Settlement and route actions remain
  * owned by the caller; this view only applies the release reactor language. */
 export function ResultsView({
   stats,
   bestScore,
+  classic = false,
   onPlayAgain,
   onHome,
   reducedMotion,
 }: ResultsViewProps) {
   const n = (value: number) => value.toLocaleString("en-US");
+  const shownScore = useCountUp(stats.score, { reducedMotion, startFrom: 0 });
+  const stars = starsFor(stats.score);
   return (
     <View style={styles.screen} testID="results-screen">
       <ReactorBackground />
@@ -60,7 +86,36 @@ export function ResultsView({
               maxFontSizeMultiplier={1.35}
               testID="results-score"
             >
-              {n(stats.score)}
+              {n(shownScore)}
+            </Text>
+            {classic ? null : (
+              <View
+                style={styles.stars}
+                accessible
+                accessibilityLabel={stars === 0 ? "No stars" : `${stars} of 3 stars`}
+                testID="results-stars"
+              >
+                {STAR_SCORES.map((target, index) => (
+                  <Text
+                    key={target}
+                    allowFontScaling={false}
+                    style={[
+                      styles.star,
+                      { color: index < stars ? colors.scoreOrange : colors.outline },
+                    ]}
+                  >
+                    {index < stars ? "★" : "☆"}
+                  </Text>
+                ))}
+              </View>
+            )}
+            <Text
+              style={styles.next}
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.4}
+              testID="results-next"
+            >
+              {nextToBeat(stats.score, bestScore, classic)}
             </Text>
             <Text style={styles.best} numberOfLines={1} testID="results-best">
               BEST: {n(bestScore)}
@@ -159,6 +214,21 @@ const styles = StyleSheet.create({
     lineHeight: 54,
     fontVariant: ["tabular-nums"],
     textAlign: "center",
+  },
+  stars: {
+    flexDirection: "row",
+    columnGap: spacing.sm,
+  },
+  star: {
+    fontSize: 34,
+    lineHeight: 40,
+  },
+  next: {
+    ...typography.body,
+    fontWeight: "700",
+    color: colors.onSurface,
+    textAlign: "center",
+    marginBottom: spacing.xs,
   },
   best: {
     ...typography.labelCaps,

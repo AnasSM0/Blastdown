@@ -4,7 +4,10 @@ import { Animated, StyleSheet, Text, View } from "react-native";
 import { spacing, typography } from "../../ui/theme";
 import { useTheme } from "../../ui/ThemeProvider";
 import { glowFor } from "../../ui/themes";
+import { useCountUp } from "../../hooks/useCountUp";
+import type { RunGoal } from "../../ui/runGoal";
 import { ComboIndicator } from "../ComboIndicator";
+import { GoalRow } from "../GoalRow";
 import { PressableFeedback } from "../PressableFeedback";
 import { motionKey } from "../../ui/motionKey";
 import type { ScoreImpact, ScoreImpactLevel } from "../../ui/scoreImpact";
@@ -15,6 +18,10 @@ type ScoreHeaderProps = {
   combo: number;
   comboMovesLeft: number;
   impact?: ScoreImpact | null;
+  /** The run's current target. Omitted in isolated renders. */
+  goal?: RunGoal;
+  /** The run began under the rules before V2, so it has no stars. */
+  classic?: boolean;
   onPause: () => void;
   /** Effective reduced-motion, for the pause control's press feedback, the
    *  score bump, and the combo emphasis. */
@@ -53,10 +60,13 @@ export function ScoreHeader({
   combo,
   comboMovesLeft,
   impact,
+  goal,
+  classic = false,
   onPause,
   reducedMotion,
 }: ScoreHeaderProps) {
   const theme = useTheme();
+  const shownScore = useCountUp(score, { reducedMotion });
   const [slam] = useState(() => new Animated.Value(1));
   const [lift] = useState(() => new Animated.Value(0));
   const previousScore = useRef(score);
@@ -131,16 +141,13 @@ export function ScoreHeader({
         >
           {formatNumber(best)}
         </Text>
+        {/* A fixed slot: a combo starting or ending must never move the board. */}
+        <View style={styles.comboSlot} testID="combo-slot">
+          <ComboIndicator combo={combo} movesLeft={comboMovesLeft} reducedMotion={reducedMotion} />
+        </View>
       </View>
 
       <View style={styles.center} testID="hud-score-cluster">
-        <Text
-          style={[styles.scoreLabel, { color: theme.outline }]}
-          numberOfLines={1}
-          maxFontSizeMultiplier={LABEL_MAX_SCALE}
-        >
-          SCORE
-        </Text>
         <Animated.Text
           key={motionKey(reducedMotion)}
           style={[
@@ -159,9 +166,11 @@ export function ScoreHeader({
           accessibilityHint={impact ? `Increased by ${formatNumber(impact.delta)}` : undefined}
           testID="score-value"
         >
-          {formatNumber(score)}
+          {formatNumber(shownScore)}
         </Animated.Text>
-        <ComboIndicator combo={combo} movesLeft={comboMovesLeft} reducedMotion={reducedMotion} />
+        {goal ? (
+          <GoalRow goal={goal} score={shownScore} classic={classic} reducedMotion={reducedMotion} />
+        ) : null}
       </View>
 
       <View style={[styles.side, styles.sideRight]}>
@@ -199,7 +208,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: spacing.screenPadding,
-    paddingTop: spacing.md,
+    paddingTop: spacing.sm + 2,
     paddingBottom: spacing.sm,
     minHeight: 82,
   },
@@ -251,12 +260,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  scoreLabel: {
-    ...typography.labelCaps,
-    fontSize: 8,
-    lineHeight: 10,
-    letterSpacing: 2.2,
-    marginBottom: -2,
+  comboSlot: {
+    height: 24,
+    justifyContent: "center",
+    alignItems: "flex-start",
   },
   scoreValue: {
     fontSize: 38,

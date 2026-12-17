@@ -189,7 +189,7 @@ export function GameView({
     grid: state.grid,
     reducedMotion,
   });
-  const { moment: goalMoment } = useRunGoal({
+  const { goal, moment: goalMoment } = useRunGoal({
     score: state.score,
     best,
     classic: state.startedOnClassicRules === true,
@@ -834,6 +834,8 @@ export function GameView({
           combo={state.combo}
           comboMovesLeft={getComboMovesLeft(state)}
           impact={scoreImpact}
+          goal={goal}
+          classic={state.startedOnClassicRules === true}
           onPause={handlePause}
           reducedMotion={reducedMotion}
         />

@@ -1,7 +1,9 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
+import { StyleSheet, type ViewStyle } from "react-native";
 
 import { ScoreHeader } from "../../src/components/ScoreHeader";
 import { scoreMotionForImpact } from "../../src/components/ScoreHeader/ScoreHeader";
+import { resolveRunGoal } from "../../src/ui/runGoal";
 import type { ScoreImpact } from "../../src/ui/scoreImpact";
 
 function impact(id: string, turn: number, level: 1 | 2 | 3, delta: number): ScoreImpact {
@@ -138,5 +140,79 @@ describe("ScoreHeader", () => {
     await act(() => jest.advanceTimersByTime(5_000));
     expect(result.getByTestId("score-value").props.accessibilityHint).toBe("Increased by 320");
     jest.useRealTimers();
+  });
+
+  it("counts the score up on screen but always speaks the final score", async () => {
+    jest.useFakeTimers();
+    const header = (score: number) => (
+      <ScoreHeader score={score} best={0} combo={0} comboMovesLeft={2} onPause={jest.fn()} />
+    );
+    const result = await render(header(100));
+    await result.rerender(header(400));
+    expect(result.getByTestId("score-value")).not.toHaveTextContent("400");
+    expect(result.getByLabelText("Score 400")).toBeTruthy();
+    await act(() => jest.advanceTimersByTime(1_000));
+    expect(result.getByTestId("score-value")).toHaveTextContent("400");
+    jest.useRealTimers();
+  });
+
+  it("keeps the same room for the combo whether or not one is running", async () => {
+    const slotHeight = async (combo: number) => {
+      const result = await render(
+        <ScoreHeader score={0} best={0} combo={combo} comboMovesLeft={2} onPause={jest.fn()} />,
+      );
+      const slot = result.getByTestId("combo-slot");
+      return (StyleSheet.flatten(slot.props.style as ViewStyle) as ViewStyle).height;
+    };
+    expect(await slotHeight(0)).toBeGreaterThan(0);
+    expect(await slotHeight(3)).toBe(await slotHeight(0));
+  });
+
+  it("shows the run target under the score", async () => {
+    const result = await render(
+      <ScoreHeader
+        score={1_200}
+        best={0}
+        combo={0}
+        comboMovesLeft={2}
+        goal={resolveRunGoal({ score: 1_200, best: 0, classic: false })}
+        onPause={jest.fn()}
+      />,
+    );
+    expect(result.getByLabelText("1 star. Next star at 3,000")).toBeTruthy();
+  });
+
+  // Jest has no layout engine, so this adds up the authored sizes. Before the
+  // target row the header was 82 px, and 84 px at 130% text, without a combo;
+  // on a 360x640 phone every extra pixel comes off the board.
+  it.each([
+    [1, 82],
+    [1.3, 84.3],
+  ])("grows at most 8 px at text scale %d, combo or not", async (textScale, before) => {
+    const result = await render(
+      <ScoreHeader
+        score={1_200}
+        best={9_876}
+        combo={3}
+        comboMovesLeft={2}
+        goal={resolveRunGoal({ score: 1_200, best: 9_876, classic: false })}
+        onPause={jest.fn()}
+        reducedMotion
+      />,
+    );
+    const style = (id: string) =>
+      StyleSheet.flatten(result.getByTestId(id).props.style as ViewStyle & { lineHeight: number });
+    const line = (id: string) =>
+      style(id).lineHeight *
+      Math.min(textScale, result.getByTestId(id).props.maxFontSizeMultiplier as number);
+    const bestLabel = 12 * Math.min(textScale, 1.3);
+    const left = bestLabel + line("best-value") + Number(style("combo-slot").height);
+    const centre = line("score-value") + Number(style("goal-row").height);
+    const header = style("score-header");
+    const height = Math.max(
+      Number(header.minHeight),
+      Math.max(left, centre) + Number(header.paddingTop) + Number(header.paddingBottom),
+    );
+    expect(height - before).toBeLessThanOrEqual(8);
   });
 });

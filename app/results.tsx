@@ -75,6 +75,7 @@ export default function ResultsScreen() {
           rubbleCleared: state.rubbleCleared,
         }}
         bestScore={bestScoreFor(profile, state)}
+        classic={state.startedOnClassicRules === true}
         onPlayAgain={handlePlayAgain}
         onHome={handleHome}
         reducedMotion={reducedMotion}
