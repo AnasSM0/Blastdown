@@ -45,6 +45,18 @@ type UseEventAnimatorArgs = {
 
 const NO_HAND: readonly HandPiece[] = [];
 
+type EffectAttempt = { id: string; sessionId: number; durationMs: number };
+
+type SeenBoard = {
+  turn: number;
+  grid: Grid;
+  previousGrid: Grid;
+  hand: readonly HandPiece[];
+  previousHand: readonly HandPiece[];
+  /** The latest turn effect offered to the queue. */
+  attempt: EffectAttempt | null;
+};
+
 export type EventAnimator = {
   /** True while a required presentation sequence is active. Observational only;
    * gameplay input must never depend on it. */
@@ -115,7 +127,6 @@ export function useEventAnimator({
 }: UseEventAnimatorArgs): EventAnimator {
   const [queue, setQueue] = useState<EffectQueue>(() => createEffectQueue());
 
-  const lastTurnRef = useRef(turn);
   const cueCountRef = useRef(0);
   // One retirement timer per effect id. Per-effect rather than shared: the
   // single shared timer was why a cue and a turn cancelled each other's
@@ -133,29 +144,64 @@ export function useEventAnimator({
   // Written in the effect below rather than during render.
   const queueRef = useRef(queue);
 
-  const eventsRef = useRef(events);
   const reducedRef = useRef(reducedMotion);
-  const latestGridRef = useRef(grid);
-  // The grid and hand as they stood BEFORE the turn being animated, so a defused
-  // piece's footprint and a broken block's colour can still be found.
-  const preTurnGridRef = useRef(grid);
-  const latestHandRef = useRef(hand);
-  const preTurnHandRef = useRef(hand);
   useLayoutEffect(() => {
     queueRef.current = queue;
-    eventsRef.current = events;
     reducedRef.current = reducedMotion;
+  });
+
+  // The last board this hook has seen. Kept in state, not refs, because a turn
+  // is admitted DURING the render that shows its board: React then draws both in
+  // one screen update. Queued from an effect instead, the sequence needed a
+  // second pass through the whole screen, and for that time (120 ms or more on
+  // the test emulator) a cleared row was simply missing before anything glowed.
+  const [seen, setSeen] = useState<SeenBoard>(() => ({
+    turn,
+    grid,
+    previousGrid: grid,
+    hand,
+    previousHand: hand,
+    attempt: null,
+  }));
+  if (seen.turn !== turn || seen.grid !== grid || seen.hand !== hand) {
+    // The grid and hand as they stood BEFORE the turn being animated, so a
+    // defused piece's footprint and a broken block's colour can still be found.
     // A revive or a rewarded defuse changes these without a turn, so "before
     // the turn" means the previous value, not the one the last turn ended with.
-    if (latestGridRef.current !== grid) {
-      preTurnGridRef.current = latestGridRef.current;
-      latestGridRef.current = grid;
+    const previousGrid = seen.grid === grid ? seen.previousGrid : seen.grid;
+    const previousHand = seen.hand === hand ? seen.previousHand : seen.hand;
+    let attempt = seen.attempt;
+    // Only a forward turn is a new placement; a reset to 0 (restart) clears.
+    if (turn > seen.turn) {
+      const placed = events.find((event) => event.type === "piecePlaced");
+      const plan = buildEffectPlan(events, reducedMotion, {
+        previousGrid,
+        placedColorId: previousHand.find((piece) => piece.handId === placed?.handId)?.colorId,
+      });
+      // A plain placement produces no beats worth queueing. Every placement
+      // scores, so admitting on score alone would queue an effect every single
+      // turn -- churn, and eviction pressure against the effects that matter.
+      //
+      // Note what does NOT happen here any more: this used to clear whatever was
+      // on screen, so an ordinary placement wiped a cue that was still playing.
+      if (plan.hasRequiredSequence) {
+        const { sessionId } = queue;
+        const id = turnEffectId(sessionId, turn);
+        attempt = { id, sessionId, durationMs: plan.durationMs };
+        setQueue(
+          admitEffect(queue, {
+            id,
+            sessionId,
+            turn,
+            priority: priorityFor(plan),
+            plan,
+            durationMs: plan.durationMs,
+          }),
+        );
+      }
     }
-    if (latestHandRef.current !== hand) {
-      preTurnHandRef.current = latestHandRef.current;
-      latestHandRef.current = hand;
-    }
-  });
+    setSeen({ turn, grid, previousGrid, hand, previousHand, attempt });
+  }
 
   // Effect delivery diagnostics, derived from COMMITTED queue transitions.
   //
@@ -292,54 +338,23 @@ export function useEventAnimator({
 
   const reset = useCallback(() => {
     clearAllTimers();
-    lastTurnRef.current = 0;
     cueCountRef.current = 0;
     setQueue((current) => resetSession(current));
   }, [clearAllTimers]);
 
+  // The parts of an admission that touch the world outside React, once per
+  // attempt. The attempt is counted even if the queue refused it: a refusal
+  // leaves no trace in the queue.
+  const { attempt } = seen;
+  const handledAttemptRef = useRef<EffectAttempt | null>(null);
   useLayoutEffect(() => {
-    // Only a forward turn is a new placement; a reset to 0 (restart) clears.
-    if (turn <= lastTurnRef.current) {
-      lastTurnRef.current = turn;
+    if (attempt === null || handledAttemptRef.current === attempt) {
       return;
     }
-    lastTurnRef.current = turn;
-
-    const placed = eventsRef.current.find((event) => event.type === "piecePlaced");
-    const nextPlan = buildEffectPlan(eventsRef.current, reducedRef.current, {
-      previousGrid: preTurnGridRef.current,
-      placedColorId: preTurnHandRef.current.find((piece) => piece.handId === placed?.handId)
-        ?.colorId,
-    });
-
-    // A plain placement produces no beats worth queueing. Every placement
-    // scores, so admitting on score alone would queue an effect every single
-    // turn -- churn, and eviction pressure against the effects that matter.
-    //
-    // Note what does NOT happen here any more: this used to clear whatever was
-    // on screen, so an ordinary placement wiped a cue that was still playing.
-    if (!nextPlan.hasRequiredSequence) {
-      return;
-    }
-
-    recordEffectEnqueue(
-      turnEffectId(queueRef.current.sessionId, turn),
-      queueRef.current.sessionId,
-      Date.now(),
-    );
-    setQueue((current) => {
-      const id = turnEffectId(current.sessionId, turn);
-      scheduleWatchdog(id, current.sessionId, nextPlan.durationMs);
-      return admitEffect(current, {
-        id,
-        sessionId: current.sessionId,
-        turn,
-        priority: priorityFor(nextPlan),
-        plan: nextPlan,
-        durationMs: nextPlan.durationMs,
-      });
-    });
-  }, [turn, scheduleWatchdog]);
+    handledAttemptRef.current = attempt;
+    recordEffectEnqueue(attempt.id, attempt.sessionId, Date.now());
+    scheduleWatchdog(attempt.id, attempt.sessionId, attempt.durationMs);
+  }, [attempt, scheduleWatchdog]);
 
   // Cancel every pending retirement on unmount. Each timer is also session
   // guarded, so one that somehow survives cannot touch a later run.

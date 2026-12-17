@@ -1,5 +1,5 @@
 import { act, render, renderHook } from "@testing-library/react-native";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 
 import { useEventAnimator } from "../../src/hooks/useEventAnimator";
 import type { GameEvent } from "../../src/domain/events";
@@ -117,6 +117,27 @@ describe("useEventAnimator", () => {
     });
     expect(result.current.isAnimating).toBe(false);
     expect(result.current.plan).toBeNull();
+  });
+
+  it("has the effect ready on the same screen update that removes the blocks", async () => {
+    // Queued afterwards, it needs a second pass through the whole screen. On a
+    // phone that is a visible gap: the row is already gone and nothing glows yet.
+    const screens: { turn: number; effects: number }[] = [];
+    function Screen({ turn, effects }: { turn: number; effects: number }) {
+      useLayoutEffect(() => {
+        screens.push({ turn, effects });
+      });
+      return null;
+    }
+    function Game({ turn, events }: { turn: number; events: GameEvent[] }) {
+      const animator = useEventAnimator({ turn, events, grid: EMPTY_GRID, reducedMotion: false });
+      return <Screen turn={turn} effects={animator.sequences.length} />;
+    }
+    const view = await render(<Game turn={0} events={[]} />);
+    await act(async () => {
+      view.rerender(<Game turn={1} events={CLEAR_TURN} />);
+    });
+    expect(screens.find((screen) => screen.turn === 1)).toEqual({ turn: 1, effects: 1 });
   });
 
   it("does not lock for a plain placement", async () => {
