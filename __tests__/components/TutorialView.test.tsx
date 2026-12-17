@@ -48,8 +48,8 @@ describe("TutorialView", () => {
 
     const messages = [
       "Complete a row or column to clear it.",
-      "Every placed piece has a countdown.",
-      "Clear every cell before the timer reaches zero.",
+      "Some blocks carry a fuse.",
+      "Clear the numbered block before it reaches zero.",
       "Expired pieces create rubble.",
       "Complete its row or column to repair the board.",
     ];

@@ -13,6 +13,7 @@ type ScoreHeaderProps = {
   score: number;
   best: number;
   combo: number;
+  comboMovesLeft: number;
   impact?: ScoreImpact | null;
   onPause: () => void;
   /** Effective reduced-motion, for the pause control's press feedback, the
@@ -50,6 +51,7 @@ export function ScoreHeader({
   score,
   best,
   combo,
+  comboMovesLeft,
   impact,
   onPause,
   reducedMotion,
@@ -159,7 +161,7 @@ export function ScoreHeader({
         >
           {formatNumber(score)}
         </Animated.Text>
-        <ComboIndicator combo={combo} reducedMotion={reducedMotion} />
+        <ComboIndicator combo={combo} movesLeft={comboMovesLeft} reducedMotion={reducedMotion} />
       </View>
 
       <View style={[styles.side, styles.sideRight]}>

@@ -22,6 +22,8 @@ import { getShapeById } from "../src/domain/shapes";
 import {
   canActivateFreeze,
   canApplyRewardedDefuse,
+  getComboMovesLeft,
+  getNextFuseCountdown,
   getRewardedDefuseTarget,
   getTimerBadgePlacements,
 } from "../src/domain/selectors";
@@ -71,6 +73,7 @@ type DragState = {
   intent: PlacementIntent;
   shapeId: string;
   colorId: string;
+  live: boolean;
   startX: number;
   startY: number;
   visualLift: number;
@@ -499,6 +502,7 @@ export function GameView({
         intent,
         shapeId: piece.shapeId,
         colorId: piece.colorId,
+        live: piece.live,
         startX: point.x,
         startY: point.y,
         visualLift,
@@ -815,6 +819,7 @@ export function GameView({
           score={state.score}
           best={best}
           combo={state.combo}
+          comboMovesLeft={getComboMovesLeft(state)}
           impact={scoreImpact}
           onPause={handlePause}
           reducedMotion={reducedMotion}
@@ -901,6 +906,7 @@ export function GameView({
               boardCellSize={cellSize}
               availableWidth={contentBox.width || boardSide || 320}
               refillNonce={refillNonce}
+              fuseCountdown={getNextFuseCountdown(state)}
             />
           </View>
           <View style={styles.actionZone} testID="gameplay-action-zone">
@@ -975,6 +981,7 @@ export function GameView({
           ref={ghostRef}
           shapeId={drag.shapeId}
           colorId={drag.colorId}
+          fuseCountdown={drag.live ? getNextFuseCountdown(state) : undefined}
           cellSize={cellSize}
           initialX={drag.startX}
           initialY={drag.startY}

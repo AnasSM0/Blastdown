@@ -144,6 +144,12 @@ function GameBoardImpl(
     [badges],
   );
 
+  // The one cell per piece whose clear defuses it, spoken in its label.
+  const numberedCells = useMemo(
+    () => new Set(badges.map(({ position }) => `${position.row},${position.column}`)),
+    [badges],
+  );
+
   const previewMap = useMemo(() => {
     const map = new Map<string, CellPreviewState>();
     if (preview) {
@@ -256,6 +262,7 @@ function GameBoardImpl(
                           ? remainingByPiece.get(cell.pieceInstanceId)
                           : undefined
                       }
+                      numbered={cell.kind === "timed" && numberedCells.has(`${row},${column}`)}
                       frozen={frozen}
                     />
                   </View>

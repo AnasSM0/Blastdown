@@ -59,6 +59,9 @@ type GridCellProps = {
   /** Remaining move count of this cell's timed piece, announced in the label so
    *  the countdown never relies on color/glow alone. Timed cells only. */
   remainingTurns?: number;
+  /** True on the one cell of a timed piece that shows the countdown; clearing
+   *  it defuses the piece, so the label names it. */
+  numbered?: boolean;
   /** True while the run's freeze is active — announced on timed cells so the
    *  paused state is conveyed without color. */
   frozen?: boolean;
@@ -93,6 +96,7 @@ function GridCellImpl({
   reducedMotion,
   placementState,
   remainingTurns,
+  numbered,
   frozen,
 }: GridCellProps) {
   const theme = useTheme();
@@ -177,7 +181,12 @@ function GridCellImpl({
       onPressOut={onPreviewChange ? handlePressOut : undefined}
       disabled={onPress === undefined}
       testID={`cell-${row}-${column}`}
-      accessibilityLabel={cellLabel(cell, row, column, { remainingTurns, critical, frozen })}
+      accessibilityLabel={cellLabel(cell, row, column, {
+        remainingTurns,
+        critical,
+        frozen,
+        numbered,
+      })}
       accessibilityRole={onPress ? "button" : undefined}
       accessibilityHint={placementHint}
       accessible

@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, StyleSheet, Text } from "react-native";
+import { Animated, StyleSheet, Text, View } from "react-native";
 
+import { COMBO_WINDOW } from "../../config/balance";
 import { radius, spacing } from "../../ui/theme";
 import { useTheme } from "../../ui/ThemeProvider";
 import { motionKey } from "../../ui/motionKey";
 
 type ComboIndicatorProps = {
   combo: number;
+  /** Placements without a clear the combo can still survive, from the domain. */
+  movesLeft: number;
   /** Effective reduced-motion; omits the emphasis pulse entirely. */
   reducedMotion?: boolean;
 };
@@ -17,8 +20,15 @@ type ComboIndicatorProps = {
 const PULSE_SCALE = 1.12;
 const PULSE_IN_MS = 90;
 const PULSE_OUT_MS = 150;
+const PIPS = Array.from({ length: COMBO_WINDOW - 1 }, (_, index) => index);
 
-export function ComboIndicator({ combo, reducedMotion = false }: ComboIndicatorProps) {
+function comboLabel(combo: number, movesLeft: number): string {
+  return movesLeft === 0
+    ? `Combo x${combo}, ends unless the next move clears`
+    : `Combo x${combo}, survives ${movesLeft} ${movesLeft === 1 ? "move" : "moves"} without a clear`;
+}
+
+export function ComboIndicator({ combo, movesLeft, reducedMotion = false }: ComboIndicatorProps) {
   const theme = useTheme();
   const [pulse] = useState(() => new Animated.Value(1));
   const previousCombo = useRef(combo);
@@ -60,7 +70,7 @@ export function ComboIndicator({ combo, reducedMotion = false }: ComboIndicatorP
         reducedMotion ? null : { transform: [{ scale: pulse }] },
       ]}
       testID="combo-indicator"
-      accessibilityLabel={`Combo x${combo}`}
+      accessibilityLabel={comboLabel(combo, movesLeft)}
       accessible
     >
       <Text
@@ -68,17 +78,47 @@ export function ComboIndicator({ combo, reducedMotion = false }: ComboIndicatorP
         numberOfLines={1}
         maxFontSizeMultiplier={1.4}
       >{`x${combo}`}</Text>
+      {/* One pip per move the combo can still survive. Filled or hollow, so it
+          never relies on colour alone. */}
+      <View style={styles.pips}>
+        {PIPS.map((index) => {
+          const on = index < movesLeft;
+          return (
+            <View
+              key={index}
+              style={[
+                styles.pip,
+                { borderColor: theme.score, backgroundColor: on ? theme.score : "transparent" },
+              ]}
+              testID={on ? "combo-pip-on" : "combo-pip-off"}
+            />
+          );
+        })}
+      </View>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   pill: {
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: spacing.xs,
     borderWidth: 1,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
     alignSelf: "center",
+  },
+  pips: {
+    flexDirection: "row",
+    columnGap: 3,
+  },
+  pip: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    borderWidth: 1,
   },
   text: {
     fontSize: 14,

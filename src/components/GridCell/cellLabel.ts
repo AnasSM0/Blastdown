@@ -1,6 +1,12 @@
 import type { GridCell as DomainGridCell } from "../../domain/gameTypes";
 
-export type TimerAnnounce = { remainingTurns?: number; critical?: boolean; frozen?: boolean };
+export type TimerAnnounce = {
+  remainingTurns?: number;
+  critical?: boolean;
+  frozen?: boolean;
+  /** This cell shows the countdown: clearing it defuses the piece. */
+  numbered?: boolean;
+};
 
 /** The spoken description of one board cell.
  *
@@ -34,6 +40,9 @@ export function cellLabel(
         parts.push("frozen");
       } else if (timer.critical) {
         parts.push("urgent");
+      }
+      if (timer.numbered) {
+        parts.push("numbered block");
       }
       return `${parts.join(", ")}, ${place}`;
     }

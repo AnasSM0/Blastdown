@@ -3,11 +3,10 @@ import type { CellPosition } from "../../domain/placement";
 import type { TimerBadgePlacement } from "../../domain/selectors";
 
 /** A fixed, scripted tutorial step. The board is a crafted illustration (or an
- *  interactive placement for step 1); the messages are the exact copy from
- *  BUILD_SPEC.md §9 and must not be paraphrased. */
+ *  interactive placement for step 1). Steps 3 and 4 teach the V2 fuse rules; the
+ *  other messages are the exact copy from BUILD_SPEC.md §9. */
 export type TutorialStep = {
   id: number;
-  /** Verbatim BUILD_SPEC.md §9 message. */
   message: string;
   /** Extra screen-reader detail beyond the short on-screen message. */
   accessibilityHint: string;
@@ -71,7 +70,7 @@ function step2(): TutorialStep {
   };
 }
 
-/** Step 3 — one timed piece with its single shared countdown badge. */
+/** Step 3 — one fuse piece with its countdown on the numbered cell. */
 function step3(): TutorialStep {
   const grid = emptyGrid();
   grid[2][2] = { kind: "timed", colorId: "purple", pieceInstanceId: "tut-timed" };
@@ -79,9 +78,9 @@ function step3(): TutorialStep {
   grid[3][2] = { kind: "timed", colorId: "purple", pieceInstanceId: "tut-timed" };
   return {
     id: 3,
-    message: "Every placed piece has a countdown.",
+    message: "Some blocks carry a fuse.",
     accessibilityHint:
-      "A connected piece shows one shared countdown badge, not one per cell. Here it reads five moves.",
+      "One cell of the piece shows how many moves are left. Here it reads five moves.",
     grid,
     badges: [
       {
@@ -99,16 +98,18 @@ function step3(): TutorialStep {
   };
 }
 
-/** Step 4 — a piece at one move, in a nearly complete row that can save it. */
+/** Step 4 — a piece at one move whose numbered cell is in a nearly full row. */
 function step4(): TutorialStep {
   const grid = emptyGrid();
   fillRow(grid, 5, range(0, 5), "cyan");
-  grid[5][6] = { kind: "timed", colorId: "amber", pieceInstanceId: "tut-urgent" };
+  for (const row of [5, 6, 7]) {
+    grid[row][6] = { kind: "timed", colorId: "amber", pieceInstanceId: "tut-urgent" };
+  }
   return {
     id: 4,
-    message: "Clear every cell before the timer reaches zero.",
+    message: "Clear the numbered block before it reaches zero.",
     accessibilityHint:
-      "This piece has one move left. Completing its row clears it and defuses the countdown safely.",
+      "This piece has one move left. Completing the row of its numbered cell defuses the whole piece, and the rest of it stays as ordinary blocks.",
     grid,
     badges: [
       {

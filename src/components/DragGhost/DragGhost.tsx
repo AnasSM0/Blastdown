@@ -6,6 +6,7 @@ import { spacing } from "../../ui/theme";
 import { useTheme } from "../../ui/ThemeProvider";
 import { blockColor } from "../../ui/themes";
 import { blockSurface } from "../../ui/blockSurface";
+import { FuseMark } from "../FuseMark";
 import {
   DRAG_GHOST_OPACITY,
   INVALID_RETURN_MS,
@@ -37,6 +38,8 @@ type DragGhostProps = {
   returning?: boolean;
   reducedMotion?: boolean;
   onReturnComplete?: () => void;
+  /** Starting countdown, set only for a piece that carries a fuse. */
+  fuseCountdown?: number;
 };
 
 /** A translucent copy of the dragged piece that follows the finger. Its
@@ -56,6 +59,7 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
     returning,
     reducedMotion,
     onReturnComplete,
+    fuseCountdown,
   },
   ref,
 ) {
@@ -154,7 +158,7 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
           height,
         }}
       >
-        {shape.cells.map((cell) => (
+        {shape.cells.map((cell, index) => (
           <Animated.View
             key={`${cell.row}-${cell.column}`}
             style={[
@@ -170,7 +174,11 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
               },
             ]}
             testID={`drag-ghost-cell-${cell.row}-${cell.column}`}
-          />
+          >
+            {index === 0 && fuseCountdown !== undefined ? (
+              <FuseMark cellSize={cellSize} countdown={fuseCountdown} />
+            ) : null}
+          </Animated.View>
         ))}
       </Animated.View>
     </Animated.View>
@@ -186,6 +194,8 @@ const styles = StyleSheet.create({
   },
   cell: {
     position: "absolute",
+    alignItems: "center",
+    justifyContent: "center",
     borderRadius: 2,
     borderWidth: 1.5,
   },

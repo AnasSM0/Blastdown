@@ -11,6 +11,7 @@ import { radius, spacing } from "../../ui/theme";
 import { useTheme } from "../../ui/ThemeProvider";
 import { blockColor } from "../../ui/themes";
 import { blockSurface } from "../../ui/blockSurface";
+import { FuseMark } from "../FuseMark";
 import { motionKey } from "../../ui/motionKey";
 import {
   PICKUP_LIFT_PX,
@@ -47,6 +48,8 @@ type PieceTrayProps = {
   availableWidth?: number;
   /** Present only for the turn whose domain events generated a new hand. */
   refillNonce?: number;
+  /** Countdown a fuse piece would start with if placed now, from the domain. */
+  fuseCountdown?: number;
 };
 
 /** Finger travel before a press becomes a drag; below this a tap selects. */
@@ -87,18 +90,31 @@ function layoutSlots(hand: readonly HandPiece[]): (HandPiece | null)[] {
   return slots;
 }
 
+function pieceLabel(piece: HandPiece, fuseCountdown: number | undefined): string {
+  const name = `${piece.colorId} ${piece.shapeId} piece`;
+  if (!piece.live) {
+    return name;
+  }
+  return fuseCountdown === undefined
+    ? `${name} with fuse`
+    : `${name} with fuse, ${fuseCountdown} moves`;
+}
+
 function MiniShape({
   shapeId,
   colorId,
   handId,
   dragging,
   metrics,
+  fuseCountdown,
 }: {
   shapeId: string;
   colorId: string;
   handId: string;
   dragging: boolean;
   metrics: TrayMetrics;
+  /** Set only for a piece that carries a fuse. */
+  fuseCountdown?: number;
 }) {
   const theme = useTheme();
   const shape = getShapeById(shapeId);
@@ -117,7 +133,7 @@ function MiniShape({
 
   return (
     <View style={{ width, height }}>
-      {shape.cells.map((cell) => (
+      {shape.cells.map((cell, index) => (
         <View
           key={`${cell.row}-${cell.column}`}
           style={[
@@ -133,7 +149,11 @@ function MiniShape({
             },
           ]}
           testID={`tray-mini-cell-${handId}-${cell.row}-${cell.column}`}
-        />
+        >
+          {index === 0 && fuseCountdown !== undefined ? (
+            <FuseMark cellSize={miniCell} countdown={fuseCountdown} />
+          ) : null}
+        </View>
       ))}
     </View>
   );
@@ -172,6 +192,7 @@ type TraySlotProps = {
   metrics: TrayMetrics;
   slotIndex: number;
   refilling: boolean;
+  fuseCountdown?: number;
 };
 
 function TraySlot({
@@ -188,6 +209,7 @@ function TraySlot({
   metrics,
   slotIndex,
   refilling,
+  fuseCountdown,
 }: TraySlotProps) {
   const theme = useTheme();
   const [pressed, setPressed] = useState(false);
@@ -279,7 +301,7 @@ function TraySlot({
         liftTransform,
       ]}
       accessibilityRole="button"
-      accessibilityLabel={`${piece.colorId} ${piece.shapeId} piece`}
+      accessibilityLabel={pieceLabel(piece, fuseCountdown)}
       accessibilityHint="Double tap to select, or drag onto the board to place"
       accessibilityState={{ selected: activeSurface }}
       testID={`tray-piece-${piece.handId}`}
@@ -296,6 +318,7 @@ function TraySlot({
         handId={piece.handId}
         dragging={dragging}
         metrics={metrics}
+        fuseCountdown={piece.live ? fuseCountdown : undefined}
       />
     </AnimatedPressable>
   );
@@ -356,6 +379,7 @@ export function PieceTray({
   boardCellSize = 36,
   availableWidth = 320,
   refillNonce,
+  fuseCountdown,
 }: PieceTrayProps) {
   const theme = useTheme();
   const osReducedMotion = useReducedMotion();
@@ -397,6 +421,7 @@ export function PieceTray({
               metrics={metrics}
               slotIndex={index}
               refilling={refilling}
+              fuseCountdown={fuseCountdown}
             />
           ) : (
             <EmptySlot slotSize={metrics.slotSize} />
@@ -471,6 +496,8 @@ const styles = StyleSheet.create({
   },
   miniCell: {
     position: "absolute",
+    alignItems: "center",
+    justifyContent: "center",
     borderWidth: 1,
     borderRadius: 2,
   },

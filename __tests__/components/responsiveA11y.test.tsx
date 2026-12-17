@@ -243,12 +243,14 @@ describe("accessibility labels and hints (P1-10)", () => {
   });
 
   it("gives the pause control a hint describing what it does", async () => {
-    const header = await render(<ScoreHeader score={0} best={0} combo={0} onPause={jest.fn()} />);
+    const header = await render(
+      <ScoreHeader score={0} best={0} combo={0} comboMovesLeft={2} onPause={jest.fn()} />,
+    );
     expect(header.getByTestId("pause-button").props.accessibilityHint).toMatch(/pause/i);
   });
 
   it("caps combo text scaling so it can't grow the HUD unbounded", async () => {
-    const combo = await render(<ComboIndicator combo={5} />);
+    const combo = await render(<ComboIndicator combo={5} movesLeft={2} />);
     const text = combo.getByText("x5");
     expect(text.props.numberOfLines).toBe(1);
     expect(text.props.maxFontSizeMultiplier).toBeLessThanOrEqual(1.4);

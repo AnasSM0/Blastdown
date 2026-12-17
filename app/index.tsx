@@ -70,6 +70,7 @@ export default function HomeScreen() {
     <>
       <HomeScreenView
         bestScore={profile.bestScore}
+        classicBestScore={profile.classicBestScore}
         actionsEnabled={hydrated}
         canContinue={canContinue}
         onPlay={handlePlay}

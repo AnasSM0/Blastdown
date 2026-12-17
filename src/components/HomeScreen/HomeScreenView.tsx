@@ -9,6 +9,8 @@ import { ReactorBackground } from "../ReactorBackground";
 
 type HomeScreenViewProps = {
   bestScore: number;
+  /** Best score from the rules before V2. Hidden when there is none. */
+  classicBestScore?: number;
   /** New-run/resume decisions are disabled until active-run hydration settles. */
   actionsEnabled?: boolean;
   /** Show the Continue button only when an in-memory run is resumable. */
@@ -35,6 +37,7 @@ function formatNumber(value: number): string {
  *  navigation logic lives here. */
 export function HomeScreenView({
   bestScore,
+  classicBestScore = 0,
   actionsEnabled = true,
   canContinue,
   onPlay,
@@ -92,7 +95,11 @@ export function HomeScreenView({
 
           <View
             style={styles.scoreReadout}
-            accessibilityLabel={`Best score ${formatNumber(bestScore)}`}
+            accessibilityLabel={
+              classicBestScore > 0
+                ? `Best score ${formatNumber(bestScore)}. Classic best ${formatNumber(classicBestScore)}`
+                : `Best score ${formatNumber(bestScore)}`
+            }
             accessible
             testID="home-score-readout"
           >
@@ -113,6 +120,16 @@ export function HomeScreenView({
             >
               {formatNumber(bestScore)}
             </Text>
+            {classicBestScore > 0 ? (
+              <Text
+                style={[styles.bestLabel, { color: theme.outline }]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.4}
+                testID="classic-best"
+              >
+                {`CLASSIC BEST ${formatNumber(classicBestScore)}`}
+              </Text>
+            ) : null}
             <View
               style={[
                 styles.readoutBracket,

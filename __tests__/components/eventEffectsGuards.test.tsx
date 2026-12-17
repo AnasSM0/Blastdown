@@ -91,19 +91,19 @@ describe("PulseRing Android guard", () => {
 
 describe("ComboIndicator", () => {
   it("shows nothing at combo 0 and the multiplier above it", async () => {
-    const none = await render(<ComboIndicator combo={0} />);
+    const none = await render(<ComboIndicator combo={0} movesLeft={2} />);
     expect(none.queryByTestId("combo-indicator")).toBeNull();
 
-    const three = await render(<ComboIndicator combo={3} />);
+    const three = await render(<ComboIndicator combo={3} movesLeft={2} />);
     expect(three.getByText("x3")).toBeTruthy();
-    expect(three.getByLabelText("Combo x3")).toBeTruthy();
+    expect(three.getByLabelText("Combo x3, survives 2 moves without a clear")).toBeTruthy();
   });
 
   it("binds an emphasis transform with motion and none under reduced motion", async () => {
-    const moving = await render(<ComboIndicator combo={2} />);
+    const moving = await render(<ComboIndicator combo={2} movesLeft={2} />);
     expect(flat(moving.getByTestId("combo-indicator")).transform).toBeDefined();
 
-    const reduced = await render(<ComboIndicator combo={2} reducedMotion />);
+    const reduced = await render(<ComboIndicator combo={2} movesLeft={2} reducedMotion />);
     expect(flat(reduced.getByTestId("combo-indicator")).transform).toBeUndefined();
   });
 });

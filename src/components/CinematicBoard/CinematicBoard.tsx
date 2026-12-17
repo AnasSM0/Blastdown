@@ -513,6 +513,7 @@ function CinematicBoardImpl(
         badges.map((badge) => [
           badge.pieceId,
           {
+            position: badge.position,
             remainingTurns: badge.remainingTurns,
             critical: getTimerVisualState(badge.remainingTurns) === "urgent",
           },
@@ -571,6 +572,7 @@ function CinematicBoardImpl(
                   label={cellLabel(cell, row, column, {
                     remainingTurns: timer?.remainingTurns,
                     critical: timer?.critical,
+                    numbered: timer?.position.row === row && timer.position.column === column,
                     frozen,
                   })}
                   hint={placementHintFor(
