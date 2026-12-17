@@ -3,9 +3,10 @@ import { Animated, Pressable, StyleSheet, View } from "react-native";
 
 import type { GridCell as DomainGridCell } from "../../domain/gameTypes";
 import type { CellPosition } from "../../domain/placement";
-import { radius } from "../../ui/theme";
+import { cellRadius, spacing } from "../../ui/theme";
 import { useTheme } from "../../ui/ThemeProvider";
 import { blockColor } from "../../ui/themes";
+import { blockSprite } from "../../ui/blockSprites";
 import { blockSurface, type BlockVariant } from "../../ui/blockSurface";
 import { BlockSurface } from "../BlockSurface";
 import { RubbleSurface } from "../RubbleSurface";
@@ -18,9 +19,10 @@ import { CONTOUR_BOTTOM, CONTOUR_LEFT, CONTOUR_RIGHT, CONTOUR_TOP } from "./cont
 
 export type CellPreviewState = "valid" | "invalid" | "conflict";
 
-/** Contour stroke weight — heavier than the block's own edge so a timed piece's
- *  silhouette reads as one bounded group, distinct from a plain block. */
+/** The rim round a fuse piece, so its cells read as one group. It is heavier at
+ *  1, so the last turn never depends on colour alone. */
 const CONTOUR_WIDTH = 2;
+const CRITICAL_CONTOUR_WIDTH = 3;
 
 type GridCellProps = {
   cell: DomainGridCell;
@@ -28,11 +30,13 @@ type GridCellProps = {
   column: number;
   size: number;
   previewState?: CellPreviewState;
+  /** Colour of the piece being previewed; a good landing is tinted with it. */
+  previewColorId?: string;
   /** Solid accent ring marking a rewarded-defuse target piece (Stitch 07). */
   highlighted?: boolean;
   /** True when this cell belongs to a timed piece whose countdown is urgent —
-   *  drives the "critical" block material (color preserved, intensified edge +
-   *  glow). Derived from existing badge metadata by the board, not here. */
+   *  turns the rim red and heavier. The block keeps its own picture. Derived
+   *  from existing badge metadata by the board, not here. */
   critical?: boolean;
   /** Boundary sides of this cell within its timed piece, packed as a bitmask
    *  (see `contourMaskOf`). Present only for timed cells; drives the shared
@@ -76,15 +80,14 @@ const PREVIEW_VARIANT: Record<CellPreviewState, BlockVariant> = {
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-/** Presentation of one board cell. The "glass" look is approximated with a
- *  translucent fill + colored border — deliberately no per-cell blur
- *  (docs/UI_REFERENCE_AUDIT.md item 9). All colors come from the active theme. */
+/** Presentation of one board cell. All colors come from the active theme. */
 function GridCellImpl({
   cell,
   row,
   column,
   size,
   previewState,
+  previewColorId,
   highlighted,
   critical,
   contourMask,
@@ -100,7 +103,8 @@ function GridCellImpl({
   frozen,
 }: GridCellProps) {
   const theme = useTheme();
-  const base = { width: size, height: size };
+  const corner = { borderRadius: cellRadius(size) };
+  const base = { width: size, height: size, ...corner };
   const [snap] = useState(() => new Animated.Value(1));
   const lastFlash = useRef<number | string | undefined>(undefined);
   const handlePress = useCallback(() => onPress?.({ row, column }), [onPress, row, column]);
@@ -134,11 +138,8 @@ function GridCellImpl({
     };
   }, [flashNonce, reducedMotion, settleDelayMs, settleDurationMs, snap]);
 
-  // Filled blocks (timed/normal) render as a shared premium "energy tile"
-  // surface; empty and rubble cells keep their own flat treatments applied
-  // directly to the pressable. Cells of one piece share a colorId, so they get
-  // the same material and edge intensity and read as related — no grouping
-  // logic here, just the shared surface.
+  // Filled blocks and rubble draw a picture; an empty cell is a flat fill on the
+  // pressable itself.
   const isBlock = cell.kind === "timed" || cell.kind === "normal";
   const blockAccent = isBlock ? blockColor(theme, cell.colorId) : null;
   const blockVariant: BlockVariant = critical ? "critical" : "normal";
@@ -170,6 +171,11 @@ function GridCellImpl({
   // is only briefly non-identity during the placement snap.
   const cellTransform = reducedMotion ? undefined : { transform: [{ scale: snap }] };
 
+  const rimWidth = critical ? CRITICAL_CONTOUR_WIDTH : CONTOUR_WIDTH;
+  // Round only where two outer sides meet.
+  const cornerOf = (a: number, b: number) =>
+    contourMask !== undefined && contourMask & a && contourMask & b ? corner.borderRadius : 0;
+
   const placementHint = placementHintFor(cell, onPress !== undefined, placementState);
 
   return (
@@ -195,45 +201,52 @@ function GridCellImpl({
         <BlockSurface
           size={size}
           surface={blockSurface(theme, blockAccent, blockVariant)}
+          sprite={blockSprite(cell.colorId)}
           testID={`block-${row}-${column}`}
         />
       ) : null}
-      {contourMask !== undefined && blockAccent ? (
-        // A bright boundary stroke in the piece's own accent, drawn only on the
-        // sides that face outside the timed piece. Internal (shared) sides get
-        // nothing, so a multi-cell piece reads as one bounded group. Inset,
-        // non-interactive, and interior-transparent — it never covers the block
-        // highlight; previews, the highlight ring, and the badge draw over it.
+      {contourMask !== undefined ? (
+        // A rim on the sides that face outside the fuse piece. Where the piece
+        // goes on to the right or below, the rim reaches across the gap, so it
+        // has no breaks. Never interactive and see-through inside; previews, the
+        // highlight ring and the badge draw over it.
         <View
           pointerEvents="none"
           style={[
             styles.contour,
             {
-              borderTopWidth: contourMask & CONTOUR_TOP ? CONTOUR_WIDTH : 0,
-              borderRightWidth: contourMask & CONTOUR_RIGHT ? CONTOUR_WIDTH : 0,
-              borderBottomWidth: contourMask & CONTOUR_BOTTOM ? CONTOUR_WIDTH : 0,
-              borderLeftWidth: contourMask & CONTOUR_LEFT ? CONTOUR_WIDTH : 0,
-              borderColor: blockAccent,
+              right: contourMask & CONTOUR_RIGHT ? 0 : -spacing.gridGutter,
+              bottom: contourMask & CONTOUR_BOTTOM ? 0 : -spacing.gridGutter,
+              borderTopWidth: contourMask & CONTOUR_TOP ? rimWidth : 0,
+              borderRightWidth: contourMask & CONTOUR_RIGHT ? rimWidth : 0,
+              borderBottomWidth: contourMask & CONTOUR_BOTTOM ? rimWidth : 0,
+              borderLeftWidth: contourMask & CONTOUR_LEFT ? rimWidth : 0,
+              borderTopLeftRadius: cornerOf(CONTOUR_TOP, CONTOUR_LEFT),
+              borderTopRightRadius: cornerOf(CONTOUR_TOP, CONTOUR_RIGHT),
+              borderBottomLeftRadius: cornerOf(CONTOUR_BOTTOM, CONTOUR_LEFT),
+              borderBottomRightRadius: cornerOf(CONTOUR_BOTTOM, CONTOUR_RIGHT),
+              borderColor: critical ? theme.timerCritical : theme.timerNormal,
             },
           ]}
           testID={`contour-${row}-${column}`}
         />
       ) : null}
       {cell.kind === "rubble" ? (
-        <RubbleSurface size={size} row={row} column={column} testID={`rubble-${row}-${column}`} />
+        <RubbleSurface size={size} testID={`rubble-${row}-${column}`} />
       ) : null}
       {previewState
         ? (() => {
-            // Valid = the block accent (solid); invalid/conflict = the theme's
-            // danger hue with a dashed edge — the non-color cue distinguishing
-            // an unplaceable ghost from a placeable one.
-            const previewAccent = previewState === "valid" ? theme.accent : theme.timerCritical;
+            // A good landing is solid, in the piece's colour. A bad one is dashed
+            // and colourless: red is kept for a fuse at 1.
+            const goodAccent = previewColorId ? blockColor(theme, previewColorId) : theme.accent;
+            const previewAccent = previewState === "valid" ? goodAccent : theme.onSurfaceVariant;
             const surface = blockSurface(theme, previewAccent, PREVIEW_VARIANT[previewState]);
             return (
               <View
                 pointerEvents="none"
                 style={[
                   styles.preview,
+                  corner,
                   {
                     borderColor: surface.edge,
                     backgroundColor: surface.fill,
@@ -250,6 +263,7 @@ function GridCellImpl({
           pointerEvents="none"
           style={[
             styles.highlight,
+            corner,
             { borderColor: theme.accent, backgroundColor: `${theme.accent}33` },
           ]}
           testID={`highlight-${row}-${column}`}
@@ -267,7 +281,6 @@ export const GridCell = memo(GridCellImpl);
 
 const styles = StyleSheet.create({
   cell: {
-    borderRadius: radius.cell,
     // No `overflow: hidden`: a rounded, clipped view on an Android hardware
     // layer (from the cell transform) renders its background black. The child
     // surfaces already match the cell size, so nothing needs clipping here.
@@ -276,9 +289,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 0,
     left: 0,
-    right: 0,
-    bottom: 0,
-    borderRadius: radius.cell,
   },
   preview: {
     position: "absolute",
@@ -286,8 +296,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    borderWidth: 1.5,
-    borderRadius: radius.cell,
+    borderWidth: 2,
   },
   highlight: {
     position: "absolute",
@@ -296,6 +305,5 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     borderWidth: 2,
-    borderRadius: radius.cell,
   },
 });

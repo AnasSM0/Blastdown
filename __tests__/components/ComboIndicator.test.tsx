@@ -19,13 +19,13 @@ describe("ComboIndicator", () => {
     expect(result.getByLabelText("Combo x3, survives 2 moves without a clear")).toBeTruthy();
   });
 
-  it("draws the pill and text from the theme score token, not a hardcoded hue (P1-9)", async () => {
+  it("draws the pill and text from the theme accent token, not a hardcoded hue (P1-9)", async () => {
     const result = await render(<ComboIndicator combo={2} movesLeft={2} />);
     const pill = StyleSheet.flatten(result.getByTestId("combo-indicator").props.style as ViewStyle);
     const text = StyleSheet.flatten(result.getByText("x2").props.style as TextStyle);
-    // Both the border and the numeral come from theme.score (per-theme), which
+    // Both the border and the numeral come from theme.accent (per-theme), which
     // differs from the old hardcoded amber block color.
-    expect(pill.borderColor).toBe(reactor.score);
-    expect(text.color).toBe(reactor.score);
+    expect(pill.borderColor).toBe(reactor.accent);
+    expect(text.color).toBe(reactor.accent);
   });
 });

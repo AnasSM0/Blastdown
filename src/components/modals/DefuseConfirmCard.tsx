@@ -1,6 +1,6 @@
 import { Animated, StyleSheet, Text, View } from "react-native";
 
-import { colors, neonGlow, radius, spacing, typography } from "../../ui/theme";
+import { colors, radius, spacing, typography } from "../../ui/theme";
 import { useAppearAnimation } from "../../hooks/useAppearAnimation";
 import { PressableFeedback } from "../PressableFeedback";
 
@@ -32,7 +32,7 @@ export function DefuseConfirmCard({
           onPress={busy ? undefined : onConfirm}
           disabled={busy}
           reducedMotion={reducedMotion}
-          style={[styles.confirm, busy && styles.busy, neonGlow(colors.cyanBlock, "low")]}
+          style={[styles.confirm, busy && styles.busy]}
           accessibilityRole="button"
           accessibilityLabel="Watch an ad and defuse the piece"
           accessibilityState={{ disabled: busy }}
@@ -83,8 +83,8 @@ const styles = StyleSheet.create({
   },
   confirm: {
     minHeight: 48,
-    borderRadius: radius.pill,
-    backgroundColor: colors.cyanBlock,
+    borderRadius: radius.button,
+    backgroundColor: colors.accent,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
   },
   confirmText: {
     ...typography.buttonText,
-    color: colors.appBackground,
+    color: colors.onAccent,
   },
   cancel: {
     minHeight: 40,

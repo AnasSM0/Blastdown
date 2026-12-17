@@ -1,9 +1,9 @@
-import { colors as reactorColors } from "./theme";
+import type { PieceColorId } from "../config/balance";
+import { colors as gloss } from "./theme";
 
 /** A complete visual theme. Themes are purely cosmetic — they remap colors and
- *  glow only, never gameplay. Block colors stay keyed by the three domain
- *  colorIds ("cyan"/"purple"/"amber"), so the engine is untouched; a theme
- *  just gives those three slots different hues. */
+ *  glow only, never gameplay. Block colors stay keyed by the domain colorIds,
+ *  so the engine is untouched; a theme just gives each a hue. */
 export type ThemePalette = {
   id: string;
   name: string;
@@ -35,12 +35,14 @@ export type ThemePalette = {
   outline: string;
   outlineVariant: string;
 
-  /** The three block hues, keyed by domain colorId. */
-  block: { cyan: string; purple: string; amber: string };
+  /** The block hues, keyed by domain colorId. */
+  block: Record<PieceColorId, string>;
 
   timerNormal: string;
   timerWarning: string;
   timerCritical: string;
+  /** Inside of the badge at 1. */
+  timerCriticalFill: string;
   /** Frozen-timer cue (P1-5): an icy tone for the paused/frozen badge ring and
    *  numeral. A cool blue reads as "freeze" across every theme, warm or cool,
    *  and stays distinct from the normal/warning/critical timer hues. */
@@ -59,13 +61,11 @@ export type ThemePalette = {
 
   score: string;
   accent: string;
+  /** Text and icons on top of `accent`. */
+  onAccent: string;
 
-  /** Programmatic reactor-depth background (P1-2). Purely decorative, low
-   *  contrast, and always behind gameplay — never a gameplay-critical color.
-   *  Each hue is derived from the theme's own tones so no theme is "broken":
-   *  `base` is the deepest full-bleed fill, `glow` a soft central lift, `seam`
-   *  the panel divider, `grid` the faint circuit hairline, `corner` the corner
-   *  bracket stroke. */
+  /** The screen behind everything runs from `base` at the top to `glow` at the
+   *  bottom. The other three only feed the optional Skia board. */
   background: {
     base: string;
     glow: string;
@@ -74,56 +74,60 @@ export type ThemePalette = {
     corner: string;
   };
 
-  /** Glow intensity multiplier (1 = the Reactor baseline). */
+  /** Glow strength. 0 means no glow, as in the Gloss look. */
   glow: number;
 };
 
 export const DEFAULT_THEME_ID = "neon-reactor";
 
+/** The only palette the app shows: the Gloss look. It keeps the stored id
+ *  `neon-reactor`, so old saves stay valid. */
 const reactor: ThemePalette = {
   id: DEFAULT_THEME_ID,
   name: "Reactor",
-  appBackground: reactorColors.appBackground,
-  surfaceBg: reactorColors.surfaceBg,
-  boardBg: reactorColors.boardBg,
-  boardFrame: reactorColors.boardFrame,
-  gridLine: reactorColors.boardFrame,
-  boardFrameInner: "#38465F",
-  boardFrameBevel: "#454F63",
-  boardFrameCorner: "#3C7A86",
-  emptyCell: "#131D33",
-  emptyCellBorder: "#24314C",
-  onSurface: reactorColors.onSurface,
-  onSurfaceVariant: reactorColors.onSurfaceVariant,
-  outline: reactorColors.outline,
-  outlineVariant: reactorColors.outlineVariant,
+  appBackground: gloss.appBackground,
+  surfaceBg: gloss.surfaceBg,
+  boardBg: gloss.boardBg,
+  boardFrame: gloss.boardFrame,
+  gridLine: gloss.boardFrame,
+  boardFrameInner: "#6B4257",
+  boardFrameBevel: "#7A4D64",
+  boardFrameCorner: "#8A5A72",
+  emptyCell: "#33202D",
+  emptyCellBorder: "#402838",
+  onSurface: gloss.onSurface,
+  onSurfaceVariant: gloss.onSurfaceVariant,
+  outline: gloss.outline,
+  outlineVariant: gloss.outlineVariant,
   block: {
-    cyan: reactorColors.cyanBlock,
-    purple: reactorColors.purpleBlock,
-    amber: reactorColors.amberBlock,
+    cyan: "#2FA8FF",
+    purple: "#A45CFF",
+    amber: "#FFB21F",
+    green: "#35CC6B",
+    pink: "#FF6FB1",
   },
-  timerNormal: reactorColors.cyanBlock,
-  timerWarning: reactorColors.amberBlock,
-  timerCritical: reactorColors.urgentRed,
+  timerNormal: gloss.onSurface,
+  timerWarning: gloss.accent,
+  timerCritical: gloss.danger,
+  // Deeper than the rim: the number on it needs 4.5:1.
+  timerCriticalFill: "#D8281E",
   timerFrozen: "#9FEBFF",
-  rubbleFill: reactorColors.boardFrame,
-  rubbleEdge: "#161619",
-  rubbleFacet: "#383842",
-  rubbleCrack: "#111114",
-  rubbleFissure: "#C05A34",
-  score: reactorColors.scoreOrange,
-  accent: reactorColors.cyanBlock,
-  // Reactor is nudged toward the Premium deep navy/graphite reference here:
-  // the flat near-black screen gains navy depth from the background layer,
-  // while the appBackground token itself is left unchanged.
+  rubbleFill: "#63505A",
+  rubbleEdge: "#30262B",
+  rubbleFacet: "#7D6672",
+  rubbleCrack: "#1C1619",
+  rubbleFissure: "#8F7783",
+  score: gloss.onSurface,
+  accent: gloss.accent,
+  onAccent: gloss.onAccent,
   background: {
-    base: "#070C16",
-    glow: "#101A30",
-    seam: "#18233A",
-    grid: "#0E1626",
-    corner: "#243350",
+    base: "#1A1014",
+    glow: "#341A2A",
+    seam: "#402838",
+    grid: "#2A1720",
+    corner: "#5A3548",
   },
-  glow: 1,
+  glow: 0,
 };
 
 const arctic: ThemePalette = {
@@ -143,10 +147,17 @@ const arctic: ThemePalette = {
   onSurfaceVariant: "#A9C7D8",
   outline: "#5E8298",
   outlineVariant: "#274355",
-  block: { cyan: "#7DE3FF", purple: "#8AB4FF", amber: "#E8F6FF" },
+  block: {
+    cyan: "#7DE3FF",
+    purple: "#8AB4FF",
+    amber: "#E8F6FF",
+    green: "#9FF0D0",
+    pink: "#D3B8FF",
+  },
   timerNormal: "#7DE3FF",
   timerWarning: "#FFD27D",
   timerCritical: "#FF6B8B",
+  timerCriticalFill: "#D8281E",
   timerFrozen: "#CFF3FF",
   rubbleFill: "#20323F",
   rubbleEdge: "#122029",
@@ -155,6 +166,7 @@ const arctic: ThemePalette = {
   rubbleFissure: "#C77A5A",
   score: "#7DE3FF",
   accent: "#8AB4FF",
+  onAccent: "#03080F",
   background: {
     base: "#04090F",
     glow: "#0B1A2A",
@@ -182,10 +194,17 @@ const magma: ThemePalette = {
   onSurfaceVariant: "#D8A88F",
   outline: "#9A6146",
   outlineVariant: "#4A2417",
-  block: { cyan: "#FFB347", purple: "#FF5A3C", amber: "#FFD23F" },
+  block: {
+    cyan: "#FFB347",
+    purple: "#FF5A3C",
+    amber: "#FFD23F",
+    green: "#E0C27A",
+    pink: "#FF8FA0",
+  },
   timerNormal: "#FFB347",
   timerWarning: "#FF7A1A",
   timerCritical: "#FF2E2E",
+  timerCriticalFill: "#D8281E",
   timerFrozen: "#9AD9FF",
   rubbleFill: "#2A1811",
   rubbleEdge: "#160B07",
@@ -194,6 +213,7 @@ const magma: ThemePalette = {
   rubbleFissure: "#D2662E",
   score: "#FF7A1A",
   accent: "#FFB347",
+  onAccent: "#0A0503",
   background: {
     base: "#0A0604",
     glow: "#1B0D07",
@@ -221,10 +241,17 @@ const voidTheme: ThemePalette = {
   onSurfaceVariant: "#B6A6D2",
   outline: "#6B5990",
   outlineVariant: "#2E2046",
-  block: { cyan: "#C77DFF", purple: "#7B2FFF", amber: "#FF6EC7" },
+  block: {
+    cyan: "#C77DFF",
+    purple: "#7B2FFF",
+    amber: "#FF6EC7",
+    green: "#7DC8FF",
+    pink: "#FFA6E0",
+  },
   timerNormal: "#C77DFF",
   timerWarning: "#FFB86C",
   timerCritical: "#FF4D6D",
+  timerCriticalFill: "#D8281E",
   timerFrozen: "#A9DBFF",
   rubbleFill: "#1C1430",
   rubbleEdge: "#0E0A1B",
@@ -233,6 +260,7 @@ const voidTheme: ThemePalette = {
   rubbleFissure: "#B4506A",
   score: "#C77DFF",
   accent: "#FF6EC7",
+  onAccent: "#040308",
   background: {
     base: "#050409",
     glow: "#130C22",
@@ -260,10 +288,17 @@ const solar: ThemePalette = {
   onSurfaceVariant: "#D8BE8C",
   outline: "#9A7A44",
   outlineVariant: "#4A3518",
-  block: { cyan: "#FFD447", purple: "#FF9E2C", amber: "#FFF08A" },
+  block: {
+    cyan: "#FFD447",
+    purple: "#FF9E2C",
+    amber: "#FFF08A",
+    green: "#CFE07A",
+    pink: "#FFB08A",
+  },
   timerNormal: "#FFD447",
   timerWarning: "#FF9E2C",
   timerCritical: "#FF5230",
+  timerCriticalFill: "#D8281E",
   timerFrozen: "#8FD8FF",
   rubbleFill: "#2A1E0C",
   rubbleEdge: "#160F05",
@@ -272,6 +307,7 @@ const solar: ThemePalette = {
   rubbleFissure: "#CF6A2E",
   score: "#FFD447",
   accent: "#FF9E2C",
+  onAccent: "#0B0703",
   background: {
     base: "#0B0804",
     glow: "#1C1207",
@@ -295,18 +331,15 @@ export function resolveTheme(themeId: string | undefined): ThemePalette {
 /** Block hue for a domain colorId under a theme (defaults to the outline for an
  *  unknown id, mirroring the previous pieceColor behavior). */
 export function blockColor(theme: ThemePalette, colorId: string): string {
-  if (colorId === "cyan" || colorId === "purple" || colorId === "amber") {
-    return theme.block[colorId];
-  }
-  return theme.outline;
+  return Object.hasOwn(theme.block, colorId) ? theme.block[colorId as PieceColorId] : theme.outline;
 }
 
-/** Themed neon glow — the Reactor baseline scaled by the theme's glow factor. */
+/** Coloured glow, scaled by the theme's glow factor. Nothing when that is 0. */
 export function glowFor(theme: ThemePalette, color: string, intensity: "low" | "high") {
   const high = intensity === "high";
   return {
     shadowColor: color,
-    shadowOpacity: 0.6,
+    shadowOpacity: theme.glow > 0 ? 0.6 : 0,
     shadowRadius: (high ? 20 : 8) * theme.glow,
     shadowOffset: { width: 0, height: 0 },
     elevation: Math.round((high ? 12 : 6) * theme.glow),

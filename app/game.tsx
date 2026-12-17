@@ -337,6 +337,8 @@ export function GameView({
     [dragPreview, tapPreview],
   );
 
+  const previewColorId = state.hand.find((piece) => piece.handId === selectedHandId)?.colorId;
+
   // Per-empty-cell anchor validity for the selected piece, for the board's
   // accessibility placement hints. Reuses the domain's own read-only preview
   // (no gameplay mutation, no duplicated rules) and is null while nothing is
@@ -824,8 +826,6 @@ export function GameView({
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.appBackground }]} testID="game-screen">
-      {/* Programmatic reactor-depth background (P1-2), full-bleed behind the
-          safe-area content and never interactive. */}
       <ReactorBackground />
       <SafeAreaView style={styles.safe} edges={["top", "bottom", "left", "right"]}>
         {/* Zone 1 — compact HUD, showing the persisted best score (P1-2). */}
@@ -850,18 +850,6 @@ export function GameView({
                 collapsable={false}
                 style={[styles.boardWrapper, { width: boardSide, height: boardSide }]}
               >
-                <View
-                  pointerEvents="none"
-                  style={[
-                    styles.boardAmbientFrame,
-                    {
-                      borderColor: `${theme.boardFrameCorner}80`,
-                      backgroundColor: `${theme.boardFrameCorner}08`,
-                      shadowColor: theme.boardFrameCorner,
-                    },
-                  ]}
-                  testID="board-ambient-frame"
-                />
                 <BoardImpulseFrame impulse={boardImpulse} reducedMotion={reducedMotion}>
                   <BoardRenderer
                     grid={state.grid}
@@ -869,6 +857,7 @@ export function GameView({
                     danger={danger}
                     boardSize={boardSide}
                     preview={preview}
+                    previewColorId={previewColorId}
                     onCellPress={handleCellPress}
                     onCellPreviewChange={handleCellPreviewChange}
                     onCellSizeChange={handleCellSizeChange}
@@ -1001,7 +990,8 @@ export function GameView({
           cellSize={cellSize}
           initialX={drag.startX}
           initialY={drag.startY}
-          valid={dragPreview?.valid ?? false}
+          // Between the tray and the board there is nothing to be wrong about.
+          valid={dragPreview?.valid ?? true}
           visualLift={drag.visualLift}
           returning={returning}
           reducedMotion={reducedMotion}
@@ -1124,18 +1114,6 @@ const styles = StyleSheet.create({
   },
   boardWrapper: {
     alignSelf: "center",
-  },
-  boardAmbientFrame: {
-    position: "absolute",
-    top: -6,
-    right: -6,
-    bottom: -6,
-    left: -6,
-    borderWidth: 1,
-    borderRadius: 13,
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 0 },
   },
   trayZone: {
     justifyContent: "center",

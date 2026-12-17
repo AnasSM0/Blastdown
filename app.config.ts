@@ -123,7 +123,12 @@ const config: ExpoConfig = {
     ],
     "expo-font",
     "expo-status-bar",
-    "expo-splash-screen",
+    [
+      "expo-splash-screen",
+      // The plugin removes its default picture once it is configured, and the
+      // Android build then fails without one, so colour and picture go together.
+      { backgroundColor: "#1A1014", image: "./assets/blocks/amber.png", imageWidth: 56 },
+    ],
     ["react-native-google-mobile-ads", adMobPluginConfig],
   ],
   extra: {

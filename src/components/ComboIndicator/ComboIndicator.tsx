@@ -55,15 +55,12 @@ export function ComboIndicator({ combo, movesLeft, reducedMotion = false }: Comb
   if (combo <= 0) {
     return null;
   }
-  // The combo multiplier is a scoring flourish in the HUD, so it takes the
-  // theme's score accent (per-theme) rather than a fixed amber — keeping it
-  // consistent with the score numeral across all five themes.
   return (
     <Animated.View
       key={motionKey(reducedMotion)}
       style={[
         styles.pill,
-        { borderColor: theme.score },
+        { borderColor: theme.accent },
         // No identity transform under reduced motion: this pill is rounded, so
         // an idle transform would promote it to an Android hardware layer for
         // no benefit.
@@ -74,7 +71,7 @@ export function ComboIndicator({ combo, movesLeft, reducedMotion = false }: Comb
       accessible
     >
       <Text
-        style={[styles.text, { color: theme.score }]}
+        style={[styles.text, { color: theme.accent }]}
         numberOfLines={1}
         maxFontSizeMultiplier={1.2}
       >{`x${combo}`}</Text>
@@ -88,7 +85,7 @@ export function ComboIndicator({ combo, movesLeft, reducedMotion = false }: Comb
               key={index}
               style={[
                 styles.pip,
-                { borderColor: theme.score, backgroundColor: on ? theme.score : "transparent" },
+                { borderColor: theme.accent, backgroundColor: on ? theme.accent : "transparent" },
               ]}
               testID={on ? "combo-pip-on" : "combo-pip-off"}
             />

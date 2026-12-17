@@ -55,7 +55,6 @@ describe("gameplay composition (P1-1)", () => {
       expect(result.getByTestId("game-board")).toBeTruthy();
       expect(result.getByTestId("piece-tray")).toBeTruthy();
       expect(result.getByTestId("rewarded-action-bar")).toBeTruthy();
-      expect(result.getByTestId("board-ambient-frame")).toBeTruthy();
       expect(result.getByTestId("gameplay-content")).toBeTruthy();
 
       // Pause and reward controls remain reachable.

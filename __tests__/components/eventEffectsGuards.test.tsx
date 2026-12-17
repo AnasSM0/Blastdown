@@ -109,19 +109,15 @@ describe("ComboIndicator", () => {
 });
 
 describe("RubbleSurface Android guard", () => {
-  it("never clips the rounded tile — the clip lives on an inner square view", async () => {
-    const result = await render(<RubbleSurface size={40} row={0} column={0} testID="rub" />);
+  it("never clips the rounded tile", async () => {
+    const result = await render(<RubbleSurface size={40} testID="rub" />);
 
-    // The rounded tile carries the corner radius but must not be clipped: rubble
-    // appears on the same turns the board plays its shake transform, and a
-    // rounded clipped view on a hardware layer renders black on Android.
+    // Rubble appears on the same turns the board shakes, and a rounded clipped
+    // view on a hardware layer renders black on Android. The picture brings its
+    // own rounded corners instead.
     const tile = flat(result.getByTestId("rub"));
     expect(tile.borderRadius).toBeGreaterThan(0);
     expect(tile.overflow).not.toBe("hidden");
-
-    // The cracks are still clipped — by a square view inset inside that radius.
-    const clip = flat(result.getByTestId("rub-clip"));
-    expect(clip.overflow).toBe("hidden");
-    expect(clip.borderRadius).toBeUndefined();
+    expect(flat(result.getByTestId("rub-picture")).borderRadius).toBeUndefined();
   });
 });

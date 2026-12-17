@@ -9,6 +9,8 @@ import type { TimerVisualState } from "../../ui/timerStates";
 export type BadgeVisual = {
   /** Badge diameter in px — bumped for the critical state's size emphasis. */
   size: number;
+  /** Inside of the badge, behind the number. */
+  fill: string;
   ringColor: string;
   ringWidth: number;
   /** A dashed ring is the frozen state's non-color "held/paused" cue. */
@@ -42,6 +44,7 @@ export function getBadgeVisual(
     const ring = theme.timerFrozen;
     return {
       size: BASE_SIZE,
+      fill: theme.appBackground,
       ringColor: ring,
       ringWidth: 2,
       dashed: true,
@@ -53,13 +56,15 @@ export function getBadgeVisual(
 
   switch (visualState) {
     case "urgent":
-      // Critical (1 move): strongest danger ring, larger size, high glow, pulse.
+      // Critical (1 move): the badge fills with red, larger, with a heavy light
+      // ring and a pulse.
       return {
         size: URGENT_SIZE,
-        ringColor: theme.timerCritical,
+        fill: theme.timerCriticalFill,
+        ringColor: theme.onSurface,
         ringWidth: 3,
         dashed: false,
-        numeralColor: theme.timerCritical,
+        numeralColor: theme.onSurface,
         glow: glowFor(theme, theme.timerCritical, "high"),
         pulseState: "urgent",
       };
@@ -67,6 +72,7 @@ export function getBadgeVisual(
       // Warning (2 moves): restrained amber emphasis — a medium-weight ring.
       return {
         size: WARNING_SIZE,
+        fill: theme.appBackground,
         ringColor: theme.timerWarning,
         ringWidth: 2.25,
         dashed: false,
@@ -78,8 +84,9 @@ export function getBadgeVisual(
       // Pre-warning (3–4 moves): a calm amber hint, thin ring, no pulse.
       return {
         size: BASE_SIZE,
+        fill: theme.appBackground,
         ringColor: theme.timerWarning,
-        ringWidth: 1,
+        ringWidth: 1.5,
         dashed: false,
         numeralColor: theme.timerWarning,
         glow: glowFor(theme, theme.timerWarning, "low"),
@@ -89,8 +96,9 @@ export function getBadgeVisual(
     default:
       return {
         size: BASE_SIZE,
+        fill: theme.appBackground,
         ringColor: theme.timerNormal,
-        ringWidth: 1,
+        ringWidth: 1.5,
         dashed: false,
         numeralColor: theme.timerNormal,
         glow: glowFor(theme, theme.timerNormal, "low"),

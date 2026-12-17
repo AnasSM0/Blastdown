@@ -213,7 +213,7 @@ export function EffectsLayer({
           explosion={explosion}
           cellSize={cellSize}
           criticalColor={theme.timerCritical}
-          hotColor={theme.score}
+          hotColor={theme.accent}
           reducedMotion={reducedMotion}
           fragmentLimit={explosionFragmentLimit}
         />

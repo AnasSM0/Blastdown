@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { STAR_SCORES } from "../../config/balance";
 import { useCountUp } from "../../hooks/useCountUp";
 import { starsFor } from "../../ui/runGoal";
-import { colors, neonGlow, radius, spacing, typography } from "../../ui/theme";
+import { colors, radius, spacing, typography } from "../../ui/theme";
 import { PressableFeedback } from "../PressableFeedback";
 import { ReactorBackground } from "../ReactorBackground";
 
@@ -30,11 +30,11 @@ type ResultsViewProps = {
   reducedMotion?: boolean;
 };
 
-function StatRow({ label, value, accent }: { label: string; value: string; accent?: string }) {
+function StatRow({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.statRow}>
       <Text style={styles.statLabel}>{label}</Text>
-      <Text style={[styles.statValue, accent ? { color: accent } : null]}>{value}</Text>
+      <Text style={styles.statValue}>{value}</Text>
     </View>
   );
 }
@@ -58,7 +58,7 @@ function nextToBeat(score: number, best: number, classic: boolean): string {
 }
 
 /** Canonical V1 end-of-run presentation. Settlement and route actions remain
- * owned by the caller; this view only applies the release reactor language. */
+ * owned by the caller; this view only presents them. */
 export function ResultsView({
   stats,
   bestScore,
@@ -76,10 +76,9 @@ export function ResultsView({
       <SafeAreaView style={styles.safe} edges={["top", "bottom", "left", "right"]}>
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.scoreReadout}>
-            <View style={styles.scoreRail} />
             <Text style={styles.heading}>RUN COMPLETE</Text>
             <Text
-              style={[styles.score, neonGlow(colors.scoreOrange, "low")]}
+              style={styles.score}
               accessibilityLabel={`Final score ${n(stats.score)}`}
               numberOfLines={1}
               adjustsFontSizeToFit
@@ -99,10 +98,7 @@ export function ResultsView({
                   <Text
                     key={target}
                     allowFontScaling={false}
-                    style={[
-                      styles.star,
-                      { color: index < stars ? colors.scoreOrange : colors.outline },
-                    ]}
+                    style={[styles.star, { color: index < stars ? colors.accent : colors.outline }]}
                   >
                     {index < stars ? "★" : "☆"}
                   </Text>
@@ -123,36 +119,20 @@ export function ResultsView({
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.cardLabel}>RUN TELEMETRY</Text>
+            <Text style={styles.cardLabel}>YOUR RUN</Text>
             <View style={styles.cardDivider} />
-            <StatRow label="Best Combo" value={`x${stats.bestCombo}`} accent={colors.cyanBlock} />
-            <StatRow
-              label="Lines Cleared"
-              value={n(stats.linesCleared)}
-              accent={colors.cyanBlock}
-            />
-            <StatRow
-              label="Pieces Placed"
-              value={n(stats.piecesPlaced)}
-              accent={colors.cyanBlock}
-            />
-            <StatRow
-              label="Pieces Defused"
-              value={n(stats.piecesDefused)}
-              accent={colors.cyanBlock}
-            />
-            <StatRow label="Explosions" value={n(stats.explosions)} accent={colors.urgentRed} />
-            <StatRow
-              label="Rubble Cleared"
-              value={n(stats.rubbleCleared)}
-              accent={colors.cyanBlock}
-            />
+            <StatRow label="Best Combo" value={`x${stats.bestCombo}`} />
+            <StatRow label="Lines Cleared" value={n(stats.linesCleared)} />
+            <StatRow label="Pieces Placed" value={n(stats.piecesPlaced)} />
+            <StatRow label="Pieces Defused" value={n(stats.piecesDefused)} />
+            <StatRow label="Explosions" value={n(stats.explosions)} />
+            <StatRow label="Rubble Cleared" value={n(stats.rubbleCleared)} />
           </View>
 
           <PressableFeedback
             onPress={onPlayAgain}
             reducedMotion={reducedMotion}
-            style={[styles.playAgain, neonGlow(colors.cyanBlock, "low")]}
+            style={styles.playAgain}
             accessibilityRole="button"
             accessibilityLabel="Play again"
             testID="play-again-button"
@@ -195,13 +175,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: spacing.md,
   },
-  scoreRail: {
-    position: "absolute",
-    top: 0,
-    width: 44,
-    height: 1,
-    backgroundColor: colors.scoreOrange,
-  },
   heading: {
     ...typography.labelCaps,
     color: colors.onSurfaceVariant,
@@ -237,7 +210,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   card: {
-    backgroundColor: `${colors.surfaceBg}E8`,
+    backgroundColor: colors.surfaceBg,
     borderColor: colors.outlineVariant,
     borderWidth: 1,
     borderRadius: radius.panel,
@@ -246,8 +219,7 @@ const styles = StyleSheet.create({
   },
   cardLabel: {
     ...typography.labelCaps,
-    fontSize: 9,
-    letterSpacing: 1.8,
+    letterSpacing: 1,
     color: colors.onSurfaceVariant,
   },
   cardDivider: {
@@ -274,10 +246,8 @@ const styles = StyleSheet.create({
   playAgain: {
     marginTop: spacing.lg,
     minHeight: 56,
-    borderRadius: radius.panel,
-    borderWidth: 1,
-    borderColor: colors.cyanBlock,
-    backgroundColor: `${colors.cyanBlock}14`,
+    borderRadius: radius.button,
+    backgroundColor: colors.accent,
     flexDirection: "row",
     gap: spacing.sm,
     alignItems: "center",
@@ -285,12 +255,12 @@ const styles = StyleSheet.create({
   },
   playAgainText: {
     ...typography.buttonText,
-    color: colors.cyanBlock,
+    color: colors.onAccent,
     letterSpacing: 1.2,
   },
   playAgainArrow: {
     ...typography.numericValue,
-    color: colors.cyanBlock,
+    color: colors.onAccent,
   },
   home: {
     minHeight: 44,

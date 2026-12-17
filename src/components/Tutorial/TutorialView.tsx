@@ -171,7 +171,6 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
         ) : null}
 
         <View style={styles.panel}>
-          <View style={styles.panelAccent} />
           <Text
             style={styles.message}
             accessibilityHint={step.accessibilityHint}
@@ -266,14 +265,6 @@ const styles = StyleSheet.create({
     marginTop: "auto",
     marginBottom: spacing.lg,
   },
-  panelAccent: {
-    position: "absolute",
-    top: 0,
-    alignSelf: "center",
-    width: 42,
-    height: 1,
-    backgroundColor: colors.cyanBlock,
-  },
   message: {
     ...typography.body,
     color: colors.onSurface,
@@ -282,7 +273,7 @@ const styles = StyleSheet.create({
   },
   action: {
     ...typography.labelCaps,
-    color: colors.cyanBlock,
+    color: colors.accent,
     textAlign: "center",
     textTransform: "none",
   },
@@ -293,15 +284,15 @@ const styles = StyleSheet.create({
   navButton: {
     flex: 1,
     minHeight: 48,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
     alignItems: "center",
     justifyContent: "center",
   },
   navPrimary: {
-    borderColor: colors.cyanBlock,
-    backgroundColor: `${colors.cyanBlock}14`,
+    borderColor: colors.accent,
+    backgroundColor: colors.accent,
   },
   navDisabled: {
     opacity: 0.4,
@@ -311,6 +302,6 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   navPrimaryText: {
-    color: colors.cyanBlock,
+    color: colors.onAccent,
   },
 });

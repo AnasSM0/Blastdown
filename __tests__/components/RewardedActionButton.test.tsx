@@ -42,7 +42,6 @@ describe("RewardedActionBar", () => {
     );
 
     expect(result.getByTestId("rewarded-action-bar")).toBeTruthy();
-    expect(result.getByTestId("power-dock-spine")).toBeTruthy();
     expect(result.getByText("FREEZE")).toBeTruthy();
     expect(result.getByText("DEFUSE")).toBeTruthy();
     expect(result.getByTestId("freeze-button").props.accessibilityRole).toBe("button");

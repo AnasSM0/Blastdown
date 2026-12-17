@@ -1,13 +1,16 @@
 import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
-import { Animated, StyleSheet } from "react-native";
+import { Animated, StyleSheet, View } from "react-native";
 
 import { getShapeById } from "../../domain/shapes";
-import { spacing } from "../../ui/theme";
+import { cellRadius, spacing } from "../../ui/theme";
 import { useTheme } from "../../ui/ThemeProvider";
 import { blockColor } from "../../ui/themes";
+import { blockSprite } from "../../ui/blockSprites";
 import { blockSurface } from "../../ui/blockSurface";
+import { BlockSurface } from "../BlockSurface";
 import { FuseMark } from "../FuseMark";
 import {
+  DRAG_GHOST_INVALID_OPACITY,
   DRAG_GHOST_OPACITY,
   INVALID_RETURN_MS,
   PICKUP_SCALE,
@@ -15,9 +18,6 @@ import {
 } from "../../ui/pieceInteraction";
 
 const GUTTER = spacing.gridGutter;
-const GHOST_FILL_ALPHA = Math.round(DRAG_GHOST_OPACITY * 255)
-  .toString(16)
-  .padStart(2, "0");
 
 export type DragGhostHandle = {
   /** Move the ghost so it floats above the given window-space finger point. */
@@ -121,11 +121,12 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
   }
 
   const accent = blockColor(theme, colorId);
-  // Shared preview material: valid = solid piece accent; invalid = a dashed
-  // edge in the theme's danger hue (the non-color cue), fill keeps the piece
-  // identity so the player still recognizes which piece is being dragged.
-  const surface = blockSurface(theme, accent, valid ? "previewValid" : "previewInvalid");
-  const cellBorderColor = valid ? surface.edge : theme.timerCritical;
+  // The piece keeps its own picture. Over a bad landing it fades and gets a
+  // dashed edge; red is kept for a fuse at 1.
+  const block = {
+    ...blockSurface(theme, accent, "tray"),
+    opacity: valid ? DRAG_GHOST_OPACITY : DRAG_GHOST_INVALID_OPACITY,
+  };
   const maxRow = Math.max(...shape.cells.map((cell) => cell.row));
   const maxColumn = Math.max(...shape.cells.map((cell) => cell.column));
   const pitch = cellSize + GUTTER;
@@ -168,13 +169,22 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
                 height: cellSize,
                 top: cell.row * pitch,
                 left: cell.column * pitch,
-                backgroundColor: `${valid ? accent : theme.timerCritical}${GHOST_FILL_ALPHA}`,
-                borderColor: cellBorderColor,
-                borderStyle: surface.dashed ? "dashed" : "solid",
               },
             ]}
             testID={`drag-ghost-cell-${cell.row}-${cell.column}`}
           >
+            <View style={styles.block}>
+              <BlockSurface size={cellSize} surface={block} sprite={blockSprite(colorId)} />
+            </View>
+            {valid ? null : (
+              <View
+                style={[
+                  styles.badEdge,
+                  { borderRadius: cellRadius(cellSize), borderColor: theme.onSurfaceVariant },
+                ]}
+                testID={`drag-ghost-bad-${cell.row}-${cell.column}`}
+              />
+            )}
             {index === 0 && fuseCountdown !== undefined ? (
               <FuseMark cellSize={cellSize} countdown={fuseCountdown} />
             ) : null}
@@ -196,7 +206,19 @@ const styles = StyleSheet.create({
     position: "absolute",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 2,
-    borderWidth: 1.5,
+  },
+  block: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+  },
+  badEdge: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderWidth: 2,
+    borderStyle: "dashed",
   },
 });

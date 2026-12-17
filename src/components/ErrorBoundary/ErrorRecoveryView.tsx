@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { colors, neonGlow, radius, spacing, typography } from "../../ui/theme";
+import { colors, radius, spacing, typography } from "../../ui/theme";
 
 /** The recovery UI shown when the app-level boundary catches a render error.
  *  Deliberately generic — it never shows the raw error message, stack, or any
@@ -18,7 +18,7 @@ export function ErrorRecoveryView({ onRetry }: { onRetry: () => void }) {
         </Text>
         <Pressable
           onPress={onRetry}
-          style={[styles.button, neonGlow(colors.cyanBlock, "low")]}
+          style={styles.button}
           accessibilityRole="button"
           accessibilityLabel="Try again"
           testID="error-retry-button"
@@ -57,15 +57,13 @@ const styles = StyleSheet.create({
     minHeight: 52,
     minWidth: 200,
     paddingHorizontal: spacing.xl,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.cyanBlock,
-    backgroundColor: `${colors.cyanBlock}1F`,
+    borderRadius: radius.button,
+    backgroundColor: colors.accent,
     alignItems: "center",
     justifyContent: "center",
   },
   buttonText: {
     ...typography.buttonText,
-    color: colors.cyanBlock,
+    color: colors.onAccent,
   },
 });

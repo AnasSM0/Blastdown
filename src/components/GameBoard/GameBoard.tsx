@@ -3,14 +3,10 @@ import { Animated, StyleSheet, View, type LayoutChangeEvent } from "react-native
 
 import type { GridCell as DomainGridCell } from "../../domain/gameTypes";
 import { BOARD_CONTENT_INSET, FRAME_WIDTH } from "../../ui/boardGeometry";
-import {
-  BOARD_CORNER_ACCENT_INSET,
-  BOARD_CORNER_ACCENT_LENGTH,
-  BOARD_CORNER_ACCENT_THICKNESS,
-} from "../../ui/boardChrome";
+import {} from "../../ui/boardChrome";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 import { getTimerVisualState } from "../../ui/timerStates";
-import { radius, spacing } from "../../ui/theme";
+import { cellRadius, radius, spacing } from "../../ui/theme";
 import { useTheme } from "../../ui/ThemeProvider";
 import { GridCell, contourMaskOf, type CellEdges, type CellPreviewState } from "../GridCell";
 import { TimerBadge } from "../TimerBadge";
@@ -59,6 +55,7 @@ function GameBoardImpl(
     danger = CALM_DANGER_STATE,
     boardSize,
     preview,
+    previewColorId,
     onCellPress,
     onCellPreviewChange,
     onCellSizeChange,
@@ -208,19 +205,6 @@ function GameBoardImpl(
       accessibilityLabel="Game board"
       testID="game-board"
     >
-      {/* Frame depth (P1-3), all decorative and non-interactive, drawn BEHIND
-          the cells within the frame/gutter zone so the playable area is never
-          covered or reduced: a fine inner-border ring plus a subtle top inset
-          highlight. Cheap static Views — no blur, animation, or shadow. */}
-      <View
-        pointerEvents="none"
-        testID="board-frame-inner"
-        style={[styles.frameInner, { borderColor: theme.boardFrameInner }]}
-      />
-      <View
-        pointerEvents="none"
-        style={[styles.frameBevel, { backgroundColor: theme.boardFrameBevel }]}
-      />
       {cellSize > 0
         ? grid.map((rowCells, row) => (
             <View key={`row-${row}`} style={[styles.row, row < rows - 1 && styles.rowGap]}>
@@ -237,6 +221,9 @@ function GameBoardImpl(
                       column={column}
                       size={cellSize}
                       previewState={previewMap.get(`${row},${column}`)}
+                      previewColorId={
+                        previewMap.has(`${row},${column}`) ? previewColorId : undefined
+                      }
                       highlighted={
                         highlightPieceId != null &&
                         cell.kind === "timed" &&
@@ -280,6 +267,7 @@ function GameBoardImpl(
               style={[
                 styles.preClear,
                 {
+                  borderRadius: cellRadius(cellSize),
                   left: BOARD_CONTENT_INSET,
                   top: BOARD_CONTENT_INSET + row * (cellSize + spacing.gridGutter),
                   width: contentSpan,
@@ -302,6 +290,7 @@ function GameBoardImpl(
               style={[
                 styles.preClear,
                 {
+                  borderRadius: cellRadius(cellSize),
                   left: BOARD_CONTENT_INSET + column * (cellSize + spacing.gridGutter),
                   top: BOARD_CONTENT_INSET,
                   width: cellSize,
@@ -315,74 +304,6 @@ function GameBoardImpl(
             />
           ))
         : null}
-      {/* Small theme-aware corner accents (P1-3), drawn on top at the four
-          board corners; thin and non-interactive so hit testing is untouched. */}
-      <View pointerEvents="none" testID="board-frame-corners" style={styles.cornerLayer}>
-        <View
-          style={[
-            styles.corner,
-            styles.cornerTL,
-            styles.cornerH,
-            { backgroundColor: theme.boardFrameCorner },
-          ]}
-        />
-        <View
-          style={[
-            styles.corner,
-            styles.cornerTL,
-            styles.cornerV,
-            { backgroundColor: theme.boardFrameCorner },
-          ]}
-        />
-        <View
-          style={[
-            styles.corner,
-            styles.cornerTR,
-            styles.cornerH,
-            { backgroundColor: theme.boardFrameCorner },
-          ]}
-        />
-        <View
-          style={[
-            styles.corner,
-            styles.cornerTR,
-            styles.cornerV,
-            { backgroundColor: theme.boardFrameCorner },
-          ]}
-        />
-        <View
-          style={[
-            styles.corner,
-            styles.cornerBL,
-            styles.cornerH,
-            { backgroundColor: theme.boardFrameCorner },
-          ]}
-        />
-        <View
-          style={[
-            styles.corner,
-            styles.cornerBL,
-            styles.cornerV,
-            { backgroundColor: theme.boardFrameCorner },
-          ]}
-        />
-        <View
-          style={[
-            styles.corner,
-            styles.cornerBR,
-            styles.cornerH,
-            { backgroundColor: theme.boardFrameCorner },
-          ]}
-        />
-        <View
-          style={[
-            styles.corner,
-            styles.cornerBR,
-            styles.cornerV,
-            { backgroundColor: theme.boardFrameCorner },
-          ]}
-        />
-      </View>
       {cellSize > 0
         ? badges.map((badge) => (
             <View
@@ -391,16 +312,11 @@ function GameBoardImpl(
               style={[
                 styles.badgeAnchor,
                 {
-                  top:
-                    FRAME_WIDTH +
-                    spacing.gridGutter +
-                    badge.position.row * (cellSize + spacing.gridGutter) -
-                    8,
+                  top: BOARD_CONTENT_INSET + badge.position.row * (cellSize + spacing.gridGutter),
                   left:
-                    FRAME_WIDTH +
-                    spacing.gridGutter +
-                    badge.position.column * (cellSize + spacing.gridGutter) -
-                    8,
+                    BOARD_CONTENT_INSET + badge.position.column * (cellSize + spacing.gridGutter),
+                  width: cellSize,
+                  height: cellSize,
                 },
               ]}
             >
@@ -440,57 +356,16 @@ const styles = StyleSheet.create({
   cellGap: {
     marginRight: spacing.gridGutter,
   },
+  // As large as the numbered cell, so the number always sits on the cell that
+  // has to be cleared.
   badgeAnchor: {
     position: "absolute",
+    alignItems: "center",
+    justifyContent: "center",
     zIndex: 2,
   },
   preClear: {
     position: "absolute",
     zIndex: 1,
-    borderRadius: radius.cell,
   },
-  // A fine inner-border ring sitting just inside the outer frame, within the
-  // gutter — draws structure without touching cell geometry.
-  frameInner: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.board - FRAME_WIDTH,
-  },
-  // Subtle top inset highlight — a thin light line along the inner top edge.
-  frameBevel: {
-    position: "absolute",
-    top: 0,
-    left: spacing.lg,
-    right: spacing.lg,
-    height: StyleSheet.hairlineWidth,
-    opacity: 0.6,
-  },
-  cornerLayer: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 1,
-  },
-  corner: {
-    position: "absolute",
-    opacity: 0.85,
-  },
-  cornerH: {
-    width: BOARD_CORNER_ACCENT_LENGTH,
-    height: BOARD_CORNER_ACCENT_THICKNESS,
-  },
-  cornerV: {
-    width: BOARD_CORNER_ACCENT_THICKNESS,
-    height: BOARD_CORNER_ACCENT_LENGTH,
-  },
-  cornerTL: { top: BOARD_CORNER_ACCENT_INSET, left: BOARD_CORNER_ACCENT_INSET },
-  cornerTR: { top: BOARD_CORNER_ACCENT_INSET, right: BOARD_CORNER_ACCENT_INSET },
-  cornerBL: { bottom: BOARD_CORNER_ACCENT_INSET, left: BOARD_CORNER_ACCENT_INSET },
-  cornerBR: { bottom: BOARD_CORNER_ACCENT_INSET, right: BOARD_CORNER_ACCENT_INSET },
 });

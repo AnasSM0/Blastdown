@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, Text } from "react-native";
 
 import { useTheme } from "../../ui/ThemeProvider";
+import { fonts } from "../../ui/theme";
 import { getTimerVisualState } from "../../ui/timerStates";
 import { getPulseConfig } from "../../ui/timerPulse";
 import { getBadgeVisual } from "./timerBadgeStyle";
@@ -109,7 +110,7 @@ export function TimerBadge({
           width: badge.size,
           height: badge.size,
           borderRadius: badge.size / 2,
-          backgroundColor: theme.appBackground,
+          backgroundColor: badge.fill,
           borderColor: badge.ringColor,
           borderWidth: badge.ringWidth,
           borderStyle: badge.dashed ? "dashed" : "solid",
@@ -142,8 +143,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   digit: {
-    fontSize: 13,
+    fontSize: 14,
+    fontFamily: fonts.monoBold,
     fontWeight: "700",
+    includeFontPadding: false,
     fontVariant: ["tabular-nums"],
   },
 });

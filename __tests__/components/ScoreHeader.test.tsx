@@ -52,7 +52,7 @@ describe("ScoreHeader", () => {
     expect(result.getByTestId("best-value").props.numberOfLines).toBe(1);
   });
 
-  it("formats six-digit values inside one authored HUD rail", async () => {
+  it("formats six-digit values in one row", async () => {
     const result = await render(
       <ScoreHeader
         score={999_999}
@@ -64,8 +64,6 @@ describe("ScoreHeader", () => {
     );
     expect(result.getByTestId("score-value")).toHaveTextContent("999,999");
     expect(result.getByTestId("best-value")).toHaveTextContent("10,199");
-    expect(result.getByTestId("hud-top-rail")).toBeTruthy();
-    expect(result.getByTestId("hud-baseline")).toBeTruthy();
     expect(result.getByTestId("hud-score-cluster")).toBeTruthy();
   });
 

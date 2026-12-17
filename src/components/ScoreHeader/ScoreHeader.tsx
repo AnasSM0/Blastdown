@@ -3,7 +3,6 @@ import { Animated, StyleSheet, Text, View } from "react-native";
 
 import { spacing, typography } from "../../ui/theme";
 import { useTheme } from "../../ui/ThemeProvider";
-import { glowFor } from "../../ui/themes";
 import { useCountUp } from "../../hooks/useCountUp";
 import type { RunGoal } from "../../ui/runGoal";
 import { ComboIndicator } from "../ComboIndicator";
@@ -118,11 +117,6 @@ export function ScoreHeader({
 
   return (
     <View style={styles.row} testID="score-header">
-      <View
-        pointerEvents="none"
-        style={[styles.topRail, { backgroundColor: theme.outlineVariant }]}
-        testID="hud-top-rail"
-      />
       <View style={styles.side}>
         <Text
           style={[styles.sideLabel, { color: theme.onSurfaceVariant }]}
@@ -154,9 +148,7 @@ export function ScoreHeader({
             typography.scoreMobile,
             styles.scoreValue,
             { color: theme.score },
-            glowFor(theme, theme.score, "low"),
-            // The glow carries Android elevation, so no identity transform is
-            // bound here under reduced motion.
+            // No identity transform is bound here under reduced motion.
             reducedMotion ? null : { transform: [{ translateY: lift }, { scale: slam }] },
           ]}
           numberOfLines={1}
@@ -179,7 +171,7 @@ export function ScoreHeader({
           reducedMotion={reducedMotion}
           style={[
             styles.pauseButton,
-            { borderColor: theme.outlineVariant, backgroundColor: `${theme.surfaceBg}D9` },
+            { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceBg },
           ]}
           accessibilityRole="button"
           accessibilityLabel="Pause"
@@ -187,16 +179,10 @@ export function ScoreHeader({
           testID="pause-button"
           hitSlop={4}
         >
-          <View style={[styles.pauseBar, { backgroundColor: theme.onSurfaceVariant }]} />
-          <View style={[styles.pauseBar, { backgroundColor: theme.onSurfaceVariant }]} />
-          <View style={[styles.pauseAccent, { backgroundColor: theme.accent }]} />
+          <View style={[styles.pauseBar, { backgroundColor: theme.onSurface }]} />
+          <View style={[styles.pauseBar, { backgroundColor: theme.onSurface }]} />
         </PressableFeedback>
       </View>
-      <View
-        pointerEvents="none"
-        style={[styles.baseline, { backgroundColor: theme.outlineVariant }]}
-        testID="hud-baseline"
-      />
     </View>
   );
 }
@@ -211,22 +197,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm + 2,
     paddingBottom: spacing.sm,
     minHeight: 82,
-  },
-  topRail: {
-    position: "absolute",
-    top: spacing.xs,
-    left: spacing.screenPadding,
-    width: 34,
-    height: StyleSheet.hairlineWidth,
-    opacity: 0.8,
-  },
-  baseline: {
-    position: "absolute",
-    left: spacing.screenPadding,
-    right: spacing.screenPadding,
-    bottom: 0,
-    height: StyleSheet.hairlineWidth,
-    opacity: 0.7,
   },
   side: {
     // Fixed, non-shrinking side columns keep the centered score truly centered
@@ -284,12 +254,5 @@ const styles = StyleSheet.create({
     width: 4,
     height: 16,
     borderRadius: 2,
-  },
-  pauseAccent: {
-    position: "absolute",
-    bottom: 5,
-    width: 12,
-    height: 1,
-    opacity: 0.8,
   },
 });

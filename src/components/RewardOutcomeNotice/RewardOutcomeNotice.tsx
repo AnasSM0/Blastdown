@@ -41,10 +41,10 @@ function colorFor(phase: RewardActionPhase, unavailable: boolean): string {
   }
   switch (phase) {
     case "success":
-      return colors.cyanBlock;
+      return colors.accent;
     case "failure":
     case "unapplied":
-      return colors.urgentRed;
+      return colors.onSurface;
     default:
       return colors.onSurfaceVariant;
   }

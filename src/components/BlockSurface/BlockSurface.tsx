@@ -1,21 +1,25 @@
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, type ImageSourcePropType } from "react-native";
 
-import { radius } from "../../ui/theme";
+import { cellRadius, radius } from "../../ui/theme";
 import type { BlockSurfaceStyle } from "../../ui/blockSurface";
+import { BlockPicture } from "./BlockPicture";
 
 type BlockSurfaceProps = {
   /** Square edge length in px. */
   size: number;
   /** The flattened surface description for the block's current state. */
   surface: BlockSurfaceStyle;
+  /** The block's picture. Drawn over the block's solid colour, in place of the
+   *  border and highlight the plain block uses. */
+  sprite?: ImageSourcePropType | null;
   /** Optional overlay content (e.g. a preview/highlight ring drawn on top). */
   children?: React.ReactNode;
   testID?: string;
 };
 
-/** A single layered "energy tile": an opaque themed body, a saturated edge, and
- *  a brighter inner/upper highlight for tactile depth — all programmatic (no
- *  blur, image, or shadow). Shared across the board so every filled block reads
+/** One block. With a `sprite` it is that picture over a solid colour. Without one
+ *  it is an opaque themed body, a saturated edge and a brighter upper highlight,
+ *  drawn in code. Shared across the board so every filled block reads
  *  as the same material.
  *
  *  The block body deliberately carries NO Android `elevation`/shadow: an
@@ -24,7 +28,24 @@ type BlockSurfaceProps = {
  *  64 cells is the "expensive shadow" the spec forbids. Depth now comes from the
  *  opaque body + edge + sheen only. (`surface.glow` is still used elsewhere for
  *  the single selected tray slot, which is not nested under a transform.) */
-export function BlockSurface({ size, surface, children, testID }: BlockSurfaceProps) {
+export function BlockSurface({ size, surface, sprite, children, testID }: BlockSurfaceProps) {
+  if (sprite) {
+    return (
+      <View
+        testID={testID}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: cellRadius(size),
+          backgroundColor: surface.edge,
+          opacity: surface.opacity,
+        }}
+      >
+        <BlockPicture source={sprite} testID={testID ? `${testID}-picture` : undefined} />
+        {children}
+      </View>
+    );
+  }
   return (
     <View
       testID={testID}

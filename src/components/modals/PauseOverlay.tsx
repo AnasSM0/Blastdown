@@ -1,6 +1,6 @@
 import { Animated, StyleSheet, Switch, Text, View } from "react-native";
 
-import { colors, neonGlow, radius, spacing, typography } from "../../ui/theme";
+import { colors, radius, spacing, typography } from "../../ui/theme";
 import { useAppearAnimation } from "../../hooks/useAppearAnimation";
 import { PressableFeedback } from "../PressableFeedback";
 
@@ -36,14 +36,13 @@ export function PauseOverlay({
   return (
     <View style={styles.scrim} testID="pause-overlay" accessibilityLabel="Paused" accessible>
       <Animated.View key={appear.key} style={[styles.panel, appear.style]}>
-        <View style={styles.panelRail} />
         <Text style={styles.title}>PAUSED</Text>
-        <Text style={styles.status}>RUN STATE HELD</Text>
+        <Text style={styles.status}>YOUR GAME IS WAITING</Text>
 
         <PressableFeedback
           onPress={onResume}
           reducedMotion={reducedMotion}
-          style={[styles.resume, neonGlow(colors.cyanBlock, "low")]}
+          style={styles.resume}
           accessibilityRole="button"
           accessibilityLabel="Resume game"
           testID="resume-button"
@@ -98,7 +97,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: "rgba(5, 5, 5, 0.85)",
+    backgroundColor: colors.scrim,
     alignItems: "center",
     justifyContent: "center",
     zIndex: 15,
@@ -107,48 +106,38 @@ const styles = StyleSheet.create({
     position: "relative",
     minWidth: 300,
     maxWidth: "90%",
-    backgroundColor: `${colors.surfaceBg}F5`,
+    backgroundColor: colors.surfaceBg,
     borderColor: colors.outlineVariant,
     borderWidth: 1,
     borderRadius: radius.panel,
     padding: spacing.xl,
     gap: spacing.lg,
   },
-  panelRail: {
-    position: "absolute",
-    top: 0,
-    alignSelf: "center",
-    width: 48,
-    height: 2,
-    backgroundColor: colors.cyanBlock,
-  },
   title: {
     ...typography.labelCaps,
     fontSize: 24,
-    letterSpacing: 4,
-    color: colors.cyanBlock,
+    lineHeight: 30,
+    letterSpacing: 2,
+    color: colors.onSurface,
     textAlign: "center",
   },
   status: {
     ...typography.labelCaps,
     marginTop: -spacing.md,
-    fontSize: 9,
-    letterSpacing: 1.8,
+    letterSpacing: 1,
     color: colors.onSurfaceVariant,
     textAlign: "center",
   },
   resume: {
     minHeight: 52,
-    borderRadius: radius.panel,
-    borderWidth: 1,
-    borderColor: colors.cyanBlock,
-    backgroundColor: `${colors.cyanBlock}12`,
+    borderRadius: radius.button,
+    backgroundColor: colors.accent,
     alignItems: "center",
     justifyContent: "center",
   },
   resumeText: {
     ...typography.buttonText,
-    color: colors.cyanBlock,
+    color: colors.onAccent,
   },
   toggles: {
     gap: spacing.sm,

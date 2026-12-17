@@ -83,7 +83,7 @@ export function GoalRow({ goal, score, classic = false, reducedMotion = false }:
                 allowFontScaling={false}
                 style={[
                   styles.star,
-                  { color: on ? theme.score : theme.outline },
+                  { color: on ? theme.accent : theme.outline },
                   index === goal.stars - 1 && !reducedMotion
                     ? { transform: [{ scale: pop }] }
                     : null,
@@ -100,7 +100,7 @@ export function GoalRow({ goal, score, classic = false, reducedMotion = false }:
         <View
           style={[
             styles.fill,
-            { backgroundColor: theme.score, width: `${Math.round(filled * 100)}%` },
+            { backgroundColor: theme.accent, width: `${Math.round(filled * 100)}%` },
           ]}
           testID="goal-fill"
         />

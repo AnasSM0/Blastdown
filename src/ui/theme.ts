@@ -1,7 +1,7 @@
-import { type TextStyle, type ViewStyle } from "react-native";
+import type { TextStyle } from "react-native";
 
-/** Neon Reactor design tokens, extracted from the approved Stitch snapshot
- *  (docs/STYLE_GUIDE.md). Visual reference only — never gameplay values. */
+/** Design tokens of the Gloss look the owner chose on 2026-12-17
+ *  (docs/STYLE_GUIDE.md, art/blocks/looks.json). Never gameplay values. */
 
 /** Loaded font-family names (docs/STYLE_GUIDE.md typography). These are plain
  *  strings so any module can reference them without importing the font
@@ -19,20 +19,22 @@ export const fonts = {
 } as const;
 
 export const colors = {
-  appBackground: "#050505",
-  surfaceBg: "#0B1326",
-  boardBg: "#0F172A",
-  boardFrame: "#2D2D35",
-  cyanBlock: "#00F0FF",
-  purpleBlock: "#9D05FF",
-  amberBlock: "#FFBA20",
-  scoreOrange: "#FF6B00",
-  onSurface: "#DAE2FD",
-  onSurfaceVariant: "#B9CACB",
-  outline: "#849495",
-  outlineVariant: "#3B494B",
-  error: "#FFB4AB",
-  urgentRed: "#FF003D",
+  appBackground: "#1A1014",
+  surfaceBg: "#30192A",
+  boardBg: "#241420",
+  boardFrame: "#5A3548",
+  /** The one warm highlight: main buttons, stars, the goal bar. */
+  accent: "#FFC24B",
+  /** Text on top of `accent`. */
+  onAccent: "#2A1620",
+  onSurface: "#FFF3E8",
+  onSurfaceVariant: "#D3B5BD",
+  outline: "#A98894",
+  outlineVariant: "#5A3548",
+  /** Only ever a fuse at 1 and what it does when it runs out. */
+  danger: "#FF3B30",
+  /** Dims the game behind a dialog. */
+  scrim: "rgba(20, 11, 15, 0.86)",
 } as const;
 
 export type ThemeColor = keyof typeof colors;
@@ -48,11 +50,19 @@ export const spacing = {
 } as const;
 
 export const radius = {
+  /** Plain blocks drawn in code. Picture blocks use `cellRadius`. */
   cell: 2,
-  board: 8,
-  panel: 12,
+  board: 10,
+  panel: 14,
+  button: 18,
   pill: 999,
 } as const;
+
+/** Corner of a board cell, in step with the baked block pictures
+ *  (`cornerRatio` in art/blocks/looks.json). */
+export function cellRadius(size: number): number {
+  return size * 0.18;
+}
 
 export const typography = {
   body: {
@@ -92,7 +102,7 @@ export const typography = {
     lineHeight: 40,
     fontWeight: "700",
     fontVariant: ["tabular-nums"],
-    color: colors.scoreOrange,
+    color: colors.onSurface,
   },
   numericValue: {
     fontFamily: fonts.monoSemiBold,
@@ -103,22 +113,3 @@ export const typography = {
     color: colors.onSurface,
   },
 } satisfies Record<string, TextStyle>;
-
-export type GlowIntensity = "low" | "high";
-
-/** The recurring "neon" motif: colored outer glow via shadow/elevation.
- *  Deliberately no per-cell blur (docs/UI_REFERENCE_AUDIT.md item 9). */
-export function neonGlow(color: string, intensity: GlowIntensity): ViewStyle {
-  const high = intensity === "high";
-  return {
-    shadowColor: color,
-    shadowOpacity: 0.6,
-    shadowRadius: high ? 20 : 8,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: high ? 12 : 6,
-  };
-}
-
-export const theme = { colors, spacing, radius, typography, neonGlow } as const;
-
-export type Theme = typeof theme;

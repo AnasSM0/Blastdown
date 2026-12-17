@@ -86,18 +86,17 @@ function stateStyle(theme: ThemePalette, state: PresentationState): ViewStyle {
       };
     case "selected":
       return {
-        backgroundColor: theme.boardBg,
-        borderColor: theme.block.cyan,
+        borderColor: theme.accent,
         borderWidth: 2,
       };
     case "success":
       return { borderColor: theme.accent, borderWidth: 2 };
     case "failure":
-      return { borderColor: theme.timerCritical, borderWidth: 2 };
+      return { borderColor: theme.onSurfaceVariant, borderWidth: 2 };
     case "cancelled":
       return { borderColor: theme.outline, borderWidth: 1 };
     case "unapplied":
-      return { borderColor: theme.timerCritical, borderWidth: 2, opacity: 0.72 };
+      return { borderColor: theme.onSurfaceVariant, borderWidth: 2, borderStyle: "dashed" };
     case "pending":
       return { borderColor: theme.timerWarning, borderWidth: 1, opacity: 0.72 };
     case "unavailable":
@@ -105,7 +104,7 @@ function stateStyle(theme: ThemePalette, state: PresentationState): ViewStyle {
     case "disabled":
       return { borderColor: theme.outlineVariant, borderStyle: "solid", opacity: 0.4 };
     case "available":
-      return { borderColor: theme.outline, borderStyle: "solid", opacity: 1 };
+      return { borderColor: theme.outlineVariant, borderStyle: "solid", opacity: 1 };
   }
 }
 
@@ -190,7 +189,7 @@ function DockAction({
       disabled={pressDisabled}
       reducedMotion={reducedMotion}
       pressStyle="scale"
-      style={[styles.action, { backgroundColor: theme.boardBg }, stateStyle(theme, state)]}
+      style={[styles.action, { backgroundColor: theme.surfaceBg }, stateStyle(theme, state)]}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
@@ -202,7 +201,7 @@ function DockAction({
           styles.glyphWell,
           {
             borderColor: active ? theme.boardBg : theme.outlineVariant,
-            backgroundColor: active ? `${theme.boardBg}24` : theme.surfaceBg,
+            backgroundColor: active ? `${theme.boardBg}24` : theme.boardBg,
           },
         ]}
       >
@@ -250,7 +249,7 @@ function DockAction({
                 {
                   color:
                     state === "failure" || state === "unapplied"
-                      ? theme.timerCritical
+                      ? theme.onSurface
                       : theme.onSurfaceVariant,
                 },
               ]}
@@ -271,19 +270,7 @@ export function RewardedActionBar({ freeze, defuse, reducedMotion }: RewardedAct
   const theme = useTheme();
 
   return (
-    <View
-      style={[styles.bar, { backgroundColor: theme.surfaceBg, borderColor: theme.outlineVariant }]}
-      testID="rewarded-action-bar"
-    >
-      <View
-        pointerEvents="none"
-        style={[styles.dockSpine, { backgroundColor: theme.outline }]}
-        testID="power-dock-spine"
-      />
-      <View
-        pointerEvents="none"
-        style={[styles.dockDivider, { backgroundColor: theme.outlineVariant }]}
-      />
+    <View style={styles.bar} testID="rewarded-action-bar">
       <DockAction
         {...freeze}
         reducedMotion={reducedMotion}
@@ -318,31 +305,8 @@ const styles = StyleSheet.create({
   bar: {
     position: "relative",
     flexDirection: "row",
-    gap: spacing.xs,
-    padding: spacing.xs,
-    borderWidth: 1,
-    borderRadius: radius.panel,
-    shadowColor: "#000000",
-    shadowOpacity: 0.12,
-    shadowRadius: 2,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
-  },
-  dockSpine: {
-    position: "absolute",
-    left: spacing.lg,
-    right: spacing.lg,
-    top: 0,
-    height: 1,
-    opacity: 0.65,
-  },
-  dockDivider: {
-    position: "absolute",
-    top: spacing.sm,
-    bottom: spacing.sm,
-    left: "50%",
-    width: StyleSheet.hairlineWidth,
-    opacity: 0.7,
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
   },
   action: {
     flex: 1,
@@ -351,7 +315,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
     borderWidth: 1,
-    borderRadius: radius.board,
+    borderRadius: radius.panel,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,

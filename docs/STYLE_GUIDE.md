@@ -18,6 +18,43 @@ note on reconciling this with `BUILD_SPEC.md` §8.3's five named themes
 (Default/Neon/Ice/Lava/Midnight) — this snapshot maps most directly to
 **Neon**.
 
+## Current look: Gloss (2026-12-17)
+
+The owner chose this look from three built samples. It replaces the "Neon
+Reactor" colours, glow, corner brackets and background grid described in the
+older sections below; where they disagree, this section wins. The approved
+values live in `art/blocks/looks.json` ("gloss") and reach the app through
+`src/ui/theme.ts`, `src/ui/themes.ts` and the pictures in `assets/blocks/`.
+
+| Part       | Value                                                                                         |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| Background | `#1A1014` at the top to `#341A2A` at the bottom, one plain gradient                           |
+| Panel      | `#30192A`, edge `#5A3548`, corner 14                                                          |
+| Board      | `#241420`, plain 2 px frame `#5A3548`, corner 10                                              |
+| Empty cell | `#33202D`, 1 px edge `#402838`                                                                |
+| Blocks     | blue `#2FA8FF`, purple `#A45CFF`, amber `#FFB21F`, green `#35CC6B`, pink `#FF6FB1`            |
+| Rubble     | `#63505A`: the same block with its light gone                                                 |
+| Text       | `#FFF3E8`, quieter `#D3B5BD`, quietest `#A98894`                                              |
+| Highlight  | `#FFC24B`: main buttons (text on them `#2A1620`), stars, goal bar, combo, praise              |
+| Danger     | `#FF3B30`, only for a fuse at 1 and its blast; `#D8281E` inside the badge so its number reads |
+
+Rules:
+
+- A block is its picture over its own solid colour, so it shows before the
+  picture loads. The corner is 0.18 of the cell. Pictures never fade in.
+- A fuse piece has a 2 px light rim round the whole piece, joined across the
+  gaps, and its number in the middle of the cell that has to be cleared. At 1
+  the rim turns red and 3 px, and the badge fills with red and grows.
+- A good landing is solid and in the piece's colour. A bad landing is dashed,
+  colourless and faded. Neither uses red.
+- Nothing glows. Text that flies over the board has a dark shadow.
+- Every text has at least 4.5:1 contrast with what is behind it
+  (`__tests__/ui/lookContrast.test.ts`, `__tests__/components/screenLook.test.tsx`).
+- The five colours are stored as `cyan`, `purple`, `amber`, `green` and `pink`.
+  They never change which pieces are dealt.
+- The optional Skia board shares the colours but does not draw the pictures. It
+  stays off.
+
 ## Colors
 
 Confirmed identical across all 16 screens (a genuine strength of this

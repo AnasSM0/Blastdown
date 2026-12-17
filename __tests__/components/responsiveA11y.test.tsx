@@ -108,7 +108,7 @@ describe("reduced-motion Android transform guards (P1-10)", () => {
         valid
       />,
     );
-    expect(flat(valid.getByTestId("drag-ghost-cell-0-0")).borderStyle).toBe("solid");
+    expect(valid.queryByTestId("drag-ghost-bad-0-0")).toBeNull();
 
     const invalid = await render(
       <DragGhost
@@ -120,7 +120,9 @@ describe("reduced-motion Android transform guards (P1-10)", () => {
         valid={false}
       />,
     );
-    expect(flat(invalid.getByTestId("drag-ghost-cell-0-0")).borderStyle).toBe("dashed");
+    const edge = flat(invalid.getByTestId("drag-ghost-bad-0-0"));
+    expect(edge.borderStyle).toBe("dashed");
+    expect(edge.borderWidth).toBeGreaterThan(0);
   });
 
   it("PieceTray honors the effective reduced-motion prop (no lift transform)", async () => {

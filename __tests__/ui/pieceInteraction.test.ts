@@ -1,4 +1,5 @@
 import {
+  DRAG_GHOST_INVALID_OPACITY,
   DRAG_GHOST_OPACITY,
   INVALID_RETURN_MS,
   PICKUP_LIFT_PX,
@@ -31,7 +32,8 @@ describe("piece interaction presentation contract", () => {
     expect(PICKUP_LIFT_PX).toBe(4);
     expect(PICKUP_SCALE).toBe(1.06);
     expect(PICKUP_MS).toBe(120);
-    expect(DRAG_GHOST_OPACITY).toBeCloseTo(0.35);
+    expect(DRAG_GHOST_OPACITY).toBeCloseTo(0.85);
+    expect(DRAG_GHOST_INVALID_OPACITY).toBeCloseTo(0.4);
     expect(INVALID_RETURN_MS).toBe(180);
     expect(PLACEMENT_SETTLE_MS).toBeGreaterThanOrEqual(180);
     expect(PLACEMENT_SETTLE_MS).toBeLessThanOrEqual(220);

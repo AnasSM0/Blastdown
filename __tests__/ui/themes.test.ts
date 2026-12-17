@@ -6,6 +6,8 @@ import {
   glowFor,
   type ThemePalette,
 } from "../../src/ui/themes";
+import { PIECE_COLOR_IDS } from "../../src/config/balance";
+import looks from "../../art/blocks/looks.json";
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -23,6 +25,8 @@ const REQUIRED_COLOR_FIELDS: (keyof ThemePalette)[] = [
   "timerWarning",
   "timerCritical",
   "timerFrozen",
+  "timerCriticalFill",
+  "onAccent",
   "rubbleFill",
   "rubbleEdge",
   "rubbleFacet",
@@ -40,19 +44,41 @@ describe("theme palettes", () => {
     expect(ids).toEqual(["neon-reactor", "arctic", "magma", "void", "solar"]);
   });
 
+  it("gives the default theme the Gloss values the owner approved", () => {
+    const gloss = looks.gloss;
+    const theme = resolveTheme(undefined);
+    expect(theme.block).toEqual(gloss.blocks);
+    expect(theme).toMatchObject({
+      appBackground: gloss.background[0],
+      surfaceBg: gloss.panel,
+      boardBg: gloss.board,
+      boardFrame: gloss.boardFrame,
+      emptyCell: gloss.emptyCell,
+      emptyCellBorder: gloss.emptyCellEdge,
+      onSurface: gloss.text,
+      onSurfaceVariant: gloss.textMuted,
+      accent: gloss.accent,
+      onAccent: gloss.accentText,
+      timerCritical: gloss.danger,
+      rubbleFill: gloss.rubble,
+    });
+    expect([theme.background.base, theme.background.glow]).toEqual(gloss.background);
+  });
+
   it("includes the Reactor default palette", () => {
     expect(THEMES.some((theme) => theme.id === DEFAULT_THEME_ID)).toBe(true);
   });
 
-  it("defines every required color and all three block hues per theme", () => {
+  it("defines every required color and every block hue per theme", () => {
     for (const theme of THEMES) {
       for (const field of REQUIRED_COLOR_FIELDS) {
         expect(String(theme[field])).toMatch(HEX);
       }
-      expect(theme.block.cyan).toMatch(HEX);
-      expect(theme.block.purple).toMatch(HEX);
-      expect(theme.block.amber).toMatch(HEX);
-      expect(theme.glow).toBeGreaterThan(0);
+      for (const colorId of PIECE_COLOR_IDS) {
+        expect(theme.block[colorId]).toMatch(HEX);
+      }
+      expect(new Set(Object.values(theme.block)).size).toBe(PIECE_COLOR_IDS.length);
+      expect(theme.glow).toBeGreaterThanOrEqual(0);
     }
   });
 
@@ -110,12 +136,10 @@ describe("theme palettes", () => {
       expect(theme.rubbleEdge).not.toBe(theme.rubbleFill);
       expect(theme.rubbleCrack).not.toBe(theme.rubbleFill);
       expect(theme.rubbleFacet).not.toBe(theme.rubbleFill);
-      // …and stays distinct from empty cells and the three block hues so rubble
+      // …and stays distinct from empty cells and the block hues so rubble
       // never reads as a normal block.
       expect(theme.rubbleFill).not.toBe(theme.emptyCell);
-      expect(theme.rubbleFill).not.toBe(theme.block.cyan);
-      expect(theme.rubbleFill).not.toBe(theme.block.purple);
-      expect(theme.rubbleFill).not.toBe(theme.block.amber);
+      expect(Object.values(theme.block)).not.toContain(theme.rubbleFill);
     }
   });
 });
@@ -131,9 +155,9 @@ describe("resolveTheme", () => {
 describe("blockColor and glowFor", () => {
   it("maps the domain colorIds to the theme's block hues", () => {
     const arctic = resolveTheme("arctic");
-    expect(blockColor(arctic, "cyan")).toBe(arctic.block.cyan);
-    expect(blockColor(arctic, "purple")).toBe(arctic.block.purple);
-    expect(blockColor(arctic, "amber")).toBe(arctic.block.amber);
+    for (const colorId of PIECE_COLOR_IDS) {
+      expect(blockColor(arctic, colorId)).toBe(arctic.block[colorId]);
+    }
     expect(blockColor(arctic, "unknown")).toBe(arctic.outline);
   });
 

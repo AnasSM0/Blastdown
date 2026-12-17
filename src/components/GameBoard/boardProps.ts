@@ -22,6 +22,8 @@ export type GameBoardProps = {
   /** Optional fixed content size (mostly for tests); defaults to measuring. */
   boardSize?: number;
   preview?: PlacementPreview | null;
+  /** Colour of the piece `preview` belongs to. */
+  previewColorId?: string;
   onCellPress?: (position: CellPosition) => void;
   /** Reports the currently pressed logical anchor. Null means the press ended
    *  or was cancelled. This is presentation-only; placement remains on press. */

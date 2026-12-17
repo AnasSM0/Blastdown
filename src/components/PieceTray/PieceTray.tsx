@@ -7,10 +7,12 @@ import type { HandPiece } from "../../domain/gameTypes";
 import { getShapeById } from "../../domain/shapes";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 import type { Point } from "../../ui/boardGeometry";
-import { radius, spacing } from "../../ui/theme";
+import { radius } from "../../ui/theme";
 import { useTheme } from "../../ui/ThemeProvider";
 import { blockColor } from "../../ui/themes";
+import { blockSprite } from "../../ui/blockSprites";
 import { blockSurface } from "../../ui/blockSurface";
+import { BlockSurface } from "../BlockSurface";
 import { FuseMark } from "../FuseMark";
 import { motionKey } from "../../ui/motionKey";
 import {
@@ -122,8 +124,8 @@ function MiniShape({
     return null;
   }
   const accent = blockColor(theme, colorId);
-  // Tray blocks share the board's energy-tile material; while the piece is being
-  // dragged its tray copy reads as consumed (disabled variant: no glow/priority).
+  // Tray blocks use the same pictures as the board. While a piece is being
+  // dragged, its tray copy fades.
   const surface = blockSurface(theme, accent, dragging ? "disabled" : "tray");
   const maxRow = Math.max(...shape.cells.map((cell) => cell.row));
   const maxColumn = Math.max(...shape.cells.map((cell) => cell.column));
@@ -143,13 +145,12 @@ function MiniShape({
               left: cell.column * (miniCell + metrics.cellGap),
               width: miniCell,
               height: miniCell,
-              backgroundColor: surface.fill,
-              borderColor: surface.edge,
-              opacity: surface.opacity,
             },
           ]}
           testID={`tray-mini-cell-${handId}-${cell.row}-${cell.column}`}
-        />
+        >
+          <BlockSurface size={miniCell} surface={surface} sprite={blockSprite(colorId)} />
+        </View>
       ))}
       {/* Drawn after every cell: on a four-long piece the mark is wider than
           its cell, and the next cell must not cover the number. */}
@@ -183,7 +184,7 @@ function EmptySlot({ slotSize }: { slotSize: number }) {
         styles.slot,
         styles.slotEmpty,
         { width: slotSize, height: slotSize },
-        { backgroundColor: theme.boardBg, borderColor: theme.outlineVariant },
+        { backgroundColor: theme.surfaceBg, borderColor: theme.surfaceBg },
       ]}
       accessibilityLabel="Empty slot"
       accessible
@@ -274,9 +275,6 @@ function TraySlot({
     return () => animation.stop();
   }, [refill, reducedMotion, refilling, slotIndex]);
 
-  // The selected tray piece takes the shared "selected" block material — a
-  // saturated edge and a stronger glow keyed to its own color.
-  const selectedSurface = blockSurface(theme, blockColor(theme, piece.colorId), "selected");
   // Under reduced motion no spring runs, so drop the transform entirely to avoid
   // promoting the slot to an Android hardware layer (the rounded-view black-box
   // trigger, docs/DECISIONS "turns black"). Otherwise apply the lift scale.
@@ -308,9 +306,8 @@ function TraySlot({
       style={[
         styles.slot,
         { width: metrics.slotSize, height: metrics.slotSize },
-        { backgroundColor: theme.boardBg, borderColor: theme.outlineVariant },
-        activeSurface && { borderColor: selectedSurface.edge },
-        activeSurface && selectedSurface.glow,
+        { backgroundColor: theme.surfaceBg, borderColor: theme.surfaceBg },
+        activeSurface && { borderColor: theme.accent },
         dragging && styles.slotDragging,
         liftTransform,
       ]}
@@ -320,12 +317,6 @@ function TraySlot({
       accessibilityState={{ selected: activeSurface }}
       testID={`tray-piece-${piece.handId}`}
     >
-      {/* Restrained inner-depth highlight along the top edge — a thin lit line
-          that makes the slot read as a recessed well. Self-clips via its own top
-          radius (the slot sets no overflow:hidden, which would black-box on an
-          Android hardware layer). Static and cheap. */}
-      <View pointerEvents="none" style={[styles.slotInset, { backgroundColor: theme.onSurface }]} />
-      <View pointerEvents="none" style={[styles.slotPort, { backgroundColor: theme.outline }]} />
       <MiniShape
         shapeId={piece.shapeId}
         colorId={piece.colorId}
@@ -395,7 +386,6 @@ export function PieceTray({
   refillNonce,
   fuseCountdown,
 }: PieceTrayProps) {
-  const theme = useTheme();
   const osReducedMotion = useReducedMotion();
   const reducedMotion = reducedMotionProp ?? osReducedMotion;
   const slots = layoutSlots(hand);
@@ -407,12 +397,6 @@ export function PieceTray({
 
   return (
     <View style={[styles.tray, { columnGap: metrics.gap }]} testID="piece-tray">
-      <View
-        pointerEvents="none"
-        style={[styles.bayRail, { backgroundColor: theme.outlineVariant }]}
-        testID="tray-bay-rail"
-      />
-      <View pointerEvents="none" style={[styles.bayRailCore, { backgroundColor: theme.accent }]} />
       {slots.map((piece, index) => (
         <View
           key={`slot-${index}`}
@@ -454,22 +438,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 6,
   },
-  bayRail: {
-    position: "absolute",
-    left: spacing.md,
-    right: spacing.md,
-    top: "50%",
-    height: StyleSheet.hairlineWidth,
-    opacity: 0.55,
-  },
-  bayRailCore: {
-    position: "absolute",
-    alignSelf: "center",
-    bottom: 1,
-    width: 28,
-    height: 1,
-    opacity: 0.65,
-  },
   // Fixed-size wrapper reserving each slot's footprint, so consuming a piece
   // leaves a gap in place rather than letting the others reflow.
   slotWrapper: {
@@ -477,11 +445,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   // No `overflow: hidden`: a rounded, clipped view on an Android hardware layer
-  // (from the lift transform) renders its background black. The inner highlight
-  // self-clips via its own top radius instead.
+  // (from the lift transform) renders its background black.
   slot: {
-    borderRadius: radius.board,
-    borderWidth: 1,
+    borderRadius: radius.panel,
+    borderWidth: 2,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -491,23 +458,6 @@ const styles = StyleSheet.create({
   slotDragging: {
     opacity: 0.4,
   },
-  slotInset: {
-    position: "absolute",
-    top: 0,
-    left: spacing.sm,
-    right: spacing.sm,
-    height: StyleSheet.hairlineWidth,
-    opacity: 0.12,
-    borderTopLeftRadius: radius.board,
-    borderTopRightRadius: radius.board,
-  },
-  slotPort: {
-    position: "absolute",
-    bottom: 4,
-    width: 14,
-    height: StyleSheet.hairlineWidth,
-    opacity: 0.35,
-  },
   fuseMark: {
     position: "absolute",
     alignItems: "center",
@@ -515,7 +465,5 @@ const styles = StyleSheet.create({
   },
   miniCell: {
     position: "absolute",
-    borderWidth: 1,
-    borderRadius: 2,
   },
 });

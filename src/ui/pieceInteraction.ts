@@ -4,7 +4,9 @@ import type { CellPosition } from "../domain/placement";
 export const PICKUP_LIFT_PX = 4;
 export const PICKUP_SCALE = 1.06;
 export const PICKUP_MS = 120;
-export const DRAG_GHOST_OPACITY = 0.35;
+/** The held piece looks solid over a good landing and faded over a bad one. */
+export const DRAG_GHOST_OPACITY = 0.85;
+export const DRAG_GHOST_INVALID_OPACITY = 0.4;
 export const INVALID_RETURN_MS = 180;
 export const PLACEMENT_START_SCALE = 0.85;
 export const PLACEMENT_SETTLE_MS = 200;

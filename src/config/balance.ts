@@ -35,7 +35,10 @@ export const FUSE_RAMP: readonly {
 /** Shapes with fewer cells never carry a fuse. */
 export const FUSE_MIN_CELLS = 3;
 
-export const PIECE_COLOR_IDS = ["cyan", "purple", "amber"] as const;
+/** Block colours. They never change play: a piece uses one random draw for its
+ *  colour however many there are, so a seed always deals the same shapes. */
+export const PIECE_COLOR_IDS = ["cyan", "purple", "amber", "green", "pink"] as const;
+export type PieceColorId = (typeof PIECE_COLOR_IDS)[number];
 
 export const PLACEMENT_SCORE_PER_CELL = 1;
 

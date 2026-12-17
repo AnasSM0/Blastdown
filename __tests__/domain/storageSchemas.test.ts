@@ -113,7 +113,7 @@ describe("parseActiveRun", () => {
   it.each([
     ["unknown kind", { kind: "portal" }],
     ["normal without color", { kind: "normal" }],
-    ["unknown normal color", { kind: "normal", colorId: "green" }],
+    ["unknown normal color", { kind: "normal", colorId: "gold" }],
     ["timed without piece id", { kind: "timed", colorId: "cyan" }],
     ["rubble without explosion id", { kind: "rubble" }],
   ])("rejects an invalid nested cell: %s", (_label, invalidCell) => {
@@ -126,11 +126,33 @@ describe("parseActiveRun", () => {
   });
 
   it.each([
+    ["the three colours from before the Gloss look", ["cyan", "purple", "amber"]],
+    ["all five colours", ["cyan", "purple", "amber", "green", "pink"]],
+  ])("opens a saved run with %s unchanged", (_label, colorIds) => {
+    const envelope = validEnvelope();
+    const grid = envelope.state.grid.map((row) => row.slice());
+    colorIds.forEach((colorId, column) => {
+      grid[0][column] = { kind: "normal", colorId };
+    });
+    const hand = colorIds.slice(-3).map((colorId, index) => ({
+      handId: `hand-0-${index}`,
+      shapeId: "single",
+      colorId,
+      live: false,
+    }));
+    const restored = parseActiveRun(
+      JSON.stringify({ ...envelope, state: { ...envelope.state, grid, hand } }),
+    );
+    expect(restored?.state.grid).toEqual(grid);
+    expect(restored?.state.hand).toEqual(hand);
+  });
+
+  it.each([
     ["non-array", { invalid: true }],
     ["empty", []],
     ["too many pieces", [...validEnvelope().state.hand, ...validEnvelope().state.hand]],
     ["unknown shape", [{ handId: "h", shapeId: "missing", colorId: "cyan", live: true }]],
-    ["unknown color", [{ handId: "h", shapeId: "single", colorId: "green", live: true }]],
+    ["unknown color", [{ handId: "h", shapeId: "single", colorId: "gold", live: true }]],
     [
       "duplicate hand ids",
       [

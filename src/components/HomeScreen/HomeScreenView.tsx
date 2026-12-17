@@ -1,11 +1,13 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { STAR_SCORES } from "../../config/balance";
+import { starsFor } from "../../ui/runGoal";
 import { colors, radius, spacing, typography } from "../../ui/theme";
 import { useTheme } from "../../ui/ThemeProvider";
-import { glowFor } from "../../ui/themes";
 import { PressableFeedback } from "../PressableFeedback";
 import { ReactorBackground } from "../ReactorBackground";
+import { HomeBlocks } from "./HomeBlocks";
 
 type HomeScreenViewProps = {
   bestScore: number;
@@ -26,15 +28,15 @@ type HomeScreenViewProps = {
   reducedMotion?: boolean;
 };
 
+/** Below this screen height the block art shrinks so every button still fits. */
+const COMPACT_HEIGHT = 700;
+
 function formatNumber(value: number): string {
   return value.toLocaleString("en-US");
 }
 
-/** Approved "Home Screen - Neon Reactor Minimal" (docs/references .../11-home),
- *  with the leaderboard/"RANKS" button removed per docs/DECISIONS.md and the
- *  "glass" look approximated with fill + border + glow (no per-cell blur,
- *  docs/UI_REFERENCE_AUDIT.md item 9). Presentational only — no gameplay or
- *  navigation logic lives here. */
+/** Home in the Gloss look (docs/STYLE_GUIDE.md). Presentational only — no
+ *  gameplay or navigation logic lives here. */
 export function HomeScreenView({
   bestScore,
   classicBestScore = 0,
@@ -48,8 +50,10 @@ export function HomeScreenView({
   reducedMotion,
 }: HomeScreenViewProps) {
   const theme = useTheme();
+  const { height } = useWindowDimensions();
+  const stars = starsFor(bestScore);
   const primaryLabel = canContinue ? "CONTINUE" : "PLAY";
-  const primaryDetail = canContinue ? "RETURN TO ACTIVE RUN" : "START A FRESH RUN";
+  const primaryDetail = canContinue ? "PICK UP WHERE YOU LEFT OFF" : "NEW GAME";
 
   return (
     <View style={styles.screen} testID="home-screen">
@@ -60,18 +64,12 @@ export function HomeScreenView({
         testID="home-safe-area"
       >
         <View style={styles.topRow}>
-          <View style={styles.systemMark}>
-            <View style={[styles.systemDot, { backgroundColor: theme.accent }]} />
-            <Text style={[styles.systemText, { color: theme.onSurfaceVariant }]}>
-              REACTOR 08×08
-            </Text>
-          </View>
           <PressableFeedback
             reducedMotion={reducedMotion}
             pressStyle="scale"
             style={[
               styles.iconButton,
-              { borderColor: theme.outlineVariant, backgroundColor: `${theme.surfaceBg}D9` },
+              { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceBg },
             ]}
             onPress={onSettings}
             accessibilityRole="button"
@@ -83,34 +81,22 @@ export function HomeScreenView({
         </View>
 
         <View style={styles.hero}>
-          <View style={styles.identity}>
-            <Text style={[styles.eyebrow, { color: theme.accent }]}>NEON REACTOR</Text>
-            <Text style={[styles.logo, { color: theme.onSurface }]}>BlastDown</Text>
-            <View style={styles.titleRail}>
-              <View style={[styles.titleRailLine, { backgroundColor: theme.outlineVariant }]} />
-              <View style={[styles.titleRailCore, { backgroundColor: theme.score }]} />
-              <View style={[styles.titleRailLine, { backgroundColor: theme.outlineVariant }]} />
-            </View>
-          </View>
+          <HomeBlocks size={height < COMPACT_HEIGHT ? 34 : 50} />
+          <Text style={[styles.logo, { color: theme.onSurface }]}>BlastDown</Text>
 
           <View
             style={styles.scoreReadout}
-            accessibilityLabel={
-              classicBestScore > 0
-                ? `Best score ${formatNumber(bestScore)}. Classic best ${formatNumber(classicBestScore)}`
-                : `Best score ${formatNumber(bestScore)}`
-            }
+            accessibilityLabel={[
+              `Best score ${formatNumber(bestScore)}`,
+              stars > 0 ? `${stars} of 3 stars` : null,
+              classicBestScore > 0 ? `Classic best ${formatNumber(classicBestScore)}` : null,
+            ]
+              .filter(Boolean)
+              .join(". ")}
             accessible
             testID="home-score-readout"
           >
-            <View
-              style={[
-                styles.readoutBracket,
-                styles.readoutBracketLeft,
-                { borderColor: theme.outline },
-              ]}
-            />
-            <Text style={[styles.bestLabel, { color: theme.onSurfaceVariant }]}>PERSONAL BEST</Text>
+            <Text style={[styles.bestLabel, { color: theme.onSurfaceVariant }]}>BEST SCORE</Text>
             <Text
               style={[styles.bestValue, { color: theme.onSurface }]}
               numberOfLines={1}
@@ -120,6 +106,17 @@ export function HomeScreenView({
             >
               {formatNumber(bestScore)}
             </Text>
+            <View style={styles.stars} testID="home-stars">
+              {STAR_SCORES.map((target, index) => (
+                <Text
+                  key={target}
+                  allowFontScaling={false}
+                  style={[styles.star, { color: index < stars ? theme.accent : theme.outline }]}
+                >
+                  {index < stars ? "★" : "☆"}
+                </Text>
+              ))}
+            </View>
             {classicBestScore > 0 ? (
               <Text
                 style={[styles.bestLabel, { color: theme.outline }]}
@@ -130,29 +127,13 @@ export function HomeScreenView({
                 {`CLASSIC BEST ${formatNumber(classicBestScore)}`}
               </Text>
             ) : null}
-            <View
-              style={[
-                styles.readoutBracket,
-                styles.readoutBracketRight,
-                { borderColor: theme.outline },
-              ]}
-            />
           </View>
 
-          <View
-            style={[styles.primaryShell, glowFor(theme, theme.score, "high")]}
-            testID="home-primary-action"
-          >
+          <View style={styles.primaryShell} testID="home-primary-action">
             <PressableFeedback
               reducedMotion={reducedMotion}
               pressStyle="scale"
-              style={[
-                styles.primaryButton,
-                {
-                  borderColor: theme.score,
-                  backgroundColor: `${theme.score}18`,
-                },
-              ]}
+              style={[styles.primaryButton, { backgroundColor: theme.accent }]}
               onPress={canContinue ? onContinue : onPlay}
               disabled={!actionsEnabled}
               accessibilityRole="button"
@@ -160,24 +141,24 @@ export function HomeScreenView({
               accessibilityState={{ disabled: !actionsEnabled }}
               testID={canContinue ? "continue-button" : "play-button"}
             >
-              <View style={[styles.playGlyphWell, { borderColor: `${theme.score}66` }]}>
-                <Text style={[styles.playGlyph, { color: theme.onSurface }]}>▶</Text>
-              </View>
-              <View style={styles.primaryCopy}>
-                <Text style={[styles.playText, { color: theme.onSurface }]}>{primaryLabel}</Text>
-                <Text style={[styles.playDetail, { color: theme.onSurfaceVariant }]}>
-                  {primaryDetail}
-                </Text>
-              </View>
-              <Text style={[styles.primaryArrow, { color: theme.score }]}>›</Text>
-              <View style={[styles.energyEdge, { backgroundColor: theme.score }]} />
+              <Text style={[styles.playText, { color: theme.onAccent }]}>{primaryLabel}</Text>
+              <Text
+                style={[styles.playDetail, { color: theme.onAccent }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {primaryDetail}
+              </Text>
             </PressableFeedback>
           </View>
 
           {canContinue ? (
             <PressableFeedback
               reducedMotion={reducedMotion}
-              style={[styles.newGameButton, { borderColor: theme.outlineVariant }]}
+              style={[
+                styles.newGameButton,
+                { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceBg },
+              ]}
               onPress={onPlay}
               disabled={!actionsEnabled}
               accessibilityRole="button"
@@ -185,7 +166,7 @@ export function HomeScreenView({
               accessibilityState={{ disabled: !actionsEnabled }}
               testID="play-button"
             >
-              <Text style={[styles.newGameText, { color: theme.onSurfaceVariant }]}>NEW GAME</Text>
+              <Text style={[styles.newGameText, { color: theme.onSurface }]}>NEW GAME</Text>
             </PressableFeedback>
           ) : null}
         </View>
@@ -193,20 +174,13 @@ export function HomeScreenView({
         <View style={styles.footer} testID="home-footer">
           <PressableFeedback
             reducedMotion={reducedMotion}
-            style={[
-              styles.howToButton,
-              { borderColor: theme.outlineVariant, backgroundColor: `${theme.surfaceBg}A6` },
-            ]}
+            style={styles.howToButton}
             onPress={onHowToPlay}
             accessibilityRole="button"
             accessibilityLabel="How to play"
             testID="how-to-play-button"
           >
-            <View style={[styles.helpGlyph, { borderColor: theme.outline }]}>
-              <Text style={[styles.menuGlyph, { color: theme.onSurfaceVariant }]}>?</Text>
-            </View>
             <Text style={[styles.menuLabel, { color: theme.onSurfaceVariant }]}>HOW TO PLAY</Text>
-            <Text style={[styles.secondaryArrow, { color: theme.outline }]}>›</Text>
           </PressableFeedback>
           <PressableFeedback
             reducedMotion={reducedMotion}
@@ -236,26 +210,8 @@ const styles = StyleSheet.create({
   },
   topRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    justifyContent: "flex-end",
     paddingTop: spacing.sm,
-  },
-  systemMark: {
-    minHeight: 44,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  systemDot: {
-    width: 5,
-    height: 5,
-    borderRadius: radius.pill,
-  },
-  systemText: {
-    ...typography.labelCaps,
-    fontSize: 9,
-    lineHeight: 12,
-    letterSpacing: 1.8,
   },
   iconButton: {
     width: 44,
@@ -276,132 +232,71 @@ const styles = StyleSheet.create({
     width: "100%",
     gap: spacing.lg,
   },
-  identity: {
-    alignItems: "center",
-    gap: spacing.xs,
-  },
-  eyebrow: {
-    ...typography.labelCaps,
-    fontSize: 10,
-    letterSpacing: 3.2,
-  },
   logo: {
     fontSize: 42,
     lineHeight: 48,
     fontWeight: "800",
-    letterSpacing: 1.5,
+    letterSpacing: 0.5,
     textAlign: "center",
-  },
-  titleRail: {
-    width: 152,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-  },
-  titleRailLine: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth,
-  },
-  titleRailCore: {
-    width: 18,
-    height: 2,
   },
   scoreReadout: {
     minWidth: 152,
-    minHeight: 62,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: spacing.xl,
   },
-  readoutBracket: {
-    position: "absolute",
-    top: 6,
-    bottom: 6,
-    width: 10,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-  },
-  readoutBracketLeft: {
-    left: 0,
-    borderLeftWidth: 1,
-  },
-  readoutBracketRight: {
-    right: 0,
-    borderRightWidth: 1,
-  },
   bestLabel: {
     ...typography.labelCaps,
-    fontSize: 10,
-    lineHeight: 13,
-    letterSpacing: 2,
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: 1,
   },
   bestValue: {
     ...typography.numericValue,
-    fontSize: 25,
-    lineHeight: 30,
+    fontSize: 32,
+    lineHeight: 38,
     fontVariant: ["tabular-nums"],
+  },
+  stars: {
+    flexDirection: "row",
+    columnGap: spacing.xs,
+  },
+  star: {
+    fontSize: 24,
+    lineHeight: 30,
   },
   primaryShell: {
     width: "100%",
     maxWidth: 340,
-    minHeight: 84,
+    minHeight: 68,
   },
   primaryButton: {
     width: "100%",
-    minHeight: 84,
-    borderRadius: radius.panel,
-    borderWidth: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: spacing.lg,
-    gap: spacing.md,
-  },
-  playGlyphWell: {
-    width: 46,
-    height: 46,
-    borderRadius: radius.pill,
-    borderWidth: 1,
+    minHeight: 68,
+    borderRadius: radius.button,
     alignItems: "center",
     justifyContent: "center",
-  },
-  playGlyph: {
-    fontSize: 20,
-    lineHeight: 24,
-    marginLeft: 2,
-  },
-  primaryCopy: {
-    flex: 1,
-    minWidth: 0,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
   },
   playText: {
     fontSize: 24,
     lineHeight: 29,
     fontWeight: "800",
-    letterSpacing: 2.2,
+    letterSpacing: 1,
   },
   playDetail: {
     ...typography.labelCaps,
-    fontSize: 9,
-    lineHeight: 12,
-    letterSpacing: 1.35,
-  },
-  primaryArrow: {
-    fontSize: 30,
-    lineHeight: 34,
-  },
-  energyEdge: {
-    position: "absolute",
-    left: spacing.lg,
-    right: spacing.lg,
-    bottom: 0,
-    height: 2,
-    opacity: 0.9,
+    fontSize: 11,
+    lineHeight: 14,
+    letterSpacing: 0.8,
   },
   newGameButton: {
-    minWidth: 132,
-    minHeight: 44,
+    width: "100%",
+    maxWidth: 340,
+    minHeight: 48,
     paddingHorizontal: spacing.lg,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
@@ -413,38 +308,16 @@ const styles = StyleSheet.create({
   footer: {
     width: "100%",
     alignItems: "center",
-    gap: spacing.sm,
     paddingBottom: spacing.xs,
   },
   howToButton: {
-    width: "100%",
-    maxWidth: 300,
-    minHeight: 50,
-    flexDirection: "row",
-    alignItems: "center",
-    borderRadius: radius.panel,
-    borderWidth: 1,
-    paddingHorizontal: spacing.lg,
-    gap: spacing.md,
-  },
-  helpGlyph: {
-    width: 26,
-    height: 26,
-    borderWidth: 1,
-    borderRadius: radius.pill,
+    minWidth: 160,
+    minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
   },
-  menuGlyph: {
-    fontSize: 14,
-    lineHeight: 18,
-  },
   menuLabel: {
     ...typography.labelCaps,
-    flex: 1,
-  },
-  secondaryArrow: {
-    fontSize: 22,
   },
   privacyHit: {
     minHeight: 44,

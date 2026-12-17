@@ -121,6 +121,8 @@ describe("piece drag interaction lifecycle", () => {
     });
     expect(view.getByTestId("drag-ghost")).toBeTruthy();
     expect(view.queryAllByTestId(/^preview-/)).toHaveLength(0);
+    // Not over the board yet, so the held piece must not look rejected.
+    expect(view.queryAllByTestId(/^drag-ghost-bad-/)).toHaveLength(0);
 
     await fireEvent.press(view.getByTestId("pause-button"));
 

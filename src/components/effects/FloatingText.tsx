@@ -58,8 +58,11 @@ const styles = StyleSheet.create({
     position: "absolute",
     width: 120,
     textAlign: "center",
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: "800",
+    textShadowColor: "rgba(20, 8, 14, 0.85)",
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
     letterSpacing: 0.5,
   },
 });
