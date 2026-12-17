@@ -4,10 +4,12 @@ import { AppState, type AppStateStatus } from "react-native";
 import type { GameEvent } from "../domain/events";
 import type { GameState } from "../domain/gameTypes";
 import { useAudioService } from "../services/audio/AudioServiceProvider";
-import { resolveTurnFeedback } from "../services/feedback";
+import { resolveTurnFeedback, type SemanticFeedbackCue } from "../services/feedback";
 import type { GoalMoment } from "../ui/runGoal";
 import { useSettings } from "../state/SettingsProvider";
 import { useFeedback } from "./useFeedback";
+
+const AT_ONCE = () => 0;
 
 type ObservedTurn = { sessionGeneration: number; turn: number };
 
@@ -32,6 +34,7 @@ export function useGameFeedback({
   score,
   previousBest,
   goal = null,
+  cueDelay = AT_ONCE,
 }: {
   sessionGeneration: number;
   turn: number;
@@ -42,6 +45,8 @@ export function useGameFeedback({
   score: number;
   previousBest: number;
   goal?: GoalMoment | null;
+  /** How long a cue waits for the picture it belongs to. */
+  cueDelay?: (cue: SemanticFeedbackCue) => number;
 }) {
   const audio = useAudioService();
   const { emit, suspend, resume } = useFeedback();
@@ -51,6 +56,18 @@ export function useGameFeedback({
   useEffect(() => {
     stateRef.current = { loaded, musicEnabled: settings.musicEnabled, paused, status };
   });
+
+  // Cues still waiting for their picture. Leaving the run, pausing it or going
+  // to the background drops them.
+  const waitingRef = useRef(new Set<ReturnType<typeof setTimeout>>());
+  const dropWaiting = useCallback(() => {
+    waitingRef.current.forEach((timer) => clearTimeout(timer));
+    waitingRef.current.clear();
+  }, []);
+  useEffect(() => dropWaiting, [dropWaiting, sessionGeneration]);
+  useEffect(() => {
+    if (paused) dropWaiting();
+  }, [dropWaiting, paused]);
 
   useEffect(() => {
     const previous = observedRef.current;
@@ -65,13 +82,19 @@ export function useGameFeedback({
       newBest: events.some((event) => event.type === "gameOver") && score > previousBest,
       goal,
     });
-    if (resolved) {
-      emit(resolved.cue, {
-        identity: resolved.identity,
-        semitones: resolved.semitones,
-      });
+    if (!resolved) return;
+    const { cue, identity, semitones } = resolved;
+    const delay = cueDelay(cue);
+    if (delay <= 0) {
+      emit(cue, { identity, semitones });
+      return;
     }
-  }, [combo, emit, events, goal, previousBest, score, sessionGeneration, turn]);
+    const timer = setTimeout(() => {
+      waitingRef.current.delete(timer);
+      emit(cue, { identity, semitones });
+    }, delay);
+    waitingRef.current.add(timer);
+  }, [combo, cueDelay, emit, events, goal, previousBest, score, sessionGeneration, turn]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -84,7 +107,10 @@ export function useGameFeedback({
     }
   }, [audio, loaded, paused, settings.musicEnabled, status]);
 
-  const interrupt = useCallback(() => suspend(), [suspend]);
+  const interrupt = useCallback(() => {
+    dropWaiting();
+    suspend();
+  }, [dropWaiting, suspend]);
   const restore = useCallback(() => {
     resume();
     const current = stateRef.current;

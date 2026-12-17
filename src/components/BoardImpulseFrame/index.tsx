@@ -84,6 +84,7 @@ export const BoardImpulseFrame = forwardRef<View, BoardImpulseFrameProps>(
         key={motionKey(reducedMotion)}
         ref={ref}
         collapsable={false}
+        nativeID="candy-frame"
         testID="board-impulse-frame"
         style={[
           styles.frame,

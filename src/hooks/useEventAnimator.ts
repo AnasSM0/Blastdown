@@ -41,6 +41,8 @@ type UseEventAnimatorArgs = {
    *  in its own colour when it breaks at once. */
   hand?: readonly HandPiece[];
   reducedMotion: boolean;
+  /** False when the candy stage shows the turns; cues still play here. */
+  turnEffects?: boolean;
 };
 
 const NO_HAND: readonly HandPiece[] = [];
@@ -124,6 +126,7 @@ export function useEventAnimator({
   grid,
   hand = NO_HAND,
   reducedMotion,
+  turnEffects = true,
 }: UseEventAnimatorArgs): EventAnimator {
   const [queue, setQueue] = useState<EffectQueue>(() => createEffectQueue());
 
@@ -172,7 +175,7 @@ export function useEventAnimator({
     const previousHand = seen.hand === hand ? seen.previousHand : seen.hand;
     let attempt = seen.attempt;
     // Only a forward turn is a new placement; a reset to 0 (restart) clears.
-    if (turn > seen.turn) {
+    if (turn > seen.turn && turnEffects) {
       const placed = events.find((event) => event.type === "piecePlaced");
       const plan = buildEffectPlan(events, reducedMotion, {
         previousGrid,

@@ -11,6 +11,11 @@ import { PressableFeedback } from "../PressableFeedback";
 import { motionKey } from "../../ui/motionKey";
 import type { ScoreImpact, ScoreImpactLevel } from "../../ui/scoreImpact";
 
+/** When the score moves: with the points that fly to it. Milliseconds. */
+export type ScoreTiming = { delayMs: number; durationMs?: number; goalHoldMs: number };
+
+const NO_WAIT: ScoreTiming = { delayMs: 0, goalHoldMs: 0 };
+
 type ScoreHeaderProps = {
   score: number;
   best: number;
@@ -21,6 +26,7 @@ type ScoreHeaderProps = {
   goal?: RunGoal;
   /** The run began under the rules before V2, so it has no stars. */
   classic?: boolean;
+  timing?: ScoreTiming;
   onPause: () => void;
   /** Effective reduced-motion, for the pause control's press feedback, the
    *  score bump, and the combo emphasis. */
@@ -61,11 +67,13 @@ export function ScoreHeader({
   impact,
   goal,
   classic = false,
+  timing = NO_WAIT,
   onPause,
   reducedMotion,
 }: ScoreHeaderProps) {
   const theme = useTheme();
-  const shownScore = useCountUp(score, { reducedMotion });
+  const { delayMs, durationMs, goalHoldMs } = timing;
+  const shownScore = useCountUp(score, { reducedMotion, delayMs, durationMs });
   const [slam] = useState(() => new Animated.Value(1));
   const [lift] = useState(() => new Animated.Value(0));
   const previousScore = useRef(score);
@@ -83,6 +91,7 @@ export function ScoreHeader({
     const motion = scoreMotionForImpact(impact.level);
     const animation = Animated.parallel([
       Animated.sequence([
+        Animated.delay(delayMs),
         Animated.timing(slam, {
           toValue: motion.scaleTo,
           duration: motion.inMs,
@@ -97,6 +106,7 @@ export function ScoreHeader({
         }),
       ]),
       Animated.sequence([
+        Animated.delay(delayMs),
         Animated.timing(lift, {
           toValue: motion.lift,
           duration: motion.inMs,
@@ -113,7 +123,7 @@ export function ScoreHeader({
     ]);
     animation.start();
     return () => animation.stop();
-  }, [impact, lift, reducedMotion, score, slam]);
+  }, [delayMs, impact, lift, reducedMotion, score, slam]);
 
   return (
     <View style={styles.row} testID="score-header">
@@ -144,6 +154,7 @@ export function ScoreHeader({
       <View style={styles.center} testID="hud-score-cluster">
         <Animated.Text
           key={motionKey(reducedMotion)}
+          nativeID="candy-score"
           style={[
             typography.scoreMobile,
             styles.scoreValue,
@@ -161,7 +172,13 @@ export function ScoreHeader({
           {formatNumber(shownScore)}
         </Animated.Text>
         {goal ? (
-          <GoalRow goal={goal} score={shownScore} classic={classic} reducedMotion={reducedMotion} />
+          <GoalRow
+            goal={goal}
+            score={shownScore}
+            classic={classic}
+            reducedMotion={reducedMotion}
+            holdMs={goalHoldMs}
+          />
         ) : null}
       </View>
 

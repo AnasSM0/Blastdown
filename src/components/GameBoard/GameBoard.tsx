@@ -211,6 +211,7 @@ function GameBoardImpl(
       style={[styles.board, { backgroundColor: theme.boardBg, borderColor: theme.boardFrame }]}
       onLayout={handleLayout}
       collapsable={false}
+      nativeID="candy-board"
       accessibilityLabel="Game board"
       testID="game-board"
     >
@@ -222,6 +223,9 @@ function GameBoardImpl(
                 return (
                   <View
                     key={`cell-${row}-${column}`}
+                    // The candy stage moves this view, so it has to be a real one.
+                    nativeID={`candy-cell-${row}-${column}`}
+                    collapsable={false}
                     style={column < columns - 1 ? styles.cellGap : undefined}
                   >
                     <GridCell
@@ -317,6 +321,8 @@ function GameBoardImpl(
         ? badges.map((badge) => (
             <View
               key={badge.pieceId}
+              nativeID={`candy-badge-${badge.position.row}-${badge.position.column}`}
+              collapsable={false}
               pointerEvents="none"
               style={[
                 styles.badgeAnchor,

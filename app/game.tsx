@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 
 import { BOARD_CONTENT_INSET } from "../src/components/GameBoard";
 import { BoardImpulseFrame } from "../src/components/BoardImpulseFrame";
+import { CandyStage, HAS_CANDY_STAGE } from "../src/components/effects/CandyStage";
 import { EffectStack } from "../src/components/effects/EffectStack";
 import { PraiseOverlay } from "../src/components/PraiseOverlay";
 import { PieceTray } from "../src/components/PieceTray";
@@ -17,6 +18,7 @@ import { RunConfirmationCard } from "../src/components/modals/RunConfirmationCar
 import { RewardedActionBar } from "../src/components/RewardedActionButton";
 import { DragGhost, type DragGhostHandle } from "../src/components/DragGhost";
 import { BOARD_SIZE } from "../src/domain/board";
+import type { GameEvent } from "../src/domain/events";
 import type { CellPosition } from "../src/domain/placement";
 import { getShapeById } from "../src/domain/shapes";
 import {
@@ -36,6 +38,7 @@ import {
   type BoardLayout,
   type Point,
 } from "../src/ui/boardGeometry";
+import { cueDelayMs } from "../src/ui/effects/candy";
 import { cellsOfPiece } from "../src/ui/effects/eventEffects";
 import {
   useGameController,
@@ -44,6 +47,7 @@ import {
   type PlacementIntent,
 } from "../src/hooks/useGameController";
 import { useEffectiveReducedMotion } from "../src/hooks/useEffectiveReducedMotion";
+import { useCandyScene } from "../src/hooks/useCandyScene";
 import { useEventAnimator } from "../src/hooks/useEventAnimator";
 import { useRunGoal } from "../src/hooks/useRunGoal";
 import { usePraiseCelebration } from "../src/hooks/usePraiseCelebration";
@@ -60,6 +64,7 @@ import { AdServiceProvider, REWARD_PLACEMENTS } from "../src/services/ads";
 import type { AdService } from "../src/services/ads";
 import { AnalyticsServiceProvider, rewardOutcome, useAnalytics } from "../src/services/analytics";
 import type { AnalyticsService } from "../src/services/analytics";
+import type { SemanticFeedbackCue } from "../src/services/feedback";
 import { useGameSession } from "../src/state/GameSessionProvider";
 import { useProfile } from "../src/state/ProfileProvider";
 import { spacing } from "../src/ui/theme";
@@ -165,10 +170,11 @@ export function computeBoardSide(content: { width: number; height: number }): nu
   return Math.min(content.width, heightBudget, MAX_BOARD_SIZE);
 }
 
-/** Presentational gameplay screen over a supplied controller. Holds no
- *  gameplay rules — every decision is delegated to the domain controller. */
+const NO_EVENTS: readonly GameEvent[] = [];
 const resolvedFlush = (): Promise<void> => Promise.resolve();
 
+/** Presentational gameplay screen over a supplied controller. Holds no
+ *  gameplay rules — every decision is delegated to the domain controller. */
 export function GameView({
   controller,
   best = 0,
@@ -180,6 +186,10 @@ export function GameView({
 }: GameViewProps) {
   const { state } = controller;
   const reducedMotion = useEffectiveReducedMotion();
+  // With the stage, it alone shows a turn: the older layers, the words and the
+  // cell settle below stay off. They remain for builds without it and for
+  // reduced motion.
+  const onStage = HAS_CANDY_STAGE && !CINEMATIC_RENDERER && !reducedMotion;
   const animator = useEventAnimator({
     turn: state.turn,
     events: controller.lastEvents,
@@ -189,6 +199,7 @@ export function GameView({
     grid: state.grid,
     hand: state.hand,
     reducedMotion,
+    turnEffects: !onStage,
   });
   const { goal, moment: goalMoment } = useRunGoal({
     score: state.score,
@@ -197,14 +208,37 @@ export function GameView({
     sessionGeneration: controller.sessionGeneration,
     turn: state.turn,
   });
+  const scene = useCandyScene({
+    enabled: onStage,
+    sessionGeneration: controller.sessionGeneration,
+    turn: state.turn,
+    grid: state.grid,
+    hand: state.hand,
+    timers: state.activeTimers,
+    events: controller.lastEvents,
+    combo: state.combo,
+    goal: goalMoment,
+  });
+  const scoreTiming = useMemo(
+    () =>
+      scene
+        ? {
+            delayMs: scene.countFrom,
+            durationMs: scene.countFor || undefined,
+            goalHoldMs: scene.starVeil?.until ?? 0,
+          }
+        : undefined,
+    [scene],
+  );
+  const cueDelay = useCallback((cue: SemanticFeedbackCue) => cueDelayMs(scene, cue), [scene]);
   const {
     current: activePraise,
     complete: completePraise,
     reset: resetPraise,
   } = usePraiseCelebration({
     turn: state.turn,
-    events: controller.lastEvents,
-    goal: goalMoment,
+    events: onStage ? NO_EVENTS : controller.lastEvents,
+    goal: onStage ? null : goalMoment,
   });
   // Turn-scoped gameplay analytics (placed/line/defused/explosion/rubble),
   // logged once per turn from the domain event stream.
@@ -231,6 +265,7 @@ export function GameView({
     score: state.score,
     previousBest: best,
     goal: goalMoment,
+    cueDelay,
   });
   const beforeReward = useCallback(async () => {
     await flushActiveRun();
@@ -837,6 +872,7 @@ export function GameView({
           impact={scoreImpact}
           goal={goal}
           classic={state.startedOnClassicRules === true}
+          timing={scoreTiming}
           onPause={handlePause}
           reducedMotion={reducedMotion}
         />
@@ -861,7 +897,7 @@ export function GameView({
                     onCellPress={handleCellPress}
                     onCellPreviewChange={handleCellPreviewChange}
                     onCellSizeChange={handleCellSizeChange}
-                    placedCells={placement.cells}
+                    placedCells={onStage ? undefined : placement.cells}
                     placementNonce={placement.nonce}
                     highlightPieceId={defuseTarget?.id ?? null}
                     reducedMotion={reducedMotion}
@@ -945,6 +981,7 @@ export function GameView({
             />
           </View>
         </View>
+        {onStage ? <CandyStage scene={scene} session={controller.sessionGeneration} /> : null}
         {defuseConfirmOpen ? (
           <DefuseConfirmCard
             onConfirm={handleDefuseConfirm}

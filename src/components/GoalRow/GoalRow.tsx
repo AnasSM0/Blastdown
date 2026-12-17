@@ -14,7 +14,30 @@ type GoalRowProps = {
   /** A run from the old rules has no stars to earn. */
   classic?: boolean;
   reducedMotion?: boolean;
+  /** An earned star is still flying to its slot for this long. */
+  holdMs?: number;
 };
+
+/** Keeps the last target on screen until the star has landed. */
+function useHeldGoal(goal: RunGoal, holdMs: number): RunGoal {
+  const [shown, setShown] = useState(goal);
+  const same = shown.target === goal.target && shown.stars === goal.stars;
+  const next = useRef(goal);
+  useEffect(() => {
+    next.current = goal;
+  });
+  useEffect(() => {
+    if (same || holdMs <= 0) {
+      return;
+    }
+    const timer = setTimeout(() => setShown(next.current), holdMs);
+    return () => clearTimeout(timer);
+  }, [holdMs, same]);
+  if (!same && holdMs <= 0) {
+    setShown(goal);
+  }
+  return holdMs > 0 ? shown : goal;
+}
 
 const ROW_HEIGHT = 20;
 const MAX_SCALE = 1.2;
@@ -40,8 +63,15 @@ function spokenGoal(goal: RunGoal): string {
 }
 
 /** The next thing to reach in this run: three stars, then the best score. */
-export function GoalRow({ goal, score, classic = false, reducedMotion = false }: GoalRowProps) {
+export function GoalRow({
+  goal: current,
+  score,
+  classic = false,
+  reducedMotion = false,
+  holdMs = 0,
+}: GoalRowProps) {
   const theme = useTheme();
+  const goal = useHeldGoal(current, holdMs);
   const [pop] = useState(() => new Animated.Value(1));
   const previousStars = useRef(goal.stars);
 
@@ -69,7 +99,7 @@ export function GoalRow({ goal, score, classic = false, reducedMotion = false }:
     <View
       style={styles.row}
       accessible
-      accessibilityLabel={spokenGoal(goal)}
+      accessibilityLabel={spokenGoal(current)}
       testID="goal-row"
       pointerEvents="none"
     >
@@ -80,6 +110,7 @@ export function GoalRow({ goal, score, classic = false, reducedMotion = false }:
             return (
               <Animated.Text
                 key={`${target}-${motionKey(reducedMotion)}`}
+                nativeID={`candy-star${index}`}
                 allowFontScaling={false}
                 style={[
                   styles.star,
