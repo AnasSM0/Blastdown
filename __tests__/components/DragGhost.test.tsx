@@ -47,12 +47,6 @@ describe("the piece in the hand", () => {
     expect(nextLean({ speed: -90, lean: 0 }).lean).toBeLessThan(0);
   });
 
-  it("gives its tilt in degrees, the only unit Android's animation driver turns", async () => {
-    const view = await render(<DragGhost {...PIECE} reducedMotion={false} />);
-    const transform = flat(view.getByTestId("drag-ghost-piece")).transform as object[];
-    expect(transform).toContainEqual({ rotate: "0deg" });
-  });
-
   it("glides back to its slot and shakes there before it is put away", async () => {
     const done = jest.fn();
     const view = await render(

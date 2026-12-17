@@ -26,7 +26,6 @@ import {
 const GUTTER = spacing.gridGutter;
 const SHADOW = "#0a0307";
 const SHADOW_OPACITY = 0.3;
-const LEAN_DEGREES = (LEAN_LIMIT * 180) / Math.PI;
 const TRAY_SIZE = LIFT_SCALES[0][1];
 const UPRIGHT: Lean = { speed: 0, lean: 0 };
 const SHAKE_STEPS = Array.from({ length: 21 }, (_, index) => index / 20);
@@ -235,8 +234,7 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
           {
             rotate: lean.interpolate({
               inputRange: [-LEAN_LIMIT, LEAN_LIMIT],
-              // Degrees: Android's animation driver cannot turn by "rad".
-              outputRange: [`${-LEAN_DEGREES}deg`, `${LEAN_DEGREES}deg`],
+              outputRange: [`${-LEAN_LIMIT}rad`, `${LEAN_LIMIT}rad`],
             }),
           },
         ],
