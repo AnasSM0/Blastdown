@@ -5,6 +5,8 @@ export type AudioAssetStatus = "production-candidate";
 export type SfxAssetDefinition = Readonly<{
   fileName: string;
   channel: "sfx";
+  /** The length of the recording, so the mixer knows what is still playing. */
+  lengthMs: number;
   defaultVolume: number;
   minimumRetriggerMs: number;
   pitchVariationAllowed: boolean;
@@ -14,6 +16,7 @@ export type SfxAssetDefinition = Readonly<{
 
 const sfx = (
   fileName: string,
+  lengthMs: number,
   defaultVolume: number,
   minimumRetriggerMs: number,
   pitchVariationAllowed = false,
@@ -21,6 +24,7 @@ const sfx = (
 ): SfxAssetDefinition => ({
   fileName,
   channel: "sfx",
+  lengthMs,
   defaultVolume,
   minimumRetriggerMs,
   pitchVariationAllowed,
@@ -32,25 +36,25 @@ const sfx = (
  * Metro can statically discover them; this manifest owns semantic tuning and
  * auditable file identity. */
 export const SFX_AUDIO_MANIFEST: Readonly<Record<SfxAssetName, SfxAssetDefinition>> = {
-  button: sfx("button.wav", 0.32, 45),
-  selection: sfx("selection.wav", 0.36, 35),
-  placement: sfx("placement.wav", 0.55, 30),
-  invalid: sfx("invalid.wav", 0.52, 80),
-  lineClear: sfx("lineClear.wav", 0.62, 70, true),
-  clearDouble: sfx("clearDouble.wav", 0.68, 80, true),
-  clearTriple: sfx("clearTriple.wav", 0.74, 90, true),
-  clearOverload: sfx("clearOverload.wav", 0.8, 110, true),
-  timer2: sfx("timer2.wav", 0.48, 120),
-  timer1: sfx("timer1.wav", 0.58, 120),
-  defuse: sfx("defuse.wav", 0.7, 100),
-  clutch: sfx("clutch.wav", 0.82, 120),
-  freeze: sfx("freeze.wav", 0.7, 100),
-  defusePowerUp: sfx("defusePowerUp.wav", 0.72, 100),
-  explosion: sfx("explosion.wav", 0.9, 160),
-  rubbleClear: sfx("rubbleClear.wav", 0.6, 70),
-  gameOver: sfx("gameOver.wav", 0.72, 180),
-  newBest: sfx("newBest.wav", 0.78, 180),
-  star: sfx("star.wav", 0.76, 180),
+  button: sfx("button.wav", 55, 0.32, 45),
+  selection: sfx("selection.wav", 75, 0.36, 35),
+  placement: sfx("placement.wav", 130, 0.55, 30),
+  invalid: sfx("invalid.wav", 180, 0.52, 80),
+  lineClear: sfx("lineClear.wav", 348, 0.62, 70, true),
+  clearDouble: sfx("clearDouble.wav", 393, 0.68, 80, true),
+  clearTriple: sfx("clearTriple.wav", 438, 0.74, 90, true),
+  clearOverload: sfx("clearOverload.wav", 483, 0.8, 110, true),
+  timer2: sfx("timer2.wav", 155, 0.48, 120),
+  timer1: sfx("timer1.wav", 230, 0.58, 120),
+  defuse: sfx("defuse.wav", 392, 0.7, 100),
+  clutch: sfx("clutch.wav", 476, 0.82, 120),
+  freeze: sfx("freeze.wav", 395, 0.7, 100),
+  defusePowerUp: sfx("defusePowerUp.wav", 411, 0.72, 100),
+  explosion: sfx("explosion.wav", 546, 0.9, 160),
+  rubbleClear: sfx("rubbleClear.wav", 209, 0.6, 70),
+  gameOver: sfx("gameOver.wav", 758, 0.72, 180),
+  newBest: sfx("newBest.wav", 716, 0.78, 180),
+  star: sfx("star.wav", 716, 0.76, 180),
 };
 
 export const GAMEPLAY_MUSIC_MANIFEST = {

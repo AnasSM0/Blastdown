@@ -22,6 +22,10 @@ type Voice = {
   player: AudioPlayer;
   priority: number;
   startedAt: number;
+  /** When the recording will be over. Asking the player (`player.playing`) makes
+   *  the game wait for the main thread, once per player, and that thread is busy
+   *  drawing the very effects the sound belongs to. */
+  endsAt: number;
 };
 
 function safe(action: () => void): void {
@@ -40,12 +44,13 @@ function safeAsync(action: () => Promise<unknown>): void {
   }
 }
 
-function isPlaying(player: AudioPlayer): boolean {
-  try {
-    return player.playing;
-  } catch {
-    return false;
-  }
+function isPlaying(voice: Voice): boolean {
+  return Date.now() < voice.endsAt;
+}
+
+function silence(voice: Voice): void {
+  voice.endsAt = 0;
+  safe(() => voice.player.pause());
 }
 
 /** Expo Audio implementation with one bounded reusable player per asset that
@@ -134,7 +139,7 @@ export function createExpoAudioService(): AudioService {
       player = createAudioPlayer(SFX_SOURCES[asset]);
     });
     if (!player) return null;
-    const voice = { player, priority: 0, startedAt: 0 };
+    const voice = { player, priority: 0, startedAt: 0, endsAt: 0 };
     voices.set(asset, voice);
     return voice;
   }
@@ -165,10 +170,7 @@ export function createExpoAudioService(): AudioService {
   function stopSfx(): void {
     sfxGeneration += 1;
     for (const voice of voices.values()) {
-      safe(() => {
-        voice.player.pause();
-        void voice.player.seekTo(0).catch(() => {});
-      });
+      if (isPlaying(voice)) silence(voice);
     }
   }
 
@@ -205,20 +207,18 @@ export function createExpoAudioService(): AudioService {
 
       if (spec.ducks) {
         for (const voice of voices.values()) {
-          if (isPlaying(voice.player) && voice.priority < spec.priority) {
-            safe(() => voice.player.pause());
-          }
+          if (isPlaying(voice) && voice.priority < spec.priority) silence(voice);
         }
       }
 
       const existing = voices.get(spec.asset);
-      const active = [...voices.values()].filter((voice) => isPlaying(voice.player));
-      if ((!existing || !isPlaying(existing.player)) && active.length >= MAX_SFX_VOICES) {
+      const active = [...voices.values()].filter(isPlaying);
+      if ((!existing || !isPlaying(existing)) && active.length >= MAX_SFX_VOICES) {
         const victim = [...active].sort(
           (a, b) => a.priority - b.priority || a.startedAt - b.startedAt,
         )[0];
         if (victim.priority > spec.priority) return;
-        safe(() => victim.player.pause());
+        silence(victim);
       }
 
       const voice = playerFor(spec.asset);
@@ -226,6 +226,7 @@ export function createExpoAudioService(): AudioService {
       lastPlayedAt.set(spec.asset, now);
       voice.priority = spec.priority;
       voice.startedAt = ++startedAt;
+      voice.endsAt = now + definition.lengthMs;
       safe(() => {
         voice.player.shouldCorrectPitch = false;
         voice.player.setPlaybackRate(

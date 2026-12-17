@@ -132,6 +132,23 @@ describe("ExpoAudioService", () => {
     expect(players[0].pause).toHaveBeenCalledTimes(1);
   });
 
+  it("never asks the phone what is playing, which would stall the game while effects draw", async () => {
+    const service = createExpoAudioService();
+    service.play({ identity: "tap", cue: "uiTap" });
+    service.play({ identity: "clear", cue: "clearSingle" });
+    await settleAudio();
+    const asked = jest.fn(() => true);
+    players.forEach((player) => Object.defineProperty(player, "playing", { get: asked, set() {} }));
+
+    jest.advanceTimersByTime(SFX_AUDIO_MANIFEST.button.lengthMs + 20);
+    service.play({ identity: "boom", cue: "explosion" });
+
+    expect(asked).not.toHaveBeenCalled();
+    // The tap is long over, the clear is still heard and makes room.
+    expect(players[0].pause).not.toHaveBeenCalled();
+    expect(players[1].pause).toHaveBeenCalledTimes(1);
+  });
+
   it("suppresses sound immediately when disabled", () => {
     const service = createExpoAudioService();
     service.configure({ soundEnabled: false, musicEnabled: false });

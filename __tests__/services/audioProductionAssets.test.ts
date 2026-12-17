@@ -122,6 +122,7 @@ describe("production audio manifest", () => {
       expect(info.sampleRate).toBe(44_100);
       expect(info.durationSeconds).toBeGreaterThanOrEqual(0.045);
       expect(info.durationSeconds).toBeLessThanOrEqual(0.9);
+      expect(Math.abs(info.durationSeconds * 1000 - definition.lengthMs)).toBeLessThan(1);
       expect(info.leadingSilenceMs).toBeLessThan(8);
       expect(info.trailingSilenceMs).toBeLessThan(25);
       expect(info.peakDb).toBeGreaterThanOrEqual(-8);
