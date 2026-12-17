@@ -89,6 +89,7 @@ export function PraiseOverlay({ praise, reducedMotion, onComplete }: PraiseOverl
       <Animated.Text
         accessibilityLiveRegion="polite"
         numberOfLines={1}
+        adjustsFontSizeToFit
         testID="praise-text"
         style={[
           styles.text,
