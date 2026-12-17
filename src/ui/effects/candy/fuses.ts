@@ -174,10 +174,15 @@ export function explode(kit: SceneKit, { blasts, rubble, settled, wait }: Explos
         kit.chunk(block, index, { x, y }, vx, vy, boom, life, { scale, near, layer: 2 });
       });
     }
+    const at = { x: cellX(badge.column), y: cellY(badge.row) };
+    if (wait > 0) {
+      // The old number stays while the clear of this turn plays.
+      const calm = { hot: true, grow: 1, late: false, shake: 0 };
+      kit.badges.push({ text: "1", ...at, start: 0, life: wait, ...calm });
+    }
     kit.badges.push({
       text: "0",
-      x: cellX(badge.column),
-      y: cellY(badge.row),
+      ...at,
       start: wait,
       life: BOOM_MS,
       hot: true,

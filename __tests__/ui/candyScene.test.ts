@@ -194,6 +194,11 @@ describe("buildCandyScene: clears", () => {
       }),
     );
     expect(both.labels.map((label) => label.text)).toEqual(["+101", "-50"]);
+    // The burning block is never without a number: 1 while the clear plays, then 0.
+    const [before, after] = both.badges;
+    expect([before.text, before.start, after.text]).toEqual(["1", 0, "0"]);
+    expect(before.life).toBe(after.start);
+    expect(after.start + after.life).toBe(both.blastAt);
   });
 });
 
