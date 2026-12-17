@@ -156,7 +156,7 @@ describe("expiry bursts stay within budget", () => {
     expect(once.bursts.map((b) => b.angle)).toEqual(twice.bursts.map((b) => b.angle));
   });
 
-  it("shakes the board once for an explosion turn and never otherwise", () => {
+  it("pushes the board far harder for an explosion than for a one-line clear", () => {
     expect(
       buildEffectScene(
         plan({
@@ -174,8 +174,8 @@ describe("expiry bursts stay within budget", () => {
         palette,
         false,
       ).shake,
-    ).toBeGreaterThan(0);
-    expect(buildEffectScene(plan({ rows: [0] }), geometry, palette, false).shake).toBe(0);
+    ).toBeGreaterThanOrEqual(8);
+    expect(buildEffectScene(plan({ rows: [0] }), geometry, palette, false).shake).toBe(1.5);
   });
 });
 

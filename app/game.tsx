@@ -187,6 +187,7 @@ export function GameView({
     // carries its identity/timer outcome but not its footprint, and by the time
     // it is handled the piece is gone from the current board.
     grid: state.grid,
+    hand: state.hand,
     reducedMotion,
   });
   const { goal, moment: goalMoment } = useRunGoal({

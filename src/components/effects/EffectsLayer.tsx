@@ -37,6 +37,7 @@ type EffectsLayerProps = {
   onStarted?: (id: string, now: number) => void;
   explosion?: IdentifiedExplosionPresentation | null;
   explosionFragmentLimit?: number;
+  clearShardLimit?: number;
 };
 
 function centroid(cells: readonly CellPosition[]): { row: number; column: number } | null {
@@ -74,6 +75,7 @@ export function EffectsLayer({
   onStarted,
   explosion: identifiedExplosion,
   explosionFragmentLimit = MAX_BOARD_PARTICLES,
+  clearShardLimit = MAX_BOARD_PARTICLES,
 }: EffectsLayerProps) {
   const theme = useTheme();
 
@@ -130,6 +132,7 @@ export function EffectsLayer({
           cellSize={cellSize}
           color={theme.accent}
           reducedMotion={reducedMotion}
+          shardLimit={clearShardLimit}
         />
       ) : null}
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { GameEvent } from "../domain/events";
-import type { GridCell } from "../domain/gameTypes";
+import type { GridCell, HandPiece } from "../domain/gameTypes";
 import type { CellPosition } from "../domain/placement";
 import {
   admitEffect,
@@ -37,8 +37,13 @@ type UseEventAnimatorArgs = {
   /** The current authoritative grid. The hook keeps the previous turn's grid so
    *  a defused piece's footprint can be resolved (the event carries no cells). */
   grid: Grid;
+  /** The current hand. Kept for one turn so the block just placed can be shown
+   *  in its own colour when it breaks at once. */
+  hand?: readonly HandPiece[];
   reducedMotion: boolean;
 };
+
+const NO_HAND: readonly HandPiece[] = [];
 
 export type EventAnimator = {
   /** True while a required presentation sequence is active. Observational only;
@@ -105,6 +110,7 @@ export function useEventAnimator({
   turn,
   events,
   grid,
+  hand = NO_HAND,
   reducedMotion,
 }: UseEventAnimatorArgs): EventAnimator {
   const [queue, setQueue] = useState<EffectQueue>(() => createEffectQueue());
@@ -130,14 +136,25 @@ export function useEventAnimator({
   const eventsRef = useRef(events);
   const reducedRef = useRef(reducedMotion);
   const latestGridRef = useRef(grid);
-  // The grid as it stood BEFORE the turn being animated, so a defused piece's
-  // footprint can still be located. Advanced only inside the turn effect.
+  // The grid and hand as they stood BEFORE the turn being animated, so a defused
+  // piece's footprint and a broken block's colour can still be found.
   const preTurnGridRef = useRef(grid);
+  const latestHandRef = useRef(hand);
+  const preTurnHandRef = useRef(hand);
   useLayoutEffect(() => {
     queueRef.current = queue;
     eventsRef.current = events;
     reducedRef.current = reducedMotion;
-    latestGridRef.current = grid;
+    // A revive or a rewarded defuse changes these without a turn, so "before
+    // the turn" means the previous value, not the one the last turn ended with.
+    if (latestGridRef.current !== grid) {
+      preTurnGridRef.current = latestGridRef.current;
+      latestGridRef.current = grid;
+    }
+    if (latestHandRef.current !== hand) {
+      preTurnHandRef.current = latestHandRef.current;
+      latestHandRef.current = hand;
+    }
   });
 
   // Effect delivery diagnostics, derived from COMMITTED queue transitions.
@@ -277,7 +294,6 @@ export function useEventAnimator({
     clearAllTimers();
     lastTurnRef.current = 0;
     cueCountRef.current = 0;
-    preTurnGridRef.current = latestGridRef.current;
     setQueue((current) => resetSession(current));
   }, [clearAllTimers]);
 
@@ -285,15 +301,16 @@ export function useEventAnimator({
     // Only a forward turn is a new placement; a reset to 0 (restart) clears.
     if (turn <= lastTurnRef.current) {
       lastTurnRef.current = turn;
-      preTurnGridRef.current = latestGridRef.current;
       return;
     }
     lastTurnRef.current = turn;
 
+    const placed = eventsRef.current.find((event) => event.type === "piecePlaced");
     const nextPlan = buildEffectPlan(eventsRef.current, reducedRef.current, {
       previousGrid: preTurnGridRef.current,
+      placedColorId: preTurnHandRef.current.find((piece) => piece.handId === placed?.handId)
+        ?.colorId,
     });
-    preTurnGridRef.current = latestGridRef.current;
 
     // A plain placement produces no beats worth queueing. Every placement
     // scores, so admitting on score alone would queue an effect every single

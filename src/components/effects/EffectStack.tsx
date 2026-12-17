@@ -45,29 +45,34 @@ export const EffectStack = memo(function EffectStack({
     return null;
   }
 
-  let remainingFragments = MAX_BOARD_PARTICLES;
+  // One budget for the whole board. Explosion debris is served first in every
+  // layer: it shows where the new rubble is, and shards are only decoration.
+  let remainingParticles = MAX_BOARD_PARTICLES;
+  const take = (wanted: number) => {
+    const granted = Math.min(remainingParticles, wanted);
+    remainingParticles -= granted;
+    return granted;
+  };
+  const fragmentLimits = sequences.map((sequence) =>
+    take(sequence.explosion?.fragments.length ?? 0),
+  );
+  const shardLimits = sequences.map((sequence) => take(sequence.plan.clear?.shards.length ?? 0));
 
   return (
     <>
-      {sequences.map((sequence) => {
-        const fragmentLimit = Math.min(
-          remainingFragments,
-          sequence.explosion?.fragments.length ?? 0,
-        );
-        remainingFragments -= fragmentLimit;
-        return (
-          <EffectsLayer
-            key={sequence.id}
-            plan={sequence.plan}
-            explosion={sequence.explosion}
-            explosionFragmentLimit={fragmentLimit}
-            cellSize={cellSize}
-            reducedMotion={reducedMotion}
-            effectId={sequence.id}
-            onStarted={onStarted}
-          />
-        );
-      })}
+      {sequences.map((sequence, index) => (
+        <EffectsLayer
+          key={sequence.id}
+          plan={sequence.plan}
+          explosion={sequence.explosion}
+          explosionFragmentLimit={fragmentLimits[index]}
+          clearShardLimit={shardLimits[index]}
+          cellSize={cellSize}
+          reducedMotion={reducedMotion}
+          effectId={sequence.id}
+          onStarted={onStarted}
+        />
+      ))}
     </>
   );
 });

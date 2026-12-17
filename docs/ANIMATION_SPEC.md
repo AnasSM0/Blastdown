@@ -189,6 +189,23 @@ changed, and no animation dependency was added (RN `Animated` only).
 | Combo increase    | emphasis pulse on the HUD combo pill (increase only — never a reset)                                          | ~240                          | no pulse                                  |
 | Reward outcome    | shared success / cancelled / failure / unavailable line on all four reward surfaces                           | 1400 (700 reduced)            | static text, never motion-only            |
 
+**Clear shards (V2 stage 2).** A cleared cell breaks into small pieces in the
+colour of the block that was there; rubble breaks into grey pieces. They start
+when the impact flash fades (80 ms) and follow the direction of the line, 8 ms
+per cell up to 56 ms, then fly out, drop, shrink and fade before the clear ends.
+All of them read the clear's one clock. Reduced motion shows none and does not
+push the board.
+
+| Lines | Shards | Travel (cells) | Size (of a cell) | Board push     |
+| ----- | ------ | -------------- | ---------------- | -------------- |
+| 1     | 24     | 0.9            | 0.22             | 1.5 px, 120 ms |
+| 2     | 32     | 1.2            | 0.26             | 3 px, 170 ms   |
+| 3     | 40     | 1.5            | 0.30             | 5 px, 250 ms   |
+| 4+    | 40     | 1.8            | 0.34             | 7 px, 350 ms   |
+
+Shards and explosion debris share one limit of 40 on the board, and debris is
+served first. With less room, shards thin out evenly along the line.
+
 **Input.** Only a clear, defuse, or explosion holds the input lock, and only for
 its own sequence (340 ms, +440 ms when an explosion is involved; 120 ms under
 reduced motion). The board update itself is always applied first and is never
