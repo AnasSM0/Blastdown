@@ -11,6 +11,7 @@ import {
   writeActiveRun,
   type StorageService,
 } from "../../src/services/storage";
+import { settleRun } from "../../src/services/profile/settlement";
 import { defaultProfile, parseProfile } from "../../src/services/storage/schemas";
 import { GameSessionProvider, useGameSession } from "../../src/state/GameSessionProvider";
 import { ProfileProvider, useProfile } from "../../src/state/ProfileProvider";
@@ -140,5 +141,86 @@ describe("the best score is never lost", () => {
     // A run with nothing placed is not worth counting.
     await act(async () => result.current.session.startNewRun());
     expect(result.current.profile.profile.totalRuns).toBe(1);
+  });
+
+  it("keeps the finished run until its score is really saved", async () => {
+    const memory = createMemoryStorageService();
+    await writeActiveRun(memory, { ...oneMoveFromTheEnd(), status: "gameOver" }, 1, NOW);
+    let full = true;
+    const storage: StorageService = {
+      ...memory,
+      setItem: async (key, value) => {
+        if (full && key === STORAGE_KEYS.profile) throw new Error("storage full");
+        return memory.setItem(key, value);
+      },
+    };
+    const first = await launch(storage);
+    await waitFor(() => expect(first.result.current.profile.profile.bestScore).toBe(5000));
+    await act(async () => undefined);
+    expect((await loadActiveRun(memory))?.state.score).toBe(5000);
+    await first.unmount();
+
+    full = false;
+    await launch(storage);
+    await waitFor(() => expect(storedProfile(memory).bestScore).toBe(5000));
+    await waitFor(async () => expect(await loadActiveRun(memory)).toBeNull());
+  });
+
+  it("never deletes a new run while the old one is still being saved", async () => {
+    const memory = createMemoryStorageService();
+    await writeActiveRun(memory, { ...oneMoveFromTheEnd(), status: "gameOver" }, 1, NOW);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const storage: StorageService = {
+      ...memory,
+      setItem: async (key, value) => {
+        if (key === STORAGE_KEYS.profile) await gate;
+        return memory.setItem(key, value);
+      },
+    };
+    const { result } = await launch(storage);
+    await waitFor(() => expect(result.current.profile.profile.bestScore).toBe(5000));
+    await act(async () => result.current.session.startNewRun());
+    const seed = result.current.session.controller.state.seed;
+    await act(async () => {
+      release();
+      await gate;
+    });
+    await act(async () => undefined);
+    expect((await loadActiveRun(memory))?.state.seed).toBe(seed);
+  });
+
+  it("raises the best when a run that was already counted goes on and scores more", () => {
+    const run = oneMoveFromTheEnd();
+    const once = settleRun(defaultProfile(NOW), run, NOW).profile;
+    const again = settleRun(once, { ...run, score: 8000, bestCombo: 6 }, NOW).profile;
+    expect(again).toMatchObject({ bestScore: 8000, bestCombo: 6, totalRuns: 1 });
+    expect(settleRun(again, run, NOW).profile).toBe(again);
+  });
+
+  it("does not overwrite a stored profile it failed to read", async () => {
+    const stored = {
+      ...defaultProfile(NOW),
+      bestScore: 9000,
+      classicBestScore: 7777,
+      tutorialCompleted: true,
+    };
+    const memory = createMemoryStorageService({ [STORAGE_KEYS.profile]: JSON.stringify(stored) });
+    await writeActiveRun(memory, { ...oneMoveFromTheEnd(), status: "gameOver" }, 1, NOW);
+    let failures = 1;
+    const storage: StorageService = {
+      ...memory,
+      getItem: async (key) => {
+        if (key === STORAGE_KEYS.profile && failures-- > 0) throw new Error("read failed");
+        return memory.getItem(key);
+      },
+    };
+    const { result } = await launch(storage);
+    await waitFor(() => expect(storedProfile(memory).totalRuns).toBe(1));
+    const kept = { bestScore: 9000, classicBestScore: 7777, tutorialCompleted: true };
+    expect(storedProfile(memory)).toMatchObject(kept);
+    expect(result.current.profile.profile).toMatchObject(kept);
   });
 });

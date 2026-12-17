@@ -57,7 +57,12 @@ export type GamePersistence = {
  *  overwrite a newer save. */
 export function useGamePersistence(
   controller: GameController,
-  options: { now?: () => number; onFinishedRunFound?: (state: GameState) => void } = {},
+  options: {
+    now?: () => number;
+    /** Settle a finished run found at launch. Resolves to whether its score was
+     *  saved; the run is kept for the next launch when it was not. */
+    onFinishedRunFound?: (state: GameState) => Promise<boolean>;
+  } = {},
 ): GamePersistence {
   const storage = useStorageService();
   const { state, hydrate, restart } = controller;
@@ -114,11 +119,17 @@ export function useGamePersistence(
           setHasActiveRun(true);
         } else if (saved) {
           // The app closed after the run ended. Settling is safe to repeat, so
-          // the run is reported first and only then removed.
-          if (saved.state.status === "gameOver") {
-            onFinishedRunFoundRef.current?.(saved.state);
-          }
-          ignoreReportedFailure(persister.clear());
+          // the run is removed only once its score is saved, and never after a
+          // new run has taken its place. This does not hold up the launch.
+          const settled =
+            saved.state.status === "gameOver"
+              ? onFinishedRunFoundRef.current?.(saved.state)
+              : undefined;
+          void (settled ?? Promise.resolve(true)).then((scoreSaved) => {
+            if (scoreSaved && !activeRef.current) {
+              ignoreReportedFailure(persister.clear());
+            }
+          });
         }
       } catch (error) {
         if (isCurrent()) {

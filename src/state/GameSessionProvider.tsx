@@ -78,7 +78,7 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
       return;
     }
     settledRunIdRef.current = id;
-    updateProfile((profile) => settleRun(profile, state, Date.now()).profile);
+    void updateProfile((profile) => settleRun(profile, state, Date.now()).profile);
     // run_end fires from the same once-per-run guard as settlement, so restart /
     // Back / remount can never double-log the terminal event.
     track({
