@@ -180,10 +180,12 @@ Order of operations for every successful placement (see `BUILD_SPEC.md`
 section 6.10 for full rationale):
 
 1. Capture a pre-turn snapshot (undo/debugging).
-2. Place the new piece.
+2. Place the new piece, as a timed piece if it carries a fuse and as ordinary
+   blocks otherwise.
 3. Detect completed lines.
 4. Clear completed lines.
-5. Identify timed pieces with no remaining cells.
+5. Identify timed pieces whose numbered cell was cleared; turn their remaining
+   cells into ordinary blocks.
 6. Award defuse bonuses.
 7. Decrement timers belonging to pieces that existed before this placement.
 8. Do not decrement the newly placed piece.

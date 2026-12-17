@@ -2295,3 +2295,34 @@ Large QA captures, reference media, dependencies, IDE files, secrets, and
 duplicate local checkouts remain local. Compact QA findings can be versioned as
 documentation while their recordings and detailed evidence remain under
 `D:\blastdown\qa-evidence`. Project work continues from the D: checkout.
+
+---
+
+## 2026-12-17 — Owner approves the V2 scope and the Lively start rules
+
+The owner approved a staged V2, recorded in `docs/PRD.md` ("V2 Scope") and
+`AGENTS.md`, and authorized stage 1. The V1 scope lock stays as the baseline and
+is replaced only where V2 says so.
+
+Stage 1 changes these gameplay rules, all in `docs/GAME_RULES.md`:
+
+- only some pieces carry a fuse, from the first hand;
+- clearing the numbered cell defuses a piece, instead of clearing all of it;
+- a new hand is redrawn when nothing in it fits, avoids repeated shapes, and
+  starts with small and medium shapes. This replaces the rule that the generator
+  never reads the board. It may read it only to help the player;
+- the combo survives two placements without a clear.
+
+The owner chose this version, called "Lively start", after playing a browser
+prototype on 2026-12-17. No outside player has tested it, so player preference
+is not proven. The owner chose to postpone outside testing.
+
+Persistence impact: `GAME_STATE_VERSION` 2, active-run envelope 3, profile 3.
+Unfinished runs are migrated and finish into "Classic best". The old best score
+is kept under that name and the new best starts at zero, because the scores are
+not comparable. A finished run is now settled when it ends, not when Results
+opens, so closing the app on the game-over screen cannot lose a best score.
+Restarting or starting a new game also settles the run it replaces.
+
+No dependency, advertisement, consent, analytics provider, or release setting
+changes in stage 1.

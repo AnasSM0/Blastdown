@@ -71,6 +71,12 @@ describe("V1 scope and repository governance", () => {
     }
   });
 
+  it("records the approved V2 scope and its owner decision", () => {
+    expect(read("AGENTS.md")).toContain("## Approved V2 Scope");
+    expect(read("docs/PRD.md")).toContain("## V2 Scope (approved 2026-12-17)");
+    expect(read("docs/DECISIONS.md")).toContain("Owner approves the V2 scope");
+  });
+
   it("records the A-04 scope lock in the current product documents", () => {
     for (const document of CANONICAL_DOCS.slice(0, 6)) {
       expect(read(document)).toMatch(/A-04|V1 scope lock/i);

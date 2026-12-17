@@ -7,10 +7,10 @@ recorded in `docs/DECISIONS.md`; existing legacy code is not authority.
 ## Board
 
 - 8×8 grid.
-- Each cell is one of: empty, normal timed block, normal untimed block,
-  rubble.
-- Normal untimed blocks exist only after a timed piece is defused with a
-  power-up.
+- Each cell is one of: empty, fuse block ("timed" in code), ordinary block
+  ("normal" in code), or rubble.
+- Ordinary blocks come from pieces without a fuse and from what is left of a
+  defused piece.
 
 ## Piece hand
 
@@ -26,12 +26,28 @@ relative coordinates (`ShapeDefinition`), never as image assets.
 
 ## Piece generation
 
-- Seeded PRNG; every run records its seed for reproduction.
-- Generator never inspects the board to pick punishing pieces.
-- Weighted bag: ~40% small, ~40% medium, ~20% large.
+- Seeded PRNG; every run records its seed for reproduction. The same seed and
+  the same moves always give the same run.
+- Weighted bag: ~40% small, ~40% medium, ~20% large. The first two hands use
+  small and medium shapes only.
+- A hand avoids repeating a shape.
+- **Fair deal:** the generator reads the board for one purpose only. If no piece
+  in a new hand fits, it redraws the hand, up to 20 times. It never uses the
+  board, score, advertisements or purchases to make a deal harder.
 - Tutorial run: fixed seed, fixed hands.
-- Early game may use a safer opening bag, gated on turn count — never on
-  board condition.
+
+### Which pieces carry a fuse
+
+Decided by the seeded generator when the hand is dealt, and shown in the tray.
+Shapes with fewer than three cells never carry one.
+
+| Hand starts on turn | Fuse pieces in the hand   |
+| ------------------- | ------------------------- |
+| 1–30                | 1                         |
+| 31–80               | 1, with a 35% chance of 2 |
+| 81+                 | 2                         |
+
+A hand with too few large enough shapes carries fewer.
 
 ## Placement
 
@@ -52,10 +68,13 @@ both normal blocks and rubble. Never clear 3×3 subgrids.
 
 ## Timed pieces
 
-Each placed shape becomes one timed piece instance. All its cells share: a
-unique piece-instance ID, remaining-turn count, placement turn, and color.
-Partial clear keeps the timer running on the remaining cells; clearing every
-cell of the piece defuses it.
+A placed piece that carries a fuse becomes one timed piece instance. Its cells
+share a unique piece-instance ID, remaining-turn count, placement turn, and
+color. Its first cell (top row, then left) is the **numbered cell**.
+
+Clearing the numbered cell defuses the piece, and its remaining cells become
+ordinary blocks. Clearing any other cell keeps the fuse running. A piece without
+a fuse is placed as ordinary blocks and never counts down.
 
 ### Initial timer values (central balance config, never hardcoded)
 
@@ -75,8 +94,8 @@ lives there as the single source so it isn't duplicated out of sync.
 
 ### Timer display
 
-Countdown attached to the piece instance; render on the top-left surviving
-cell where possible. States: 7–5 normal, 4–3 caution, 2 warning pulse, 1
+The countdown is drawn on the numbered cell, in the tray as well as on the
+board. States: 7–5 normal, 4–3 caution, 2 warning pulse, 1
 urgent pulse + stronger haptic, 0 explosion. Never rely on color alone —
 always show the number.
 
@@ -136,13 +155,13 @@ All values configurable, never hardcoded in components/reducer.
 - Placement: 1 point per placed cell.
 - Line clear: 100 points per cleared line.
 - Multi-line bonus multiplier: 1 line → 1×, 2 → 1.5×, 3 → 2×, 4+ → 3×.
-- Combo: increases when consecutive placements each clear ≥1 line; a
-  no-clear placement resets it. Multiplier `1 + 0.25 × comboStreak`, capped
-  at 3× for MVP.
-- Defuse bonus: `25 + 10 × remainingTimer` when every cell of a timed piece
-  is cleared.
+- Combo: increases with every placement that clears ≥1 line. It survives two
+  placements in a row without a clear and ends on the third. Multiplier
+  `1 + 0.25 × comboStreak`, capped at 3×.
+- Defuse bonus: `25 + 10 × remainingTimer` when the numbered cell is cleared.
 - Explosion penalty: reset combo, −50 points, score floor 0.
-- Best score persists locally; no online leaderboard required.
+- Best score persists locally; no online leaderboard required. Scores from the
+  rules before V2 are kept separately as "Classic best".
 
 ## Tutorial
 

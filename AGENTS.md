@@ -26,7 +26,27 @@ When documents conflict, use this order:
 The current task prompt governs execution details when it does not conflict
 with a higher product source. Existing code is evidence, not product authority.
 
+## Approved V2 Scope
+
+The owner approved V2 on 2026-12-17. `docs/PRD.md` ("V2 Scope") is the source.
+It is built in stages, and each stage starts only after the owner accepts the
+previous one:
+
+1. Lively start rules, reliable best scores, reliable sound.
+2. Look and feel: approved mockups, effects, sounds, star score targets.
+3. Daily Puzzle with a forgiving streak, and basic anonymous analytics.
+4. Closed test.
+5. Small public launch, then one rewarded continue per run, capped
+   interstitials between runs, and a one-time Remove Ads purchase.
+
+A V2 feature is out of scope until its stage starts. The owner separately
+approves the final look, the analytics provider and privacy changes, any
+spending, and every release. Still excluded: levels, currency or a shop, extra
+themes, accounts, cloud save, friends, leaderboards, events, and iOS release.
+
 ## Locked V1 scope
+
+This remains the baseline. V2 replaces it only where the section above says so.
 
 V1 includes the endless 8×8 game, three-piece hand, move-based timers, natural
 defuse, explosions/rubble, score/combo/best score, active-run persistence,
@@ -56,7 +76,8 @@ parseable for backward compatibility.
 - Keep balance values in `src/config/`, not components or reducers.
 - Do not add global state management, a backend, or a navigation replacement.
 - Do not change board size, timer rules, explosion rules, scoring, or seeded
-  determinism without explicit product authorization.
+  determinism without explicit product authorization. The Lively start rules in
+  `docs/GAME_RULES.md` are authorized.
 
 ## Dependencies and process
 
