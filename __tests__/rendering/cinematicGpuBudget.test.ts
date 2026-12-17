@@ -191,6 +191,7 @@ describe("the effect model caps what a turn can mount", () => {
         defuses: Array.from({ length: 80 }, (_, i) => ({
           pieceId: `p${i}`,
           bonus: 25,
+          save: false,
           cells: [{ row: i % 8, column: Math.floor(i / 8) % 8 }],
         })),
       }),
@@ -241,6 +242,7 @@ describe("the effect model caps what a turn can mount", () => {
       defuses: Array.from({ length: 8 }, (_, i) => ({
         pieceId: `p${i}`,
         bonus: 25,
+        save: false,
         cells: [{ row: i, column: 0 }],
       })),
       explosions: [

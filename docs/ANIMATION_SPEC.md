@@ -206,6 +206,13 @@ push the board.
 Shards and explosion debris share one limit of 40 on the board, and debris is
 served first. With less room, shards thin out evenly along the line.
 
+**Last-second save (V2 stage 2).** When a clear removes a piece whose fuse was
+at 1, the piece glows once and one wide ring spreads from it for 500 ms, with
+`CLUTCH!` in the largest praise size. It replaces the ordinary defuse mark: one
+rise and one fall, no flashing. Two saves draw one ring each. Reduced motion
+shows the text and the ordinary still ring. The rewarded Defuse button is never
+a save.
+
 **Input.** Only a clear, defuse, or explosion holds the input lock, and only for
 its own sequence (340 ms, +440 ms when an explosion is involved; 120 ms under
 reduced motion). The board update itself is always applied first and is never

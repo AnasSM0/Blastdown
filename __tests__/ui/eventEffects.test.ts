@@ -1,4 +1,4 @@
-import { buildEffectPlan } from "../../src/ui/effects/eventEffects";
+import { buildCuePlan, buildEffectPlan } from "../../src/ui/effects/eventEffects";
 import type { GameEvent } from "../../src/domain/events";
 
 describe("buildEffectPlan", () => {
@@ -70,13 +70,34 @@ describe("buildEffectPlan", () => {
     const plan = buildEffectPlan(events, false);
     // Cells stay empty without a pre-turn grid: the event carries only the id,
     // so the layer falls back to the cleared lines for its anchor.
-    expect(plan.defuses).toEqual([{ pieceId: "piece-2", bonus: 95, cells: [] }]);
+    expect(plan.defuses).toEqual([{ pieceId: "piece-2", bonus: 95, cells: [], save: false }]);
     expect(plan.clearedCells).toHaveLength(8);
     expect(plan.combo).toBe(1);
     expect(plan.comboReset).toBe(false);
     expect(plan.hasRequiredSequence).toBe(true);
     // Clear + defuse share one beat; adding an explosion would extend it.
     expect(plan.durationMs).toBe(450);
+  });
+
+  it("marks a defuse as a save only when its fuse was at 1, and gives it time to finish", () => {
+    const defusedAt = (remainingTurns: number, reducedMotion = false) =>
+      buildEffectPlan(
+        [
+          { type: "linesCleared", rows: [3], columns: [] },
+          { type: "pieceDefused", pieceId: "p", bonus: 35, remainingTurns },
+        ],
+        reducedMotion,
+      );
+    expect(defusedAt(1).defuses[0].save).toBe(true);
+    expect(defusedAt(1).durationMs).toBe(500);
+    expect(defusedAt(2).defuses[0].save).toBe(false);
+    expect(defusedAt(2).durationMs).toBe(450);
+    expect(defusedAt(1, true).durationMs).toBe(180);
+  });
+
+  it("never treats the rewarded Defuse button as a save", () => {
+    const plan = buildCuePlan("rewardedDefuse", [{ row: 1, column: 1 }], false);
+    expect(plan.defuses.map((defuse) => defuse.save)).toEqual([false]);
   });
 
   it("captures score penalty and combo reset from an explosion turn", () => {

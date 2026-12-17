@@ -218,7 +218,7 @@ describe("out-of-turn cues", () => {
     const cells = [{ row: 6, column: 6 }];
     const plan = buildCuePlan("rewardedDefuse", cells, false);
     expect(plan.cue).toBe("rewardedDefuse");
-    expect(plan.defuses).toEqual([{ pieceId: "", bonus: 0, cells }]);
+    expect(plan.defuses).toEqual([{ pieceId: "", bonus: 0, cells, save: false }]);
     expect(plan.hasRequiredSequence).toBe(false);
   });
 

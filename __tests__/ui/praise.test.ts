@@ -27,33 +27,36 @@ describe("semantic praise resolver", () => {
   });
 
   it.each([
-    [4, "DEFUSED"],
-    [3, "DEFUSED"],
-    [2, "CLOSE ONE"],
-    [1, "CLUTCH!"],
-  ] as const)("uses the actual natural-defuse timer %i for %s", (remainingTurns, text) => {
+    [4, "DEFUSED", 3],
+    [3, "DEFUSED", 3],
+    [2, "CLOSE ONE", 3],
+    [1, "CLUTCH!", 4],
+  ] as const)("uses the actual natural-defuse timer %i for %s", (remainingTurns, text, tier) => {
     const events: GameEvent[] = [
       ...lines(1),
       { type: "pieceDefused", pieceId: "timed", bonus: 50, remainingTurns },
     ];
     expect(resolvePraiseForTurn(events, identity)).toMatchObject({
-      tier: 3,
+      tier,
       text,
       reason: "naturalDefuse",
     });
   });
 
-  it("uses DOUBLE DEFUSE for two genuine defuse events", () => {
-    const events: GameEvent[] = [
-      ...lines(1),
-      { type: "pieceDefused", pieceId: "a", bonus: 50, remainingTurns: 3 },
-      { type: "pieceDefused", pieceId: "b", bonus: 50, remainingTurns: 1 },
-    ];
-    expect(resolvePraiseForTurn(events, identity)).toMatchObject({
-      tier: 3,
-      text: "DOUBLE DEFUSE",
-    });
-  });
+  it.each([
+    [2, 3],
+    [1, 4],
+  ] as const)(
+    "uses DOUBLE DEFUSE for two defuses, the nearest at %i, in tier %i",
+    (remainingTurns, tier) => {
+      const events: GameEvent[] = [
+        ...lines(1),
+        { type: "pieceDefused", pieceId: "a", bonus: 50, remainingTurns: 3 },
+        { type: "pieceDefused", pieceId: "b", bonus: 50, remainingTurns },
+      ];
+      expect(resolvePraiseForTurn(events, identity)).toMatchObject({ tier, text: "DOUBLE DEFUSE" });
+    },
+  );
 
   it.each([
     [{ kind: "star", stars: 1 }, "1 STAR!"],

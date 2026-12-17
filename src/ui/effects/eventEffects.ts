@@ -77,6 +77,9 @@ export type DefuseEffect = {
    *  actually defused instead of on the cleared lines' midpoint. Empty when no
    *  pre-turn grid was supplied (the caller then falls back to the clear). */
   cells: CellPosition[];
+  /** A clear saved the piece on the last turn of its fuse. Never set for the
+   *  rewarded Defuse button. */
+  save: boolean;
 };
 
 /** Effects that are NOT produced by a placement turn. The rewarded defuse and
@@ -317,6 +320,7 @@ export function sweepDelaysFor(
 const REDUCED_MS = 120;
 const REDUCED_CLEAR_MS = 180;
 const DEFUSE_MS = 340;
+export const SAVE_MS = 500;
 const CUE_MS = 400;
 const CUE_REDUCED_MS = 140;
 
@@ -688,6 +692,7 @@ export function buildEffectPlan(
               : context.previousGrid
                 ? cellsOfPiece(context.previousGrid, event.pieceId)
                 : [],
+          save: event.remainingTurns === 1,
         });
         break;
       case "explosionStarted": {
@@ -749,7 +754,11 @@ export function buildEffectPlan(
       );
     } else {
       durationMs = clear?.timing.recoveryEndMs ?? (defuses.length > 0 ? DEFUSE_MS : 0);
-      durationMs = Math.max(durationMs, explosion?.timing.recoveryEndMs ?? 0);
+      durationMs = Math.max(
+        durationMs,
+        explosion?.timing.recoveryEndMs ?? 0,
+        defuses.some((defuse) => defuse.save) ? SAVE_MS : 0,
+      );
     }
   }
 
@@ -810,7 +819,7 @@ export function buildCuePlan(
   if (kind === "revive") {
     plan.reviveCells = [...cells].slice(0, MAX_REVIVE_CELLS);
   } else {
-    plan.defuses = [{ pieceId: "", bonus: 0, cells: [...cells] }];
+    plan.defuses = [{ pieceId: "", bonus: 0, cells: [...cells], save: false }];
   }
   return plan;
 }

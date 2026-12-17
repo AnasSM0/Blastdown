@@ -17,6 +17,7 @@ import { FloatingText } from "./FloatingText";
 import { PulseRing } from "./PulseRing";
 import { ClearPresentationLayer } from "./ClearPresentationLayer";
 import { ExplosionPresentationLayer } from "./ExplosionPresentationLayer";
+import { SavePresentationLayer } from "./SavePresentationLayer";
 
 const GUTTER = spacing.gridGutter;
 
@@ -143,6 +144,18 @@ export function EffectsLayer({
         const anchor = defuseAnchor(defuse, clearCentroid);
         if (!anchor) {
           return null;
+        }
+        if (defuse.save && !reducedMotion) {
+          return (
+            <SavePresentationLayer
+              key={`save-${defuse.pieceId}`}
+              cells={defuse.cells.map((cell) => ({ left: left(cell.column), top: top(cell.row) }))}
+              cellSize={cellSize}
+              centerX={centerX(anchor.column)}
+              centerY={centerY(anchor.row)}
+              color={theme.accent}
+            />
+          );
         }
         return (
           <View key={`defuse-${defuse.pieceId}-${index}`}>
