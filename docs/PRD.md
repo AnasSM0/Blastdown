@@ -16,13 +16,13 @@ started.
 **Audience:** casual adults aged 25 and over, mainly in Western markets.
 **Feel:** bright and juicy blocks on a dark, warm background.
 
-| Stage | Scope |
-| ----- | ----- |
-| 1 | Lively start rules (`docs/GAME_RULES.md`); best scores are never lost; reliable sound |
-| 2 | Approved mockups, then blocks, effects, sounds, score count-up and star score targets |
-| 3 | Daily Puzzle: same pieces for everyone, fixed length, one scored try, streak that forgives one missed day a week; basic anonymous analytics |
-| 4 | Closed test on Google Play |
-| 5 | Small public launch; then one rewarded continue per run, capped interstitials between runs, and one-time Remove Ads |
+| Stage | Scope                                                                                                                                       |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Lively start rules (`docs/GAME_RULES.md`); best scores are never lost; reliable sound                                                       |
+| 2     | Approved mockups, then blocks, effects, sounds, score count-up and star score targets                                                       |
+| 3     | Daily Puzzle: same pieces for everyone, fixed length, one scored try, streak that forgives one missed day a week; basic anonymous analytics |
+| 4     | Closed test on Google Play                                                                                                                  |
+| 5     | Small public launch; then one rewarded continue per run, capped interstitials between runs, and one-time Remove Ads                         |
 
 Each stage starts only after the owner accepts the previous one. The owner
 separately approves the final look, the analytics provider and privacy changes,

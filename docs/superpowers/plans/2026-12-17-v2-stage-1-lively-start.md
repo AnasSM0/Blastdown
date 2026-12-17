@@ -42,6 +42,7 @@
 **Files:** Modify `src/config/balance.ts`, `src/domain/{gameTypes,handGeneration,scoring,game,selectors}.ts`; Create `__tests__/domain/livelyStart.test.ts`; Modify `scripts/balance-simulation/variants/variants.ts`, `__tests__/tooling/variantSimulation.test.ts` and existing rule fixtures.
 
 **Interfaces, produced:**
+
 - `HandPiece.live: boolean`; `ActiveTimedPiece.core: CellPosition`; `GameState.placementsSinceClear: number`; `GameState.startedOnClassicRules?: true`; `GAME_STATE_VERSION = 2`.
 - `generateHand(rngState, { handSize?, refillIndex?, categories?, grid?, turn? })`.
 - `calculateTurnScore({ cellsPlaced, linesCleared, previousCombo, previousPlacementsSinceClear }) -> { scoreDelta, nextCombo, nextPlacementsSinceClear }`.
