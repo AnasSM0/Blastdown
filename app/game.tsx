@@ -72,7 +72,7 @@ import { spacing } from "../src/ui/theme";
 import { useTheme } from "../src/ui/ThemeProvider";
 import { resolveDangerState } from "../src/ui/dangerState";
 import { resolveScoreImpactForTurn } from "../src/ui/scoreImpact";
-import { INVALID_PREVIEW_MS, dragLiftForCell } from "../src/ui/pieceInteraction";
+import { INVALID_PREVIEW_MS, dragLiftForCell, type TrayHome } from "../src/ui/pieceInteraction";
 
 type DragState = {
   id: number;
@@ -83,6 +83,7 @@ type DragState = {
   live: boolean;
   startX: number;
   startY: number;
+  home: TrayHome;
   visualLift: number;
 };
 
@@ -554,7 +555,7 @@ export function GameView({
   );
 
   const handleDragStart = useCallback(
-    (handId: string, point: Point) => {
+    (handId: string, point: Point, home: TrayHome) => {
       const activeController = controllerRef.current;
       const piece = activeController.state.hand.find((candidate) => candidate.handId === handId);
       const intent = activeController.createPlacementIntent(handId);
@@ -583,6 +584,7 @@ export function GameView({
         live: piece.live,
         startX: point.x,
         startY: point.y,
+        home,
         visualLift,
       };
       dragRef.current = nextDrag;
@@ -1061,6 +1063,7 @@ export function GameView({
           valid={dragPreview?.valid ?? true}
           visualLift={drag.visualLift}
           returning={returning}
+          home={drag.home}
           reducedMotion={reducedMotion}
           onReturnComplete={() => clearDrag(drag.id)}
         />

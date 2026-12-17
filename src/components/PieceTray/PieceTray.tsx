@@ -23,6 +23,7 @@ import {
   refillPlanForSlot,
   sizeRange,
   trayMetrics,
+  type TrayHome,
   type TrayMetrics,
 } from "../../ui/pieceInteraction";
 
@@ -35,7 +36,7 @@ type PieceTrayProps = {
   /** Drag callbacks (window-space points). When omitted the tray is
    *  tap-only, which keeps non-gesture render contexts and older tests
    *  working unchanged. */
-  onDragStart?: (handId: string, point: Point) => void;
+  onDragStart?: (handId: string, point: Point, home: TrayHome) => void;
   onDragMove?: (handId: string, point: Point) => void;
   onDragEnd?: (handId: string, point: Point) => void;
   onDragCancel?: (handId: string) => void;
@@ -106,6 +107,14 @@ function pieceLabel(piece: HandPiece, fuseCountdown: number | undefined): string
     : `${name} with fuse, ${fuseCountdown} moves`;
 }
 
+function miniCellSize(shapeId: string, metrics: TrayMetrics): number {
+  const cells = getShapeById(shapeId)?.cells ?? [];
+  return metrics.shapeCellSize({
+    maxRow: Math.max(0, ...cells.map((cell) => cell.row)),
+    maxColumn: Math.max(0, ...cells.map((cell) => cell.column)),
+  });
+}
+
 function MiniShape({
   shapeId,
   colorId,
@@ -133,7 +142,7 @@ function MiniShape({
   const surface = blockSurface(theme, accent, dragging ? "disabled" : "tray");
   const maxRow = Math.max(...shape.cells.map((cell) => cell.row));
   const maxColumn = Math.max(...shape.cells.map((cell) => cell.column));
-  const miniCell = metrics.shapeCellSize({ maxRow, maxColumn });
+  const miniCell = miniCellSize(shapeId, metrics);
   const width = (maxColumn + 1) * (miniCell + metrics.cellGap) - metrics.cellGap;
   const height = (maxRow + 1) * (miniCell + metrics.cellGap) - metrics.cellGap;
 
@@ -204,7 +213,7 @@ type TraySlotProps = {
   reducedMotion: boolean;
   onSelect: (handId: string) => void;
   onPickup?: (handId: string) => void;
-  onDragStart?: (handId: string, point: Point) => void;
+  onDragStart?: (handId: string, point: Point, home: TrayHome) => void;
   onDragMove?: (handId: string, point: Point) => void;
   onDragEnd?: (handId: string, point: Point) => void;
   onDragCancel?: (handId: string) => void;
@@ -354,7 +363,17 @@ function TraySlot({
     .withTestId(`tray-drag-${piece.handId}`)
     .runOnJS(true)
     .minDistance(DRAG_ACTIVATION_DISTANCE)
-    .onStart((event) => onDragStart?.(piece.handId, { x: event.absoluteX, y: event.absoluteY }))
+    .onStart((event) =>
+      onDragStart?.(
+        piece.handId,
+        { x: event.absoluteX, y: event.absoluteY },
+        {
+          x: event.absoluteX - event.x + metrics.slotSize / 2,
+          y: event.absoluteY - event.y + metrics.slotSize / 2,
+          cellSize: miniCellSize(piece.shapeId, metrics),
+        },
+      ),
+    )
     .onUpdate((event) => onDragMove?.(piece.handId, { x: event.absoluteX, y: event.absoluteY }))
     .onFinalize((event, success) => {
       if (success) {

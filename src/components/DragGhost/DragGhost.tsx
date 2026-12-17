@@ -21,6 +21,7 @@ import {
   nextLean,
   returnShake,
   type Lean,
+  type TrayHome,
 } from "../../ui/pieceInteraction";
 
 const GUTTER = spacing.gridGutter;
@@ -49,6 +50,8 @@ type DragGhostProps = {
   /** When true, the ghost plays a brief return-to-tray animation and then
    *  calls onReturnComplete (an invalid/cancelled drop). */
   returning?: boolean;
+  /** The slot it came from. Without one it returns to where it was picked up. */
+  home?: TrayHome;
   reducedMotion?: boolean;
   onReturnComplete?: () => void;
   /** Starting countdown, set only for a piece that carries a fuse. */
@@ -70,6 +73,7 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
     valid,
     visualLift = dragLiftForCell(cellSize),
     returning,
+    home,
     reducedMotion,
     onReturnComplete,
     fuseCountdown,
@@ -153,6 +157,10 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
   const width = (maxColumn + 1) * pitch - GUTTER;
   const height = (maxRow + 1) * pitch - GUTTER;
 
+  const homeX = home?.x ?? initialX;
+  const homeY = home?.y ?? initialY;
+  const homeScale = home ? home.cellSize / cellSize : TRAY_SIZE;
+
   useEffect(() => {
     if (!returning) {
       return;
@@ -164,15 +172,17 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
     // Invalid/cancelled drop: glide back to the slot it came from, shrink to tray
     // size and shake there, then clear. The piece hangs above its anchor, so the
     // anchor ends below the slot by as much.
-    const hang = (visualLift + height / 2) * TRAY_SIZE;
+    const hang = (visualLift + height / 2) * homeScale;
+    // The finger is gone, so the piece stands up on the way.
+    heldRef.current = { speed: 0, lean: heldRef.current.lean };
     const glide = {
       duration: RETURN_GLIDE_MS,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     };
     const animation = Animated.parallel([
-      Animated.timing(pos, { ...glide, toValue: { x: initialX, y: initialY + hang } }),
-      Animated.timing(scale, { ...glide, toValue: TRAY_SIZE }),
+      Animated.timing(pos, { ...glide, toValue: { x: homeX, y: homeY + hang } }),
+      Animated.timing(scale, { ...glide, toValue: homeScale }),
       Animated.timing(shake, {
         toValue: 1,
         delay: RETURN_SHAKE_AT_MS,
@@ -193,8 +203,9 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
     pos,
     scale,
     shake,
-    initialX,
-    initialY,
+    homeX,
+    homeY,
+    homeScale,
     visualLift,
     height,
     onReturnComplete,
@@ -228,7 +239,8 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
           {
             translateX: shake.interpolate({
               inputRange: SHAKE_STEPS,
-              outputRange: SHAKE_STEPS.map(returnShake),
+              // The anchor shrinks everything in it, the shake included.
+              outputRange: SHAKE_STEPS.map((at) => returnShake(at) / homeScale),
             }),
           },
           {

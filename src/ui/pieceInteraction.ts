@@ -54,6 +54,9 @@ export function nextLean({ speed, lean }: Lean): Lean {
   return { speed: speed * 0.84, lean: lean + (wanted - lean) * 0.22 };
 }
 
+/** The middle of a tray slot in the window, and how large its blocks are there. */
+export type TrayHome = { x: number; y: number; cellSize: number };
+
 /** A refused piece glides back, and shakes its head as it arrives. */
 export const RETURN_GLIDE_MS = 220;
 export const RETURN_SHAKE_AT_MS = 160;

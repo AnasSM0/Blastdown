@@ -1,8 +1,11 @@
-import { fireEvent, render, within } from "@testing-library/react-native";
+import { act, fireEvent, render, within } from "@testing-library/react-native";
 import { StyleSheet, type ViewStyle } from "react-native";
+import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 
 import { PieceTray } from "../../src/components/PieceTray";
 import type { HandPiece } from "../../src/domain/gameTypes";
+import { getShapeById } from "../../src/domain/shapes";
+import { trayMetrics } from "../../src/ui/pieceInteraction";
 
 const hand: HandPiece[] = [
   { handId: "h1", shapeId: "single", colorId: "cyan", live: true },
@@ -185,6 +188,39 @@ describe("PieceTray", () => {
     await fireEvent.press(result.getByTestId("tray-piece-h2"));
     expect(onSelect).toHaveBeenCalledWith("h2");
     expect(result.getAllByTestId(/^tray-piece-/)).toHaveLength(3);
+  });
+
+  it("says where the middle of the slot is, wherever the finger came down", async () => {
+    const onDragStart = jest.fn();
+    await render(
+      <PieceTray
+        hand={hand}
+        selectedHandId={null}
+        onSelect={jest.fn()}
+        onDragStart={onDragStart}
+        onDragMove={jest.fn()}
+        onDragEnd={jest.fn()}
+        boardCellSize={40}
+        availableWidth={320}
+      />,
+    );
+    const metrics = trayMetrics(40, 320);
+    await act(() =>
+      fireGestureHandler(getByGestureTestId("tray-drag-h2"), [
+        { x: 10, y: 60, absoluteX: 210, absoluteY: 560 },
+      ]),
+    );
+    const [handId, point, home] = onDragStart.mock.calls[0];
+    expect([handId, point]).toEqual(["h2", { x: 210, y: 560 }]);
+    expect(home.x).toBeCloseTo(200 + metrics.slotSize / 2);
+    expect(home.y).toBeCloseTo(500 + metrics.slotSize / 2);
+    const cells = getShapeById(hand[1].shapeId)!.cells;
+    expect(home.cellSize).toBeCloseTo(
+      metrics.shapeCellSize({
+        maxRow: Math.max(...cells.map((cell) => cell.row)),
+        maxColumn: Math.max(...cells.map((cell) => cell.column)),
+      }),
+    );
   });
 
   it("dims the slot of the piece currently being dragged", async () => {
