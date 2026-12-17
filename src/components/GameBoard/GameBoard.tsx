@@ -3,7 +3,6 @@ import { Animated, StyleSheet, View, type LayoutChangeEvent } from "react-native
 
 import type { GridCell as DomainGridCell } from "../../domain/gameTypes";
 import { BOARD_CONTENT_INSET, FRAME_WIDTH } from "../../ui/boardGeometry";
-import {} from "../../ui/boardChrome";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 import { getTimerVisualState } from "../../ui/timerStates";
 import { cellRadius, radius, spacing } from "../../ui/theme";
@@ -34,11 +33,21 @@ function contourEdgesFor(
     const neighbor = grid[r]?.[c];
     return neighbor?.kind === "timed" && neighbor.pieceInstanceId === id;
   };
+  const up = samePiece(row - 1, column);
+  const right = samePiece(row, column + 1);
+  const down = samePiece(row + 1, column);
+  const left = samePiece(row, column - 1);
   return {
-    top: !samePiece(row - 1, column),
-    right: !samePiece(row, column + 1),
-    bottom: !samePiece(row + 1, column),
-    left: !samePiece(row, column - 1),
+    top: !up,
+    right: !right,
+    bottom: !down,
+    left: !left,
+    inner: {
+      topLeft: up && left && !samePiece(row - 1, column - 1),
+      topRight: up && right && !samePiece(row - 1, column + 1),
+      bottomRight: down && right && !samePiece(row + 1, column + 1),
+      bottomLeft: down && left && !samePiece(row + 1, column - 1),
+    },
   };
 }
 

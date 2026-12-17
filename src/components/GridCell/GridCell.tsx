@@ -15,7 +15,23 @@ import { PLACEMENT_START_SCALE } from "../../ui/pieceInteraction";
 // Shared with the cinematic renderer's accessibility overlay, so a board cell
 // says the same thing whichever renderer drew it.
 import { cellLabel, placementHintFor } from "./cellLabel";
-import { CONTOUR_BOTTOM, CONTOUR_LEFT, CONTOUR_RIGHT, CONTOUR_TOP } from "./contour";
+import {
+  CONTOUR_BOTTOM,
+  CONTOUR_INNER_BOTTOM_LEFT,
+  CONTOUR_INNER_BOTTOM_RIGHT,
+  CONTOUR_INNER_TOP_LEFT,
+  CONTOUR_INNER_TOP_RIGHT,
+  CONTOUR_LEFT,
+  CONTOUR_RIGHT,
+  CONTOUR_TOP,
+} from "./contour";
+
+const INNER_CORNERS = [
+  { bit: CONTOUR_INNER_TOP_LEFT, name: "top-left", at: { top: 0, left: 0 } },
+  { bit: CONTOUR_INNER_TOP_RIGHT, name: "top-right", at: { top: 0, right: 0 } },
+  { bit: CONTOUR_INNER_BOTTOM_RIGHT, name: "bottom-right", at: { bottom: 0, right: 0 } },
+  { bit: CONTOUR_INNER_BOTTOM_LEFT, name: "bottom-left", at: { bottom: 0, left: 0 } },
+] as const;
 
 export type CellPreviewState = "valid" | "invalid" | "conflict";
 
@@ -172,6 +188,7 @@ function GridCellImpl({
   const cellTransform = reducedMotion ? undefined : { transform: [{ scale: snap }] };
 
   const rimWidth = critical ? CRITICAL_CONTOUR_WIDTH : CONTOUR_WIDTH;
+  const rimColor = critical ? theme.timerCritical : theme.timerNormal;
   // Round only where two outer sides meet.
   const cornerOf = (a: number, b: number) =>
     contourMask !== undefined && contourMask & a && contourMask & b ? corner.borderRadius : 0;
@@ -207,14 +224,15 @@ function GridCellImpl({
       ) : null}
       {contourMask !== undefined ? (
         // A rim on the sides that face outside the fuse piece. Where the piece
-        // goes on to the right or below, the rim reaches across the gap, so it
-        // has no breaks. Never interactive and see-through inside; previews, the
+        // goes on, the rim reaches across the gap, so it has no breaks. Never interactive and see-through inside; previews, the
         // highlight ring and the badge draw over it.
         <View
           pointerEvents="none"
           style={[
             styles.contour,
             {
+              top: contourMask & CONTOUR_TOP ? 0 : -spacing.gridGutter,
+              left: contourMask & CONTOUR_LEFT ? 0 : -spacing.gridGutter,
               right: contourMask & CONTOUR_RIGHT ? 0 : -spacing.gridGutter,
               bottom: contourMask & CONTOUR_BOTTOM ? 0 : -spacing.gridGutter,
               borderTopWidth: contourMask & CONTOUR_TOP ? rimWidth : 0,
@@ -225,12 +243,28 @@ function GridCellImpl({
               borderTopRightRadius: cornerOf(CONTOUR_TOP, CONTOUR_RIGHT),
               borderBottomLeftRadius: cornerOf(CONTOUR_BOTTOM, CONTOUR_LEFT),
               borderBottomRightRadius: cornerOf(CONTOUR_BOTTOM, CONTOUR_RIGHT),
-              borderColor: critical ? theme.timerCritical : theme.timerNormal,
+              borderColor: rimColor,
             },
           ]}
           testID={`contour-${row}-${column}`}
         />
       ) : null}
+      {contourMask !== undefined
+        ? // Where an L or T turns inward, the two arms' rims only touch at a
+          // point. This square joins them.
+          INNER_CORNERS.filter(({ bit }) => contourMask & bit).map(({ name, at }) => (
+            <View
+              key={name}
+              pointerEvents="none"
+              style={[
+                styles.innerCorner,
+                at,
+                { width: rimWidth, height: rimWidth, backgroundColor: rimColor },
+              ]}
+              testID={`contour-corner-${name}-${row}-${column}`}
+            />
+          ))
+        : null}
       {cell.kind === "rubble" ? (
         <RubbleSurface size={size} testID={`rubble-${row}-${column}`} />
       ) : null}
@@ -284,6 +318,9 @@ const styles = StyleSheet.create({
     // No `overflow: hidden`: a rounded, clipped view on an Android hardware
     // layer (from the cell transform) renders its background black. The child
     // surfaces already match the cell size, so nothing needs clipping here.
+  },
+  innerCorner: {
+    position: "absolute",
   },
   contour: {
     position: "absolute",

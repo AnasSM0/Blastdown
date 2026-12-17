@@ -133,6 +133,42 @@ describe("GameBoard", () => {
     expect(right.borderRightWidth).toBeGreaterThan(0);
   });
 
+  it("closes the rim where an L-shaped fuse piece turns inward", async () => {
+    const grid = makeEmptyGrid(8);
+    for (const [row, column] of [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+    ]) {
+      grid[row][column] = { kind: "timed", pieceInstanceId: "a", colorId: "cyan" };
+    }
+    const result = await render(<GameBoard grid={grid} badges={[]} boardSize={328} />);
+
+    // The inside corner belongs to the cell the two arms share.
+    const corner = StyleSheet.flatten(
+      result.getByTestId("contour-corner-top-right-1-0").props.style,
+    ) as ViewStyle;
+    const arm = StyleSheet.flatten(result.getByTestId("contour-0-0").props.style) as ViewStyle;
+    expect(corner).toMatchObject({ top: 0, right: 0, width: arm.borderRightWidth });
+    expect(corner.backgroundColor).toBe(arm.borderColor);
+    expect(result.queryAllByTestId(/^contour-corner-/)).toHaveLength(1);
+    // Both arms reach that cell across the gap.
+    const side = StyleSheet.flatten(result.getByTestId("contour-1-1").props.style) as ViewStyle;
+    expect(arm.bottom).toBe(-spacing.gridGutter);
+    expect(side.left).toBe(-spacing.gridGutter);
+  });
+
+  it("has no inside corners in a square fuse piece", async () => {
+    const grid = makeEmptyGrid(8);
+    for (const row of [2, 3]) {
+      for (const column of [2, 3]) {
+        grid[row][column] = { kind: "timed", pieceInstanceId: "a", colorId: "cyan" };
+      }
+    }
+    const result = await render(<GameBoard grid={grid} badges={[]} boardSize={328} />);
+    expect(result.queryAllByTestId(/^contour-corner-/)).toHaveLength(0);
+  });
+
   it("puts every timer badge into the frozen cue while freeze is active (P1-5)", async () => {
     const grid = makeEmptyGrid(8);
     grid[0][0] = { kind: "timed", pieceInstanceId: "a", colorId: "cyan" };
