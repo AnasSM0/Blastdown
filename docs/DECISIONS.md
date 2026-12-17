@@ -2326,3 +2326,11 @@ Restarting or starting a new game also settles the run it replaces.
 
 No dependency, advertisement, consent, analytics provider, or release setting
 changes in stage 1.
+
+Sound behaviour changes in two ways. Sounds now wait until the phone's audio is
+ready, and every screen numbers its own sounds, because the first sounds of a new
+screen were being dropped as repeats of the previous one. The game is also
+audible when the ringer is on vibrate or silent: expo-audio ignores every play
+request in that state on Android unless `playsInSilentMode` is true, and it was
+false with no recorded reason. The media volume and the in-app sound and music
+switches still control it. This is an engineering decision the owner can reverse.
