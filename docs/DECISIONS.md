@@ -2334,3 +2334,19 @@ audible when the ringer is on vibrate or silent: expo-audio ignores every play
 request in that state on Android unless `playsInSilentMode` is true, and it was
 false with no recorded reason. The media volume and the in-app sound and music
 switches still control it. This is an engineering decision the owner can reverse.
+
+---
+
+## 2026-12-17 — Owner accepts stage 1 and approves the stage 2 plan
+
+After playing the stage 1 build the owner accepted it and approved
+`docs/superpowers/plans/2026-12-17-v2-stage-2-look-and-feel.md`. Stage 2 changes
+presentation only: look, effects, sounds, score count-up and star score targets.
+Rules, score values, timers, dependencies and release settings do not change.
+
+The owner still chooses the look from mockups and the sounds by listening before
+either enters the app. In October 2026 two glossy block redesigns were rejected
+as bulky and cartoonish, so the whole screen changes together this time.
+
+Star targets start at 1,000, 3,000 and 7,000. They come from simulated players,
+not people, and are provisional.
