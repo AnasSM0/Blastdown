@@ -51,6 +51,7 @@ import { useEffectiveReducedMotion } from "../src/hooks/useEffectiveReducedMotio
 import { useCandyScene } from "../src/hooks/useCandyScene";
 import { useEventAnimator } from "../src/hooks/useEventAnimator";
 import { useRunGoal } from "../src/hooks/useRunGoal";
+import { useSettingToggle } from "../src/hooks/useSettingToggle";
 import { usePraiseCelebration } from "../src/hooks/usePraiseCelebration";
 import { useGameAnalytics } from "../src/hooks/useGameAnalytics";
 import { useGameFeedback } from "../src/hooks/useGameFeedback";
@@ -60,7 +61,7 @@ import { AudioServiceProvider } from "../src/services/audio";
 import type { AudioService } from "../src/services/audio";
 import { bestScoreFor } from "../src/services/profile/settlement";
 import { StorageServiceProvider, createMemoryStorageService } from "../src/services/storage";
-import { SettingsProvider } from "../src/state/SettingsProvider";
+import { SettingsProvider, useSettings } from "../src/state/SettingsProvider";
 import { AdServiceProvider, REWARD_PLACEMENTS } from "../src/services/ads";
 import type { AdService } from "../src/services/ads";
 import { AnalyticsServiceProvider, rewardOutcome, useAnalytics } from "../src/services/analytics";
@@ -264,6 +265,8 @@ export function GameView({
   // logged once per turn from the domain event stream.
   useGameAnalytics({ turn: state.turn, events: controller.lastEvents });
   const { track } = useAnalytics();
+  const { settings } = useSettings();
+  const handleSettingToggle = useSettingToggle();
   const theme = useTheme();
   const danger = useMemo(
     () => resolveDangerState({ activeTimers: state.activeTimers }),
@@ -1027,6 +1030,8 @@ export function GameView({
             onResume={handleResume}
             onRestart={handleRestart}
             onHome={handleHome}
+            settings={settings}
+            onToggle={handleSettingToggle}
             reducedMotion={reducedMotion}
           />
         ) : null}

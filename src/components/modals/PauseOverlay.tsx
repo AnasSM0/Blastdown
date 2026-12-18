@@ -1,35 +1,38 @@
 import { Animated, StyleSheet, Switch, Text, View } from "react-native";
 
+import type { PersistedSettings } from "../../services/storage/schemas";
 import { colors, radius, spacing, typography } from "../../ui/theme";
 import { useAppearAnimation } from "../../hooks/useAppearAnimation";
 import { PressableFeedback } from "../PressableFeedback";
+
+export type PauseSettingKey = "soundEnabled" | "musicEnabled" | "hapticsEnabled";
 
 type PauseOverlayProps = {
   onResume: () => void;
   onRestart: () => void;
   onHome: () => void;
+  /** The player's saved choices, the same ones the Settings screen shows. */
+  settings: Pick<PersistedSettings, PauseSettingKey>;
+  onToggle: (key: PauseSettingKey, value: boolean) => void;
   /** Read-only reflection of the OS reduced-motion setting for its toggle row. */
   reducedMotion?: boolean;
 };
 
-/** Settings placeholder rows (Stitch 12). Sound, music, and haptics toggles
- *  are non-functional until the audio/settings phase wires a persisted
- *  settings store; reduced motion mirrors the OS setting read-only. Kept here
- *  so the paused screen matches the approved reference without introducing a
- *  settings store this phase (see docs/DECISIONS.md). */
-const PLACEHOLDER_ROWS: { key: string; label: string; on: boolean }[] = [
-  { key: "sound", label: "SOUND EFFECTS", on: true },
-  { key: "music", label: "MUSIC", on: true },
-  { key: "haptics", label: "HAPTICS", on: true },
+const SETTING_ROWS: { key: PauseSettingKey; id: string; label: string }[] = [
+  { key: "soundEnabled", id: "sound", label: "SOUND EFFECTS" },
+  { key: "musicEnabled", id: "music", label: "MUSIC" },
+  { key: "hapticsEnabled", id: "haptics", label: "HAPTICS" },
 ];
 
-/** Pause menu (Stitch 12). Resume, Restart, and Home are functional; the
- *  sound/music/haptics toggles are documented placeholders and reduced motion
- *  is a read-only mirror of the OS setting. Holds no gameplay rules. */
+/** Pause menu (Stitch 12). Resume, Restart and Home act on the run; sound,
+ *  music and haptics change the saved settings at once; reduced motion mirrors
+ *  the setting in force and is changed in Settings. Holds no gameplay rules. */
 export function PauseOverlay({
   onResume,
   onRestart,
   onHome,
+  settings,
+  onToggle,
   reducedMotion = false,
 }: PauseOverlayProps) {
   const appear = useAppearAnimation(reducedMotion);
@@ -51,10 +54,17 @@ export function PauseOverlay({
         </PressableFeedback>
 
         <View style={styles.toggles}>
-          {PLACEHOLDER_ROWS.map((row) => (
+          {SETTING_ROWS.map((row) => (
             <View key={row.key} style={styles.toggleRow}>
               <Text style={styles.toggleLabel}>{row.label}</Text>
-              <Switch value={row.on} disabled testID={`toggle-${row.key}`} />
+              <Switch
+                value={settings[row.key]}
+                onValueChange={(value) => onToggle(row.key, value)}
+                accessibilityLabel={row.label}
+                testID={`toggle-${row.id}`}
+                trackColor={{ false: colors.outlineVariant, true: `${colors.accent}80` }}
+                thumbColor={settings[row.key] ? colors.accent : colors.onSurfaceVariant}
+              />
             </View>
           ))}
           <View style={styles.toggleRow}>

@@ -5,27 +5,16 @@ import { useRouter } from "expo-router";
 import { SettingsView } from "../src/components/SettingsScreen";
 import { isDevelopmentBuild } from "../src/config/environment";
 import { useEffectiveReducedMotion } from "../src/hooks/useEffectiveReducedMotion";
-import { useAnalytics } from "../src/services/analytics";
+import { useSettingToggle } from "../src/hooks/useSettingToggle";
 import { useSettings } from "../src/state/SettingsProvider";
-import type { PersistedSettings } from "../src/services/storage/schemas";
 
 /** Settings route: persisted toggles plus tutorial replay. */
 export default function SettingsScreen() {
   const router = useRouter();
-  const { settings, updateSettings } = useSettings();
-  const { track } = useAnalytics();
+  const { settings } = useSettings();
   const reducedMotion = useEffectiveReducedMotion();
 
-  const handleToggle = useCallback(
-    (key: "soundEnabled" | "musicEnabled" | "hapticsEnabled" | "reducedMotion", value: boolean) => {
-      const patch: Partial<PersistedSettings> =
-        key === "reducedMotion" ? { reducedMotionOverride: value } : { [key]: value };
-      updateSettings(patch);
-      // Setting name is an enumerated key; value is coerced to 0/1 — no free text.
-      track({ name: "settings_changed", setting: key, value: value ? 1 : 0 });
-    },
-    [track, updateSettings],
-  );
+  const handleToggle = useSettingToggle();
 
   const handleBack = useCallback(() => {
     if (router.canGoBack()) {

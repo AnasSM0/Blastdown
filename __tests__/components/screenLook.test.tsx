@@ -81,7 +81,15 @@ const SCREENS: [string, ReactElement][] = [
   ["tutorial", <TutorialView key="tutorial" onComplete={noop} onSkip={noop} boardSize={328} />],
   [
     "pause",
-    <PauseOverlay key="pause" onResume={noop} onRestart={noop} onHome={noop} reducedMotion />,
+    <PauseOverlay
+      key="pause"
+      onResume={noop}
+      onRestart={noop}
+      onHome={noop}
+      settings={{ soundEnabled: true, musicEnabled: true, hapticsEnabled: true }}
+      onToggle={noop}
+      reducedMotion
+    />,
   ],
   ["defuse", <DefuseConfirmCard key="defuse" onConfirm={noop} onCancel={noop} reducedMotion />],
   [

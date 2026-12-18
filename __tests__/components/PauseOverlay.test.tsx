@@ -3,7 +3,13 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { PauseOverlay } from "../../src/components/modals/PauseOverlay";
 
 function props() {
-  return { onResume: jest.fn(), onRestart: jest.fn(), onHome: jest.fn() };
+  return {
+    onResume: jest.fn(),
+    onRestart: jest.fn(),
+    onHome: jest.fn(),
+    settings: { soundEnabled: true, musicEnabled: true, hapticsEnabled: true },
+    onToggle: jest.fn(),
+  };
 }
 
 describe("PauseOverlay", () => {
@@ -18,11 +24,29 @@ describe("PauseOverlay", () => {
     expect(p.onHome).toHaveBeenCalledTimes(1);
   });
 
-  it("renders the sound/music/haptics rows as disabled placeholders", async () => {
-    const result = await render(<PauseOverlay {...props()} />);
-    expect(result.getByTestId("toggle-sound").props.disabled).toBe(true);
-    expect(result.getByTestId("toggle-music").props.disabled).toBe(true);
-    expect(result.getByTestId("toggle-haptics").props.disabled).toBe(true);
+  it("shows the sound, music and haptics choices the player has made", async () => {
+    const result = await render(
+      <PauseOverlay
+        {...props()}
+        settings={{ soundEnabled: false, musicEnabled: true, hapticsEnabled: false }}
+      />,
+    );
+    expect(result.getByTestId("toggle-sound").props.value).toBe(false);
+    expect(result.getByTestId("toggle-music").props.value).toBe(true);
+    expect(result.getByTestId("toggle-haptics").props.value).toBe(false);
+  });
+
+  it("changes a setting when its switch is flipped", async () => {
+    const p = props();
+    const result = await render(<PauseOverlay {...p} />);
+    await fireEvent(result.getByTestId("toggle-sound"), "valueChange", false);
+    await fireEvent(result.getByTestId("toggle-music"), "valueChange", false);
+    await fireEvent(result.getByTestId("toggle-haptics"), "valueChange", false);
+    expect(p.onToggle.mock.calls).toEqual([
+      ["soundEnabled", false],
+      ["musicEnabled", false],
+      ["hapticsEnabled", false],
+    ]);
   });
 
   it("reflects the OS reduced-motion setting read-only", async () => {
