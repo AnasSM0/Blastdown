@@ -80,7 +80,7 @@ class CandyStageView(context: Context, appContext: AppContext) :
   internal fun play(encoded: EncodedScene) {
     if (encoded.id == lastId || encoded.numbers.size % Actor.STRIDE != 0) return
     lastId = encoded.id
-    // The pictures load in well under a second. A turn before that has no show.
+    // The app shows a turn its older way until the pictures are loaded.
     if (!Pictures.ready || !isAttachedToWindow) return
     if (scenes.size >= MAX_SCENES) scenes.removeAt(0)
     scenes += Scene(encoded)

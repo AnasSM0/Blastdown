@@ -15,9 +15,25 @@ export type CandyStageNativeProps = {
   style?: StyleProp<ViewStyle>;
 };
 
+const stage = requireOptionalNativeModule<{ state?: () => number }>("CandyStage");
+
 /** Our own Android view that draws effects on one canvas. Null where a build
  *  does not have it: iOS, web, tests and older development clients. */
-export const CandyStageNative: ComponentType<CandyStageNativeProps> | null =
-  requireOptionalNativeModule("CandyStage")
-    ? requireNativeView<CandyStageNativeProps>("CandyStage")
-    : null;
+export const CandyStageNative: ComponentType<CandyStageNativeProps> | null = stage
+  ? requireNativeView<CandyStageNativeProps>("CandyStage")
+  : null;
+
+export type CandyStageState = "loading" | "ready" | "failed";
+
+/** Whether the stage can draw yet. Its pictures load when the app first asks,
+ *  and a phone that cannot load them reports "failed" for good. */
+export function candyStageState(): CandyStageState {
+  if (!stage) {
+    return "failed";
+  }
+  if (typeof stage.state !== "function") {
+    return "ready";
+  }
+  const state = stage.state();
+  return state > 0 ? "ready" : state < 0 ? "failed" : "loading";
+}

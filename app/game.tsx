@@ -49,6 +49,7 @@ import {
 } from "../src/hooks/useGameController";
 import { useEffectiveReducedMotion } from "../src/hooks/useEffectiveReducedMotion";
 import { useCandyScene } from "../src/hooks/useCandyScene";
+import { useCandyStageReady } from "../src/hooks/useCandyStageReady";
 import { useEventAnimator } from "../src/hooks/useEventAnimator";
 import { useRunGoal } from "../src/hooks/useRunGoal";
 import { useSettingToggle } from "../src/hooks/useSettingToggle";
@@ -208,9 +209,10 @@ export function GameView({
   const { state } = controller;
   const reducedMotion = useEffectiveReducedMotion();
   // With the stage, it alone shows a turn: the older layers, the words and the
-  // cell settle below stay off. They remain for builds without it and for
-  // reduced motion.
-  const onStage = HAS_CANDY_STAGE && !CINEMATIC_RENDERER && !reducedMotion;
+  // cell settle below stay off. They remain for builds without it, for reduced
+  // motion, and for as long as the stage cannot draw.
+  const stageReady = useCandyStageReady();
+  const onStage = HAS_CANDY_STAGE && stageReady && !CINEMATIC_RENDERER && !reducedMotion;
   const animator = useEventAnimator({
     turn: state.turn,
     events: controller.lastEvents,

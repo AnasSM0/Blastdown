@@ -27,6 +27,14 @@ class CandyStageModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("CandyStage")
 
+    // Whether the pictures are loaded: `Pictures.LOADING`, `READY` or `FAILED`.
+    // Asking starts the loading, so the app can ask before it shows the stage.
+    Function("state") {
+      val context = appContext.reactContext ?: return@Function Pictures.LOADING
+      Pictures.prepare(context)
+      Pictures.state
+    }
+
     View(CandyStageView::class) {
       Prop("session") { view: CandyStageView, session: Int -> view.keepOnly(session) }
       Prop("ready") { view: CandyStageView, cells: IntArray -> view.tremble(cells) }

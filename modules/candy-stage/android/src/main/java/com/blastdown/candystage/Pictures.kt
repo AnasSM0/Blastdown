@@ -1,6 +1,7 @@
 package com.blastdown.candystage
 
 import android.content.Context
+import android.content.res.AssetManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.PorterDuff
@@ -27,28 +28,40 @@ internal object Pictures {
   lateinit var numberFont: Typeface
     private set
 
+  const val LOADING = 0
+  const val READY = 1
+  const val FAILED = -1
+
   /** The last thing the loader sets, so the stage never sees half of it. */
   @Volatile
-  var ready = false
+  var state = LOADING
     private set
 
+  val ready: Boolean
+    get() = state == READY
+
+  /** Starts loading once. The app asks for [state] and shows a turn its older
+   *  way until this is ready, or for good if a picture could not be loaded: a
+   *  weak phone that runs out of memory here must lose the effects, not the
+   *  game. */
   @Synchronized
   fun prepare(context: Context) {
     if (started) return
     started = true
     val assets = context.applicationContext.assets
-    Thread {
-      names.forEachIndexed { index, name ->
-        bitmaps[index] = assets.open("candy/$name.png").use(BitmapFactory::decodeStream)
-        bitmaps[index]?.prepareToDraw()
-      }
-      wordFont = Typeface.createFromAsset(assets, "candy/LilitaOne-Regular.ttf")
-      numberFont =
-        runCatching { Typeface.createFromAsset(assets, "fonts/JetBrainsMono_700Bold.ttf") }
-          .getOrDefault(Typeface.DEFAULT_BOLD)
-      Letters.warmUp()
-      ready = true
-    }.start()
+    Thread { state = runCatching { load(assets) }.map { READY }.getOrDefault(FAILED) }.start()
+  }
+
+  private fun load(assets: AssetManager) {
+    names.forEachIndexed { index, name ->
+      bitmaps[index] = assets.open("candy/$name.png").use(BitmapFactory::decodeStream)
+      bitmaps[index]?.prepareToDraw()
+    }
+    wordFont = Typeface.createFromAsset(assets, "candy/LilitaOne-Regular.ttf")
+    numberFont =
+      runCatching { Typeface.createFromAsset(assets, "fonts/JetBrainsMono_700Bold.ttf") }
+        .getOrDefault(Typeface.DEFAULT_BOLD)
+    Letters.warmUp()
   }
 
   fun of(index: Int): Bitmap? = bitmaps.getOrNull(index)

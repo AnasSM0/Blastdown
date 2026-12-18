@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { CandyStageNative } from "../../modules/candy-stage";
+import { CandyStageNative, candyStageState } from "../../modules/candy-stage";
 import { ACTOR_STRIDE, CANDY_SPRITES } from "../../src/ui/effects/candy";
 
 const KOTLIN = join(
@@ -13,6 +13,22 @@ const source = (name: string) => readFileSync(join(KOTLIN, `${name}.kt`), "utf8"
 describe("candy stage module", () => {
   it("is null where the build does not have the view", () => {
     expect(CandyStageNative).toBeNull();
+  });
+
+  it("reports that there is no stage where the build does not have it", () => {
+    expect(candyStageState()).toBe("failed");
+  });
+
+  it("can be asked whether its pictures are loaded", () => {
+    expect(source("CandyStageModule")).toContain('Function("state")');
+  });
+
+  // The loader runs on its own thread. An error there would otherwise end the
+  // whole app, on the weak phones most likely to run out of memory.
+  it("survives a picture that cannot be loaded", () => {
+    const loader = source("Pictures");
+    expect(loader).toContain("runCatching");
+    expect(loader).toMatch(/getOrDefault\(FAILED\)/);
   });
 
   // The two sides agree by order, not by name, so a change to one alone would

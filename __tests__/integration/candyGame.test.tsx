@@ -5,18 +5,21 @@ import { createInitialGameState } from "../../src/domain/game";
 import type { GameState, GridCell } from "../../src/domain/gameTypes";
 import { createNoOpAudioService } from "../../src/services/audio";
 import { useEffectiveReducedMotion } from "../../src/hooks/useEffectiveReducedMotion";
+import { candyStageState } from "../../modules/candy-stage";
 
 jest.mock("../../modules/candy-stage", () => {
   const { createElement } = jest.requireActual("react");
   const { View } = jest.requireActual("react-native");
   return {
     CandyStageNative: (props: object) => createElement(View, { ...props, testID: "stage" }),
+    candyStageState: jest.fn(() => "ready"),
   };
 });
 jest.mock("../../src/hooks/useEffectiveReducedMotion", () => ({
   useEffectiveReducedMotion: jest.fn(() => false),
 }));
 const reducedMotion = jest.mocked(useEffectiveReducedMotion);
+const stageState = jest.mocked(candyStageState);
 
 const NOW = 1_752_800_000_000;
 
@@ -69,6 +72,7 @@ describe("the game with the candy stage", () => {
   beforeEach(() => {
     jest.useFakeTimers();
     reducedMotion.mockReturnValue(false);
+    stageState.mockReturnValue("ready");
   });
   afterEach(() => {
     jest.clearAllTimers();
@@ -161,6 +165,63 @@ describe("the game with the candy stage", () => {
     expect(result.getByTestId("effects-layer")).toBeTruthy();
     expect(result.getByTestId("praise-overlay")).toBeTruthy();
     expect(result.getByTestId("score-value").props.children).toBe("126");
+  });
+
+  const bare = (audio = createNoOpAudioService()) =>
+    render(
+      <GameScreenContent
+        controllerOptions={{
+          seed: "candy-seed",
+          now: () => NOW,
+          nextSeed: () => "again",
+          initialState: clearingState(),
+        }}
+        boardSize={328}
+        audioService={audio}
+      />,
+    );
+
+  it("shows a turn with the older effects, and its sound at once, while the stage is not ready", async () => {
+    stageState.mockReturnValue("loading");
+    const audio = createNoOpAudioService();
+    const result = await bare(audio);
+    await fireEvent.press(result.getByTestId("tray-piece-h-clear"));
+    await fireEvent.press(result.getByTestId("cell-0-0"));
+
+    expect(result.queryByTestId("stage")).toBeNull();
+    expect(result.getByTestId("effects-layer")).toBeTruthy();
+    expect(result.getByTestId("praise-overlay")).toBeTruthy();
+    expect(audio.cues.map((cue) => cue.cue)).toContain("clearSingle");
+    await wait(2_000);
+    expect(result.getByTestId("score-value").props.children).toBe("126");
+  });
+
+  it("moves to the stage once its pictures are loaded, without replaying the last turn", async () => {
+    stageState.mockReturnValue("loading");
+    const result = await bare();
+    await fireEvent.press(result.getByTestId("tray-piece-h-clear"));
+    await fireEvent.press(result.getByTestId("cell-0-0"));
+
+    stageState.mockReturnValue("ready");
+    await wait(400);
+    expect(result.getByTestId("stage").props.scene).toBeNull();
+
+    await fireEvent.press(result.getByTestId("tray-piece-h-next"));
+    await fireEvent.press(result.getByTestId("cell-5-5"));
+    expect(result.getByTestId("stage").props.scene.numbers.length).toBeGreaterThan(0);
+  });
+
+  it("stays on the older effects, and stops asking, when the stage could not load", async () => {
+    stageState.mockReturnValue("failed");
+    const result = await bare();
+    const asked = stageState.mock.calls.length;
+    await wait(2_000);
+
+    expect(stageState.mock.calls.length).toBe(asked);
+    await fireEvent.press(result.getByTestId("tray-piece-h-clear"));
+    await fireEvent.press(result.getByTestId("cell-0-0"));
+    expect(result.queryByTestId("stage")).toBeNull();
+    expect(result.getByTestId("effects-layer")).toBeTruthy();
   });
 
   it("tells the stage which blocks are about to clear", async () => {
