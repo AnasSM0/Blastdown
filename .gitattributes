@@ -13,3 +13,10 @@
 *.woff2 binary
 *.hbc binary
 graphify-out/graph.json merge=graphify
+
+# Audio: never touch.
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.flac binary
+*.m4a binary

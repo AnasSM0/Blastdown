@@ -13,7 +13,8 @@ import { MUSIC_SOURCE, SFX_SOURCES } from "./sfxAssets";
 import type { AudioChannelSettings, AudioService, SfxAssetName } from "./types";
 
 const MUSIC_VOLUME = GAMEPLAY_MUSIC_MANIFEST.defaultVolume;
-const EXPLOSION_DUCK_VOLUME = 0.065;
+/** The music drops to under a third while an explosion or the end of a run sounds. */
+const EXPLOSION_DUCK_VOLUME = MUSIC_VOLUME * 0.3;
 export const EXPLOSION_DUCK_MS = 520;
 export const MAX_SFX_VOICES = 4;
 const MAX_DEDUPE_IDENTITIES = 256;
