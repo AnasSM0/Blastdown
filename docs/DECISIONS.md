@@ -2383,3 +2383,99 @@ release settings do not change.
 
 Checked on the Android test emulator only. Smoothness on a real phone has not
 been measured. iOS has not been built.
+
+---
+
+## 2026-12-18 — Owner chooses the Gloss look, the sounds and the music
+
+The owner chose each of these on a private page, by looking and by listening.
+Nothing here was chosen by measurement.
+
+**Look.** Gloss, from three whole-screen mockups, on 2026-12-17.
+
+**Sounds.** Two rounds of listening, on 2026-12-17 and 2026-12-18.
+
+- Kept from set B as offered: pick up, place, button, the four clears, star,
+  new best and game over.
+- Rejected in both sets as thin and fake: the last-second save, the early fuse
+  clear, the explosion, cleared rubble, both fuse warnings, Freeze, the Defuse
+  power-up and "does not fit". These nine were rebuilt from real recordings
+  (drum, vibraphone, harp, stones, ice, shears, wood), three or four takes
+  each, and the owner picked one take of each.
+- Fuse warnings: the owner first asked for a heartbeat, then for a ticking
+  clock, and rejected real clock recordings as "too bland, realistic and not
+  tense". The warnings are game-style beeps over low notes. The fuse at 1 is the
+  same voice, faster, ending on one long beep.
+- A warning sounds once, when a fuse reaches 2 or 1. It never repeats.
+
+**Music.** "Cozy Puzzle In-Game 1" by MintoDog (CC0), the track the owner chose
+on 2026-10-22. The whole 130-second track ships as one 1.6 MB AAC file, in place
+of the 19-second generated loop.
+
+Every source is CC0 or made for the project. `assets/licenses/AUDIO_LICENSES.md`
+has one row per shipped file and a test keeps it complete. The sounds can be
+rebuilt byte for byte with `art/audio/build_sounds.py` and `art/audio/takes.py`;
+the recordings the chosen takes need are in `art/audio/recordings/`. The older
+generator, `scripts/generate-audio-assets.cjs`, made nothing that still ships
+and was removed.
+
+Engineering decisions that follow from these, which the owner can reverse:
+
+- Effects may be up to 1.6 seconds long (they were under 0.9). At most four play
+  at once, as before; a stronger sound still replaces a weaker one.
+- Music plays at 0.39 of full volume, the level the owner heard on the page,
+  and drops to 30% of that under an explosion or the end of a run.
+- The pause menu's sound, music and haptics switches now work. They used to be
+  pictures that always showed "on".
+
+**Stars.** The targets stay at 1,000, 3,000 and 7,000. They still come from
+simulated players, not people, and are still provisional.
+
+Rules, score values, timers, the deal, dependencies, advertisements, consent and
+release settings do not change. A check of 800 simulated runs found the rules
+engine unchanged.
+
+**What was checked, and how.** On the Android emulator, with the sound the app
+plays recorded and measured, not listened to:
+
+- A piece picked up and placed makes sound again after Home and then Continue.
+  In October this path was silent.
+- The pause menu's music switch stops the music at once and starts it again.
+- The music runs past its end without a gap: the end of the track and its
+  restart are less than a millisecond apart in the recording.
+
+A fresh review of the whole stage found one fault worth fixing before anyone
+plays it. The candy stage loads its pictures on a background thread, and the
+game used to switch its older effects off as soon as the stage existed. A turn
+played before the pictures were loaded showed nothing, and a phone that could
+not load them (out of memory, say) would have lost the whole app. Now the stage
+reports whether it can draw; until it can, and for good if loading fails, a turn
+shows the older effects and plays its sound at once. A build with this change
+was started cold on the emulator and still draws the candy effects.
+
+Smaller findings from the same review, not fixed:
+
+- A run that ties the old best says "NEW BEST!" on Results, though the game did
+  not celebrate it.
+- After a record run ends, the header's goal goes back from "NEW BEST" to
+  "BEST", behind the results.
+- A star lost to an explosion and won back pops again in the goal row. Its
+  sound, word and effect still play once a run.
+- Music is turned down for half a second under sounds that now last over a
+  second.
+- The sound service guesses when a clip ends without allowing for pitch.
+- If the screen redraws while a refused piece glides home, the glide starts
+  again.
+- Turning the phone's reduce-motion on and off mid-game replays the last
+  effect, silently.
+- The first word in a colour not prepared ahead is painted mid-effect; its
+  cost on a weak phone is not measured.
+- Two identical praise words in a row are spoken once to a screen reader.
+- No test locks the order of the values inside one picture's record.
+- The stage keeps references to the board's views after an effect ends.
+- One test file named in the effects plan was merged into another.
+
+Not checked: how any of it sounds or looks to a person, which only the owner can
+judge; smoothness and memory on a real phone; iOS, which keeps the older
+effects. The "still loading" and "could not load" paths are proven by automated
+tests only, not forced on a device.
