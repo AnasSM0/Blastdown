@@ -416,6 +416,17 @@ function migrateClassicState(state: unknown): unknown {
   };
 }
 
+/** A sound run whose copy for Undo fails the check keeps going without it: the
+ *  player loses one undo, not the run. The undo count is kept, and a damaged
+ *  run or count is left for the full check to reject. */
+function dropDamagedUndoCopy(state: unknown): unknown {
+  if (!isRecord(state) || state.undo === null || isValidGameState(state)) {
+    return state;
+  }
+  const withoutCopy = { ...state, undo: null };
+  return isValidGameState(withoutCopy) ? withoutCopy : state;
+}
+
 /** A run saved before Undo opens with nothing to undo and no undo used. */
 function addUndoFields(state: unknown): unknown {
   return isRecord(state) ? { ...state, undo: null, undoUses: 0 } : state;
@@ -470,14 +481,15 @@ export function inspectActiveRun(raw: string | null): ActiveRunParseResult {
   if (!isNonNegativeInteger(migrated.seq) || !isNonNegativeInteger(migrated.savedAt)) {
     return { kind: "invalid", reason: "invalid_envelope" };
   }
-  if (!isValidGameState(migrated.state)) {
+  const state = dropDamagedUndoCopy(migrated.state);
+  if (!isValidGameState(state)) {
     return { kind: "invalid", reason: "invalid_game_state" };
   }
   const value: PersistedActiveRun = {
     schemaVersion: ACTIVE_RUN_SCHEMA_VERSION,
     seq: migrated.seq,
     savedAt: migrated.savedAt,
-    state: migrated.state,
+    state,
   };
   return originalVersion === ACTIVE_RUN_SCHEMA_VERSION
     ? { kind: "valid", value }

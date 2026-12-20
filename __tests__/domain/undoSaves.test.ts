@@ -70,6 +70,14 @@ describe("saved runs with undo (format 4)", () => {
     ["no undo fields", (state) => asVersion3(state)],
     ["an undo count that is not a whole number", (state) => ({ ...state, undoUses: 0.5 })],
     ["more undos than a run allows", (state) => ({ ...state, undoUses: 4 })],
+  ])("rejects a format 4 save with %s", (_name, damage) => {
+    expect(inspectActiveRun(envelope(4, damage(placedRun())))).toEqual({
+      kind: "invalid",
+      reason: "invalid_game_state",
+    });
+  });
+
+  it.each<[string, (state: GameState) => Record<string, unknown>]>([
     [
       "a copy that holds a copy",
       (state) => ({ ...state, undo: { ...state.undo, undo: state.undo } }),
@@ -89,10 +97,37 @@ describe("saved runs with undo (format 4)", () => {
       "a copy with other undo counts",
       (state) => ({ ...state, undo: { ...state.undo, undoUses: 1 } }),
     ],
-  ])("rejects a format 4 save with %s", (_name, damage) => {
-    expect(inspectActiveRun(envelope(4, damage(placedRun())))).toEqual({
-      kind: "invalid",
-      reason: "invalid_game_state",
-    });
+  ])("opens a format 4 save with %s, without the copy", (_name, damage) => {
+    const damaged = damage(placedRun());
+    const result = inspectActiveRun(envelope(4, damaged));
+    expect(result.kind).toBe("valid");
+    if (result.kind !== "valid") return;
+    expect(result.value.state).toEqual({ ...damaged, undo: null });
+  });
+
+  it("keeps the run and drops only an undo copy that fails the check", () => {
+    const placed = { ...placedRun(), undoUses: 1 };
+    const copy = placed.undo as GameState;
+    for (const damaged of [
+      { ...copy, turn: copy.turn + 5 },
+      { ...copy, seed: "another-run" },
+      { ...copy, score: -1 },
+      "not a run",
+    ]) {
+      const result = inspectActiveRun(envelope(4, { ...placed, undo: damaged }));
+      expect(result.kind).toBe("valid");
+      if (result.kind !== "valid") return;
+      expect(result.value.state.undo).toBeNull();
+      expect(result.value.state.undoUses).toBe(1);
+      expect(result.value.state.score).toBe(placed.score);
+      expect(result.value.state.grid).toEqual(placed.grid);
+    }
+  });
+
+  it("still rejects a damaged run or undo count", () => {
+    const placed = placedRun();
+    expect(inspectActiveRun(envelope(4, { ...placed, score: -1 })).kind).toBe("invalid");
+    expect(inspectActiveRun(envelope(4, { ...placed, undoUses: 99 })).kind).toBe("invalid");
+    expect(inspectActiveRun(envelope(4, { ...placed, undoUses: "one" })).kind).toBe("invalid");
   });
 });
