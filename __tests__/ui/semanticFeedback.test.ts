@@ -144,3 +144,10 @@ describe("semantic feedback resolution", () => {
     expect(feedbackSpec("defusePowerUpApplied").asset).toBe("defusePowerUp");
   });
 });
+
+describe("an undone move", () => {
+  it("makes no sound, not even for a star it gives back", () => {
+    expect(resolve([{ type: "moveUndone" }], { goal: { kind: "star", stars: 1 } })).toBeNull();
+    expect(resolve([{ type: "moveUndone" }], { goal: { kind: "best" } })).toBeNull();
+  });
+});

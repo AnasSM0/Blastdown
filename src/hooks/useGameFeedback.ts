@@ -73,6 +73,12 @@ export function useGameFeedback({
     const previous = observedRef.current;
     observedRef.current = { sessionGeneration, turn };
     if (sessionGeneration !== previous.sessionGeneration || turn <= previous.turn) return;
+    // An undo takes back the move whose sound may still be waiting for its
+    // picture, and that picture is gone.
+    if (events.some((event) => event.type === "moveUndone")) {
+      dropWaiting();
+      return;
+    }
 
     const resolved = resolveTurnFeedback({
       sessionGeneration,
@@ -94,7 +100,18 @@ export function useGameFeedback({
       emit(cue, { identity, semitones });
     }, delay);
     waitingRef.current.add(timer);
-  }, [combo, cueDelay, emit, events, goal, previousBest, score, sessionGeneration, turn]);
+  }, [
+    combo,
+    cueDelay,
+    dropWaiting,
+    emit,
+    events,
+    goal,
+    previousBest,
+    score,
+    sessionGeneration,
+    turn,
+  ]);
 
   useEffect(() => {
     if (!loaded) return;

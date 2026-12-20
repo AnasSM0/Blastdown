@@ -10,13 +10,15 @@ export const HAS_CANDY_STAGE = CandyStageNative !== null;
 type CandyStageProps = {
   scene: CandyScene | null;
   session: number;
+  /** How many moves this run has taken back. A change stops every scene. */
+  cut: number;
   /** Cells that would clear if the held piece were let go now. */
   ready: readonly number[];
 };
 
 /** Lies over the whole game screen, so points can fly from the board to the
  *  score. Never takes a touch. */
-export function CandyStage({ scene, session, ready }: CandyStageProps) {
+export function CandyStage({ scene, session, cut, ready }: CandyStageProps) {
   const encoded = useMemo(() => (scene ? encodeScene(scene) : null), [scene]);
   if (!CandyStageNative) {
     return null;
@@ -27,6 +29,7 @@ export function CandyStage({ scene, session, ready }: CandyStageProps) {
       <CandyStageNative
         scene={encoded}
         session={session}
+        cut={cut}
         ready={ready}
         style={StyleSheet.absoluteFill}
       />

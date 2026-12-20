@@ -289,4 +289,21 @@ describe("the game with the candy stage", () => {
       ]),
     );
   });
+
+  it("tells the stage to stop the undone move's scene", async () => {
+    const { result, place } = await game(clearingState());
+    await place("h-clear", "0-0");
+    const before = result.getByTestId("stage").props.cut;
+    await fireEvent.press(result.getByTestId("undo-button"));
+    expect(result.getByTestId("stage").props.cut).not.toBe(before);
+  });
+
+  it("drops a waiting sound when the move is undone", async () => {
+    const { result, place, cues } = await game(clearingState());
+    await wait(0);
+    await place("h-clear", "0-0");
+    await fireEvent.press(result.getByTestId("undo-button"));
+    await wait(1_000);
+    expect(cues()).not.toContain("clearSingle");
+  });
 });

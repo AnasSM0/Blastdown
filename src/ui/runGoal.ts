@@ -67,14 +67,28 @@ export function startGoal({
 
 export function advanceGoal(
   progress: GoalProgress,
-  { score, best, classic, turn }: Standing & { turn: number },
+  {
+    score,
+    best,
+    classic,
+    turn,
+    undone = false,
+  }: Standing & {
+    turn: number;
+    /** The turn took a move back. What it gives back is held again without a
+     *  celebration: the player has already seen that star or best once, or saw
+     *  the run reopen holding it. */
+    undone?: boolean;
+  },
 ): GoalProgress {
   const stars = classic ? 0 : starsFor(score);
   // The earlier score must be at or below the best: the best can finish loading
   // after a reopened run has already passed it.
   const passedBest = !progress.bestPassed && best > 0 && progress.score <= best && score > best;
   let moment: GoalMoment | null = null;
-  if (passedBest) {
+  if (undone) {
+    moment = null;
+  } else if (passedBest) {
     moment = { kind: "best" };
   } else if (stars !== 0 && stars > progress.stars) {
     moment = { kind: "star", stars };

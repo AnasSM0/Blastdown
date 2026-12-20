@@ -489,4 +489,17 @@ describe("useEventAnimator", () => {
     expect(result.current.isAnimating).toBe(false);
     expect(result.current.plan).toBeNull();
   });
+
+  it("retires the effect of a move that is undone", async () => {
+    const hand: HandPiece[] = [];
+    const { result, rerender } = await renderHook(
+      (props: { turn: number; events: GameEvent[] }) =>
+        useEventAnimator({ ...props, grid: EMPTY_GRID, hand, reducedMotion: false }),
+      { initialProps: { turn: 0, events: [] as GameEvent[] } },
+    );
+    await act(async () => rerender({ turn: 1, events: CLEAR_TURN }));
+    expect(result.current.effects).toHaveLength(1);
+    await act(async () => rerender({ turn: 2, events: [{ type: "moveUndone" }] }));
+    expect(result.current.effects).toHaveLength(0);
+  });
 });

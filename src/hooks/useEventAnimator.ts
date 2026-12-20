@@ -174,8 +174,14 @@ export function useEventAnimator({
     const previousGrid = seen.grid === grid ? seen.previousGrid : seen.grid;
     const previousHand = seen.hand === hand ? seen.previousHand : seen.hand;
     let attempt = seen.attempt;
-    // Only a forward turn is a new placement; a reset to 0 (restart) clears.
-    if (turn > seen.turn && turnEffects) {
+    const undone = events.some((event) => event.type === "moveUndone");
+    if (turn > seen.turn && undone) {
+      // The undone move's effect would go on over the board it no longer
+      // matches. Its timer is left to fire on an id that is already gone.
+      setQueue(retireEffect(queue, turnEffectId(queue.sessionId, seen.turn)));
+      attempt = null;
+    } else if (turn > seen.turn && turnEffects) {
+      // Only a forward turn is a new placement; a reset to 0 (restart) clears.
       const placed = events.find((event) => event.type === "piecePlaced");
       const plan = buildEffectPlan(events, reducedMotion, {
         previousGrid,

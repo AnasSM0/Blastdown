@@ -37,6 +37,10 @@ export function resolveTurnFeedback(input: TurnFeedbackInput): ResolvedFeedback 
   if (input.turn <= 0 || input.events.length === 0) {
     return null;
   }
+  // An undo is silent: nothing it gives back is played again.
+  if (input.events.some((event) => event.type === "moveUndone")) {
+    return null;
+  }
 
   const candidates: SemanticFeedbackCue[] = [];
   let clearedLines = 0;

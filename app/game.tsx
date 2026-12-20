@@ -205,6 +205,7 @@ export function GameView({
     classic: state.startedOnClassicRules === true,
     sessionGeneration: controller.sessionGeneration,
     turn,
+    undone: controller.lastEvents.some((event) => event.type === "moveUndone"),
   });
   const scene = useCandyScene({
     enabled: onStage,
@@ -890,7 +891,12 @@ export function GameView({
           </View>
         </View>
         {onStage ? (
-          <CandyStage scene={scene} session={controller.sessionGeneration} ready={ready} />
+          <CandyStage
+            scene={scene}
+            session={controller.sessionGeneration}
+            cut={state.undoUses}
+            ready={ready}
+          />
         ) : null}
         {defuseConfirmOpen ? (
           <DefuseConfirmCard

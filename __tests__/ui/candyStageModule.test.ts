@@ -38,7 +38,7 @@ describe("candy stage module", () => {
   });
 
   it("takes every value the app hands it", () => {
-    for (const prop of ["session", "scene", "ready"]) {
+    for (const prop of ["session", "scene", "ready", "cut"]) {
       expect(source("CandyStageModule")).toContain(`Prop("${prop}")`);
     }
   });

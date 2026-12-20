@@ -86,4 +86,18 @@ describe("goal moments", () => {
     const started = startGoal(run(980, 10, 2_864, true));
     expect(advanceGoal(started, run(1_040, 11, 2_864, true)).moment).toBeNull();
   });
+
+  describe("an undo", () => {
+    it("celebrates no star or best that the undo gives back", () => {
+      // A reopened run starts with the stars its score holds. An explosion had
+      // dropped it under 1,000; taking that move back lifts it over again.
+      const reopened = startGoal(run(980, 20, 1_000));
+      const undone = advanceGoal(reopened, { ...run(1_030, 21, 1_000), undone: true });
+      expect(undone.moment).toBeNull();
+      expect(undone.stars).toBe(1);
+      expect(undone.bestPassed).toBe(true);
+      // Nothing is owed later either: the star and the best count as held.
+      expect(advanceGoal(undone, run(1_100, 22, 1_000)).moment).toBeNull();
+    });
+  });
 });

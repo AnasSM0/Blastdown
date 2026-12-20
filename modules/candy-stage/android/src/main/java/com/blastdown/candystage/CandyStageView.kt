@@ -38,6 +38,7 @@ class CandyStageView(context: Context, appContext: AppContext) :
   private val scenes = ArrayList<Scene>()
   private var lastId = ""
   private var session = 0
+  private var cuts = -1
   private var clock = 0f
   private var lastFrame = 0L
   private var watched: ViewTreeObserver? = null
@@ -96,6 +97,15 @@ class CandyStageView(context: Context, appContext: AppContext) :
     if (ready.isNotEmpty() && watched == null) stale = true
     watch()
     invalidate()
+  }
+
+  /** An undo: the scenes on screen belong to a board that is gone. The first
+   *  value only sets the count (a reopened run may have undone before). */
+  internal fun cut(next: Int) {
+    if (next == cuts) return
+    val first = cuts < 0
+    cuts = next
+    if (!first && scenes.isNotEmpty()) finish()
   }
 
   internal fun keepOnly(next: Int) {
