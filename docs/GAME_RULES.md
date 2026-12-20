@@ -142,6 +142,21 @@ a run. A run saved mid-freeze under the old rule finishes its two.)
 removed, cells remain as normal untimed blocks, ties resolved
 deterministically. Don't offer if no active timed pieces exist.
 
+## Undo power-up (1 free use per run, then max 2 rewarded uses)
+
+"Take back the last move." The board, hand, timers, freeze, score, combo and
+the piece sequence return to exactly what they were before the last successful
+placement, including any clear or explosion it caused. One step back only: a
+second undo needs a new placement first. Not offered when no move has been
+made, after another power-up was used since that move, or once the run has
+ended. A used undo stays used: taking a move back never gives a power-up use
+back. Undo added 2026-12-20.
+
+Known side effect: the placement that empties the hand also deals the next
+hand, so undoing it lets the player place that piece again having seen the
+next three pieces, and a different placement can change which pieces come
+next.
+
 ## Deprecated recovery compatibility
 
 Older game-state payloads may contain a `reviveUsed` marker, and dormant pure

@@ -51,11 +51,17 @@ offset 0 / 3. Small text gets none.
 
 ## Traps
 
-- **Weight.** Lilita One has one weight. On Android a `fontWeight` other than
-  `"400"` / `"normal"` next to a single-weight custom family makes the system
-  fake a bold or drop to the system face. Every style that names Lilita One
-  must carry weight 400, and every Nunito style the weight of the face it
-  names. There are about 20 `fontWeight` uses in `src` and `app`: check each.
+- **Weight.** Every style asks its face for `fontWeight` 400, Nunito
+  included. Each loaded family is one file that already carries its weight
+  (`Nunito_800ExtraBold` is drawn extra bold at 400). On Android, React Native
+  (`ReactFontManager.kt`) looks for `<family>_bold.ttf` at weight 700 and up
+  and falls back to the system face when that file is missing. The "Weight"
+  column in the table above is the weight of the face, not the `fontWeight`
+  to write. There are about 20 `fontWeight` uses in `src` and `app`: check
+  each.
+  _Corrected 2026-12-20: this trap first told Nunito styles to carry the
+  weight of the face they name. Build 24 drew Nunito in the system face
+  because of it; fixed in `e8c40ee`._
 - **Shadow.** Android does not draw a text shadow with radius 0. Use a radius
   of 1.
 - **Numbers.** Lilita One has no fixed-width digits, so `tabular-nums` does
