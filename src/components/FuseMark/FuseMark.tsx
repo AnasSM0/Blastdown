@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 
 import { useTheme } from "../../ui/ThemeProvider";
+import { fonts } from "../../ui/theme";
 
 const MIN_SIZE = 16;
 const MAX_SIZE = 24;
@@ -46,8 +47,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   digit: {
-    fontWeight: "700",
-    fontVariant: ["tabular-nums"],
+    fontFamily: fonts.display,
+    fontWeight: "400",
     includeFontPadding: false,
   },
 });

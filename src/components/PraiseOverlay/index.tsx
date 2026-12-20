@@ -114,8 +114,8 @@ const styles = StyleSheet.create({
     zIndex: 20,
   },
   text: {
-    fontFamily: fonts.uiSemiBold,
-    fontWeight: "800",
+    fontFamily: fonts.display,
+    fontWeight: "400",
     letterSpacing: 1.4,
     textAlign: "center",
     paddingHorizontal: 12,

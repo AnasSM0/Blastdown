@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   },
   back: { ...typography.scoreMobile, fontSize: 30, lineHeight: 32, color: colors.onSurface },
   backSpacer: { width: 44 },
-  title: { ...typography.labelCaps, fontSize: 18, letterSpacing: 1.5, color: colors.onSurface },
+  title: { ...typography.title, fontSize: 26, lineHeight: 32, color: colors.onSurface },
   content: { gap: spacing.md, paddingBottom: spacing.xl },
   card: {
     gap: spacing.sm,

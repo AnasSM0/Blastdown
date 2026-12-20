@@ -234,7 +234,6 @@ const styles = StyleSheet.create({
     ...typography.numericValue,
     fontSize: 16,
     lineHeight: 22,
-    fontVariant: ["tabular-nums"],
   },
   sideRight: {
     alignItems: "flex-end",
@@ -252,10 +251,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "flex-start",
   },
+  /** Face and shadow come from typography.scoreMobile. The line box stays at
+   *  41, as before the Candy lettering, so the header does not grow and the
+   *  board keeps its size on small phones. The score sits centred in a column
+   *  that keeps its width, so changing digits only move inside it. */
   scoreValue: {
-    fontSize: 38,
+    fontSize: 40,
     lineHeight: 41,
-    fontVariant: ["tabular-nums"],
   },
   pauseButton: {
     width: 48,

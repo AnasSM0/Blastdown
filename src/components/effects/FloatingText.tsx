@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Animated, StyleSheet } from "react-native";
+import { fonts } from "../../ui/theme";
 
 type FloatingTextProps = {
   text: string;
@@ -58,8 +59,9 @@ const styles = StyleSheet.create({
     position: "absolute",
     width: 120,
     textAlign: "center",
+    fontFamily: fonts.display,
     fontSize: 18,
-    fontWeight: "800",
+    fontWeight: "400",
     textShadowColor: "rgba(20, 8, 14, 0.85)",
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 4,

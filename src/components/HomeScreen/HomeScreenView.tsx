@@ -233,10 +233,9 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   logo: {
-    fontSize: 42,
-    lineHeight: 48,
-    fontWeight: "800",
-    letterSpacing: 0.5,
+    ...typography.title,
+    fontSize: 44,
+    lineHeight: 50,
     textAlign: "center",
   },
   scoreReadout: {
@@ -255,7 +254,6 @@ const styles = StyleSheet.create({
     ...typography.numericValue,
     fontSize: 32,
     lineHeight: 38,
-    fontVariant: ["tabular-nums"],
   },
   stars: {
     flexDirection: "row",
@@ -280,9 +278,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   playText: {
-    fontSize: 24,
-    lineHeight: 29,
-    fontWeight: "800",
+    ...typography.buttonText,
+    fontSize: 26,
+    lineHeight: 31,
     letterSpacing: 1,
   },
   playDetail: {
@@ -302,8 +300,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   newGameText: {
-    ...typography.labelCaps,
-    letterSpacing: 1.3,
+    ...typography.buttonText,
+    fontSize: 17,
+    lineHeight: 22,
+    letterSpacing: 1,
   },
   footer: {
     width: "100%",

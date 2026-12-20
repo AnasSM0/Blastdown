@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View, type ViewStyle } from "react-native";
 
-import { radius, spacing, typography } from "../../ui/theme";
+import { fonts, radius, spacing, typography } from "../../ui/theme";
 import { useTheme } from "../../ui/ThemeProvider";
 import type { ThemePalette } from "../../ui/themes";
 // The phase vocabulary is shared by both approved V1 reward surfaces.
@@ -399,15 +399,17 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   rewardText: {
+    fontFamily: fonts.label,
     fontSize: 8,
     lineHeight: 10,
-    fontWeight: "700",
+    fontWeight: "800",
     letterSpacing: 0.5,
   },
   label: {
-    ...typography.labelCaps,
-    fontSize: 11,
-    lineHeight: 14,
+    ...typography.buttonText,
+    fontSize: 13,
+    lineHeight: 16,
+    letterSpacing: 0.6,
   },
   captionRow: {
     minHeight: 14,
@@ -416,8 +418,8 @@ const styles = StyleSheet.create({
   },
   caption: {
     ...typography.labelCaps,
-    fontSize: 9,
-    lineHeight: 12,
+    fontSize: 10,
+    lineHeight: 13,
     letterSpacing: 0.7,
   },
 });

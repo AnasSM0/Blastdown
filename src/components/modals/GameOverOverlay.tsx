@@ -30,7 +30,7 @@ export function GameOverOverlay({
       accessible
     >
       <Animated.View key={appear.key} style={[styles.panel, appear.style]}>
-        <Text style={typography.labelCaps}>RUN OVER</Text>
+        <Text style={styles.title}>RUN OVER</Text>
         <Text style={styles.score}>{score.toLocaleString("en-US")}</Text>
         {best !== undefined ? (
           <Text style={styles.best} testID="game-over-best">
@@ -54,6 +54,12 @@ export function GameOverOverlay({
 }
 
 const styles = StyleSheet.create({
+  title: {
+    ...typography.title,
+    fontSize: 24,
+    lineHeight: 30,
+    textAlign: "center",
+  },
   scrim: {
     position: "absolute",
     top: 0,

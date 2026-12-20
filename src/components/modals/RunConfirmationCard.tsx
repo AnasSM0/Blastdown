@@ -80,7 +80,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceBg,
   },
   title: {
-    ...typography.buttonText,
+    ...typography.title,
+    fontSize: 22,
+    lineHeight: 28,
     color: colors.onSurface,
     textAlign: "center",
   },

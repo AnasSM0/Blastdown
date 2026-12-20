@@ -176,16 +176,16 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   heading: {
-    ...typography.labelCaps,
+    ...typography.title,
+    fontSize: 28,
+    lineHeight: 34,
     color: colors.onSurfaceVariant,
     textAlign: "center",
-    letterSpacing: 2.4,
   },
   score: {
     ...typography.scoreMobile,
-    fontSize: 48,
-    lineHeight: 54,
-    fontVariant: ["tabular-nums"],
+    fontSize: 52,
+    lineHeight: 58,
     textAlign: "center",
   },
   stars: {
@@ -198,14 +198,12 @@ const styles = StyleSheet.create({
   },
   next: {
     ...typography.body,
-    fontWeight: "700",
     color: colors.onSurface,
     textAlign: "center",
     marginBottom: spacing.xs,
   },
   best: {
     ...typography.labelCaps,
-    fontVariant: ["tabular-nums"],
     color: colors.onSurfaceVariant,
     textAlign: "center",
   },
@@ -238,9 +236,8 @@ const styles = StyleSheet.create({
   },
   statValue: {
     ...typography.numericValue,
-    fontSize: 15,
+    fontSize: 16,
     lineHeight: 20,
-    fontVariant: ["tabular-nums"],
     color: colors.onSurface,
   },
   playAgain: {

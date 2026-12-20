@@ -99,20 +99,30 @@ snapshot — no per-screen color drift):
 
 ## Typography
 
-| Token                  | Font           | Size / Line-height | Weight | Letter-spacing | Usage                                            |
-| ---------------------- | -------------- | ------------------ | ------ | -------------- | ------------------------------------------------ |
-| `body-standard`        | Geist          | 16 / 24px          | 400    | —              | Body text                                        |
-| `button-text`          | Geist          | 14 / 20px          | 600    | 0.02em         | Button labels                                    |
-| `label-caps`           | Geist          | 12 / 16px          | 600    | 0.1em          | Uppercase small labels (BEST, COMBO, stat names) |
-| `timer-mono`           | JetBrains Mono | 24 / 32px          | 500    | —              | Timer badge digits, in-cell countdown numbers    |
-| `score-display`        | JetBrains Mono | 48 / 48px          | 700    | −0.05em        | Large score (results screen, logo digit)         |
-| `score-display-mobile` | JetBrains Mono | 36 / 36px          | 700    | —              | In-game current-score header (mobile)            |
+"Candy" lettering, picked by the owner on 2026-12-20: **Lilita One** for
+everything that shouts, **Nunito** for everything that explains. The big
+effect words on the candy stage already use Lilita One, so the game speaks in
+one voice. Tokens live in `src/ui/theme.ts` (`fonts`, `typography`).
 
-Two font families total: **Geist** (UI text/labels/buttons) and
-**JetBrains Mono** (all numeric displays — score, timer, stat values). This
-split is consistent across every screen — carry it into the RN
-implementation as two loaded font families via `expo-font`, not a system
-default.
+| Token (`typography.`) | Face       | Size / line | Weight | Spacing | Usage                                                    |
+| --------------------- | ---------- | ----------- | ------ | ------- | -------------------------------------------------------- |
+| `scoreMobile`         | Lilita One | 44 / 48     | 400    | —       | Big numbers (results score); in-game header uses 40 / 41 |
+| `title`               | Lilita One | 30 / 36     | 400    | 0.5     | Screen and panel titles (PAUSED, NEW BEST!, RUN OVER)    |
+| `buttonText`          | Lilita One | 15 / 20     | 400    | 0.6     | Button labels, power-up names                            |
+| `numericValue`        | Lilita One | 18 / 24     | 400    | —       | Best, goal target, stat values                           |
+| `timerMono`           | Lilita One | 24 / 32     | 400    | —       | Large countdown digits                                   |
+| `labelCaps`           | Nunito     | 13 / 17     | 800    | 1       | Small capital labels (BEST, "3 LEFT", captions)          |
+| `body`                | Nunito     | 16 / 24     | 700    | —       | Body text, hints, dialog messages                        |
+
+- Score and titles carry a solid drop shadow: `#1A2270`, offset 0 / 3,
+  radius 1 (Android draws no text shadow with radius 0). Small text has none.
+- Lilita One has one weight: every style that names it uses weight 400, and
+  every Nunito style uses the weight of the face it names (700 or 800).
+  Android otherwise fakes a bold or falls back to the system face.
+- Lilita One has no fixed-width digits; numbers sit centred in boxes that keep
+  their width.
+- The three faces are built into the Android app (`expo-font` in
+  `app.config.ts`) and also loaded in `src/ui/fonts.ts`.
 
 ## Board geometry
 

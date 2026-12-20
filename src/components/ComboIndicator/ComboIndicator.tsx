@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
 
 import { COMBO_WINDOW } from "../../config/balance";
-import { radius, spacing } from "../../ui/theme";
+import { fonts, radius, spacing } from "../../ui/theme";
 import { useTheme } from "../../ui/ThemeProvider";
 import { motionKey } from "../../ui/motionKey";
 
@@ -117,8 +117,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   text: {
-    fontSize: 13,
+    fontFamily: fonts.display,
+    fontSize: 14,
     lineHeight: 17,
-    fontWeight: "700",
+    fontWeight: "400",
   },
 });

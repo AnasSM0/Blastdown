@@ -179,9 +179,9 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   title: {
-    ...typography.labelCaps,
-    fontSize: 18,
-    letterSpacing: 1.5,
+    ...typography.title,
+    fontSize: 26,
+    lineHeight: 32,
     color: colors.onSurface,
   },
   section: {

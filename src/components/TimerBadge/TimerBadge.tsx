@@ -7,6 +7,7 @@ import { getPulseConfig } from "../../ui/timerPulse";
 import { getBadgeVisual } from "./timerBadgeStyle";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 import { motionKey } from "../../ui/motionKey";
+import { fonts } from "../../ui/theme";
 
 /** Value-change tick tuning — brief and within the Phase 2 100–220 ms band. */
 const TICK_SCALE = 1.16;
@@ -140,9 +141,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   digit: {
+    fontFamily: fonts.display,
     fontSize: 14,
-    fontWeight: "700",
+    fontWeight: "400",
     includeFontPadding: false,
-    fontVariant: ["tabular-nums"],
   },
 });

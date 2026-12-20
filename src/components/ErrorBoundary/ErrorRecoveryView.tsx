@@ -43,10 +43,11 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   title: {
-    ...typography.labelCaps,
+    ...typography.title,
+    fontSize: 24,
+    lineHeight: 30,
     color: colors.onSurface,
     textAlign: "center",
-    letterSpacing: 2,
   },
   body: {
     ...typography.body,

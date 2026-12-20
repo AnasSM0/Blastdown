@@ -5,20 +5,37 @@ import type { TextStyle } from "react-native";
  *  on 2026-12-20 (night blue; blocks, accent and danger unchanged). Never
  *  gameplay values. */
 
-/** Loaded font-family names (docs/STYLE_GUIDE.md typography). These are plain
- *  strings so any module can reference them without importing the font
- *  binaries — only src/ui/fonts.ts (used by the root layout) loads the actual
- *  faces via expo-font. Until a face loads, or if loading fails, React Native
- *  falls back to the system font for that name — a safe, automatic fallback. */
+/** Loaded font-family names (docs/STYLE_GUIDE.md typography): the "Candy"
+ *  lettering the owner picked on 2026-12-20. These are plain strings so any
+ *  module can reference them without importing the font binaries — only
+ *  src/ui/fonts.ts loads the faces, and the same files are built into the
+ *  Android app. Until a face loads, or if loading fails, React Native falls
+ *  back to the system font for that name — a safe, automatic fallback. */
 export const fonts = {
-  /** Geist — UI text, labels, buttons, body. */
-  uiRegular: "Geist_400Regular",
-  uiSemiBold: "Geist_600SemiBold",
-  /** JetBrains Mono — all numeric displays (score, timer, stat values). */
-  monoMedium: "JetBrainsMono_500Medium",
-  monoSemiBold: "JetBrainsMono_600SemiBold",
-  monoBold: "JetBrainsMono_700Bold",
+  /** Lilita One — everything that shouts: numbers, titles, buttons. */
+  display: "LilitaOne_400Regular",
+  /** Nunito 700 — everything that explains: body text, hints, messages. */
+  body: "Nunito_700Bold",
+  /** Nunito 800 — small capital labels. */
+  label: "Nunito_800ExtraBold",
 } as const;
+
+/** The one weight each face has. A single-weight family asked for any other
+ *  weight makes Android fake a bold or fall back to the system face, so every
+ *  style names the weight of the face it names. */
+export const FACE_WEIGHT: Readonly<Record<string, TextStyle["fontWeight"]>> = {
+  [fonts.display]: "400",
+  [fonts.body]: "700",
+  [fonts.label]: "800",
+};
+
+/** The solid drop under the score and titles. Android draws no text shadow
+ *  with radius 0, so it carries a radius of 1. */
+export const displayShadow = {
+  textShadowColor: "#1A2270",
+  textShadowOffset: { width: 0, height: 3 },
+  textShadowRadius: 1,
+} as const satisfies TextStyle;
 
 export const colors = {
   /** The top of the screen gradient. Solid behind it, and on its own where no
@@ -76,50 +93,59 @@ export function cellRadius(size: number): number {
 
 export const typography = {
   body: {
-    fontFamily: fonts.uiRegular,
+    fontFamily: fonts.body,
     fontSize: 16,
     lineHeight: 24,
-    fontWeight: "400",
+    fontWeight: "700",
     color: colors.onSurface,
   },
   buttonText: {
-    fontFamily: fonts.uiSemiBold,
-    fontSize: 14,
+    fontFamily: fonts.display,
+    fontSize: 15,
     lineHeight: 20,
-    fontWeight: "600",
-    letterSpacing: 0.3,
+    fontWeight: "400",
+    letterSpacing: 0.6,
     color: colors.onSurface,
   },
   labelCaps: {
-    fontFamily: fonts.uiSemiBold,
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: "600",
-    letterSpacing: 1.2,
+    fontFamily: fonts.label,
+    fontSize: 13,
+    lineHeight: 17,
+    fontWeight: "800",
+    letterSpacing: 1,
     textTransform: "uppercase",
     color: colors.onSurfaceVariant,
   },
+  /** Screen and panel titles (PAUSED, NEW BEST!, tutorial steps). */
+  title: {
+    fontFamily: fonts.display,
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: "400",
+    letterSpacing: 0.5,
+    color: colors.onSurface,
+    ...displayShadow,
+  },
   timerMono: {
-    fontFamily: fonts.monoMedium,
+    fontFamily: fonts.display,
     fontSize: 24,
     lineHeight: 32,
-    fontWeight: "500",
+    fontWeight: "400",
     color: colors.onSurface,
   },
   scoreMobile: {
-    fontFamily: fonts.monoBold,
-    fontSize: 36,
-    lineHeight: 40,
-    fontWeight: "700",
-    fontVariant: ["tabular-nums"],
+    fontFamily: fonts.display,
+    fontSize: 44,
+    lineHeight: 48,
+    fontWeight: "400",
     color: colors.onSurface,
+    ...displayShadow,
   },
   numericValue: {
-    fontFamily: fonts.monoSemiBold,
+    fontFamily: fonts.display,
     fontSize: 18,
     lineHeight: 24,
-    fontWeight: "600",
-    fontVariant: ["tabular-nums"],
+    fontWeight: "400",
     color: colors.onSurface,
   },
 } satisfies Record<string, TextStyle>;

@@ -127,11 +127,9 @@ const config: ExpoConfig = {
       // loaded font arrives, and its labels then lose their last word.
       {
         fonts: [
-          "./node_modules/@expo-google-fonts/geist/400Regular/Geist_400Regular.ttf",
-          "./node_modules/@expo-google-fonts/geist/600SemiBold/Geist_600SemiBold.ttf",
-          "./node_modules/@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf",
-          "./node_modules/@expo-google-fonts/jetbrains-mono/600SemiBold/JetBrainsMono_600SemiBold.ttf",
-          "./node_modules/@expo-google-fonts/jetbrains-mono/700Bold/JetBrainsMono_700Bold.ttf",
+          "./node_modules/@expo-google-fonts/lilita-one/400Regular/LilitaOne_400Regular.ttf",
+          "./node_modules/@expo-google-fonts/nunito/700Bold/Nunito_700Bold.ttf",
+          "./node_modules/@expo-google-fonts/nunito/800ExtraBold/Nunito_800ExtraBold.ttf",
         ],
       },
     ],

@@ -226,9 +226,9 @@ const styles = StyleSheet.create({
     color: colors.accent,
   },
   title: {
-    ...typography.labelCaps,
-    fontSize: 18,
-    letterSpacing: 3,
+    ...typography.title,
+    fontSize: 26,
+    lineHeight: 32,
     color: colors.onSurface,
   },
   list: {

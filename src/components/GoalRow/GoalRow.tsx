@@ -182,6 +182,5 @@ const styles = StyleSheet.create({
     ...typography.numericValue,
     fontSize: 11,
     lineHeight: 15,
-    fontVariant: ["tabular-nums"],
   },
 });
