@@ -3,6 +3,9 @@ import { StyleSheet } from "react-native";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 
 import { TutorialView } from "../../src/components/Tutorial";
+import { cellSizeForBoard } from "../../src/ui/boardGeometry";
+import { trayMetrics } from "../../src/ui/pieceInteraction";
+import { spacing } from "../../src/ui/theme";
 
 describe("TutorialView", () => {
   it("shows step 1 with the exact copy and no Skip until the placement is done", async () => {
@@ -67,8 +70,9 @@ describe("TutorialView", () => {
     };
     const short = await room(340);
     expect(short).toBeGreaterThan(200);
-    // The tray still needs its own room under the board.
-    expect(short).toBeLessThanOrEqual(340 - 72);
+    // The shelf, sized from this board's own cells, still fits under it.
+    const shelf = trayMetrics(cellSizeForBoard(short), 328).shelfHeight;
+    expect(short + shelf + spacing.lg).toBeLessThanOrEqual(340);
     // The hint goes away after the first placement and leaves more room.
     expect(await room(400)).toBe(short);
   });

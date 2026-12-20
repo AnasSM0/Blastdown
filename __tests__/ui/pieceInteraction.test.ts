@@ -12,6 +12,7 @@ import {
   dragLiftForCell,
   placementSettlePlan,
   refillPlanForSlot,
+  TRAY_MAX_SHELF_HEIGHT,
   trayMetrics,
 } from "../../src/ui/pieceInteraction";
 import {
@@ -50,12 +51,43 @@ describe("piece interaction presentation contract", () => {
     [412, 45],
   ])("keeps three adaptive tray slots usable at %ipx", (availableWidth, boardCellSize) => {
     const metrics = trayMetrics(boardCellSize, availableWidth);
-    expect(metrics.slotSize * 3 + metrics.gap * 2).toBeLessThanOrEqual(availableWidth);
+    // Three slots, their gaps and the shelf's own edges all fit the width.
+    expect(metrics.slotSize * 3 + metrics.gap * 2 + metrics.shelfPadding * 2).toBeLessThanOrEqual(
+      availableWidth,
+    );
     expect(metrics.singleCellSize / boardCellSize).toBeGreaterThanOrEqual(0.65);
     expect(metrics.singleCellSize / boardCellSize).toBeLessThanOrEqual(0.8);
     expect(metrics.shapeCellSize({ maxRow: 2, maxColumn: 2 })).toBeLessThanOrEqual(
       metrics.singleCellSize,
     );
+  });
+
+  it.each([
+    [320, 34],
+    [360, 39],
+    [412, 45],
+  ])("draws tray pieces large enough to read at %ipx", (availableWidth, boardCellSize) => {
+    const metrics = trayMetrics(boardCellSize, availableWidth);
+    // The owner mistook board blocks for the pieces to play (2026-12-20): the
+    // tray drew a three-long piece at about a third of board scale.
+    expect(
+      metrics.shapeCellSize({ maxRow: 0, maxColumn: 2 }) / boardCellSize,
+    ).toBeGreaterThanOrEqual(0.58);
+    expect(
+      metrics.shapeCellSize({ maxRow: 1, maxColumn: 1 }) / boardCellSize,
+    ).toBeGreaterThanOrEqual(0.65);
+    // The longest piece still shows five separate blocks.
+    expect(metrics.shapeCellSize({ maxRow: 0, maxColumn: 4 })).toBeGreaterThanOrEqual(12);
+    // A piece never draws larger than on the board, whatever the slot allows.
+    expect(metrics.shapeCellSize({ maxRow: 0, maxColumn: 0 })).toBeLessThan(boardCellSize);
+  });
+
+  it("gives the shelf room for its slots, its edges and its raised lip", () => {
+    const metrics = trayMetrics(39, 360);
+    expect(metrics.shelfHeight).toBeGreaterThan(metrics.slotSize);
+    expect(metrics.shelfHeight).toBeLessThanOrEqual(TRAY_MAX_SHELF_HEIGHT);
+    // A small board (short screen) gets a smaller shelf, so the board keeps its room.
+    expect(trayMetrics(26, 360).shelfHeight).toBeLessThan(metrics.shelfHeight);
   });
 
   it("derives the visual drag lift from cell geometry and clamps extreme layouts", () => {

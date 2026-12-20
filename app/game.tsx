@@ -3,7 +3,6 @@ import { BackHandler, StyleSheet, View, type LayoutChangeEvent } from "react-nat
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 
-import { BOARD_CONTENT_INSET } from "../src/components/GameBoard";
 import { BoardImpulseFrame } from "../src/components/BoardImpulseFrame";
 import { ComboHeat } from "../src/components/ComboHeat";
 import { CandyStage, HAS_CANDY_STAGE } from "../src/components/effects/CandyStage";
@@ -68,9 +67,10 @@ import { useGameSession } from "../src/state/GameSessionProvider";
 import { useProfile } from "../src/state/ProfileProvider";
 import { spacing } from "../src/ui/theme";
 import { useTheme } from "../src/ui/ThemeProvider";
+import { cellSizeForBoard, fitBoardSide } from "../src/ui/boardGeometry";
 import { resolveDangerState } from "../src/ui/dangerState";
 import { resolveScoreImpactForTurn } from "../src/ui/scoreImpact";
-import { INVALID_PREVIEW_MS } from "../src/ui/pieceInteraction";
+import { INVALID_PREVIEW_MS, trayMetrics } from "../src/ui/pieceInteraction";
 
 type GameViewProps = {
   controller: GameController;
@@ -95,26 +95,26 @@ type GameViewProps = {
 /** Upper bound on the board's edge so it never balloons on tablets/wide screens
  *  (mirrors GameBoard's own maxWidth). */
 const MAX_BOARD_SIZE = 420;
-/** Fixed height the tray + action dock (plus a little breathing room) need
- *  beneath the board. The board's height budget is the content height MINUS this
- *  reserve, so the tray and dock always fit and never clip below the safe area —
- *  even on very short screens or at large text. Tray ≈ 88, dock ≈ 84, gaps ≈ 28. */
-const RESERVED_BELOW_BOARD = 200;
+/** Height the power-up dock (≈ 70), the gaps around the piece shelf (12 + 8) and
+ *  a little breathing room for large text need beneath the board. */
+const DOCK_AND_GAPS = 120;
+
+/** Height the piece shelf and the power-ups need beneath a board of this size.
+ *  The board's height budget is the content height MINUS this, so they always
+ *  fit and never clip below the safe area, even on very short screens or at
+ *  large text. The shelf grows with the board's cells, so a small board asks
+ *  for less. */
+export function roomBelowBoard(boardSide: number, contentWidth: number): number {
+  return trayMetrics(cellSizeForBoard(boardSide), contentWidth).shelfHeight + DOCK_AND_GAPS;
+}
 
 /** Board edge length from the measured INNER content box (the content view's own
  *  padding already removed by the caller): the largest square that fits the
- *  available width and the height left after reserving the tray + dock, capped.
+ *  available width and the height left after the shelf and the power-ups, capped.
  *  Returns 0 until measured (nothing renders that frame). Pure — no fixed device
  *  coordinates, just measured geometry. */
 export function computeBoardSide(content: { width: number; height: number }): number {
-  if (content.width <= 0 || content.height <= 0) {
-    return 0;
-  }
-  const heightBudget = content.height - RESERVED_BELOW_BOARD;
-  if (heightBudget <= 0) {
-    return 0;
-  }
-  return Math.min(content.width, heightBudget, MAX_BOARD_SIZE);
+  return fitBoardSide(content, (side) => roomBelowBoard(side, content.width), MAX_BOARD_SIZE);
 }
 
 const NO_EVENTS: readonly GameEvent[] = [];
@@ -270,7 +270,7 @@ export function GameView({
   const freezeOutcome = useRewardOutcome(reducedMotion);
   const defuseOutcome = useRewardOutcome(reducedMotion);
   const [previewOrigin, setPreviewOrigin] = useState<CellPosition | null>(null);
-  const [cellSize, setCellSize] = useState(boardSize ? boardSizeToCell(boardSize) : 0);
+  const [cellSize, setCellSize] = useState(boardSize ? cellSizeForBoard(boardSize) : 0);
 
   // Only authoritative interaction states block a new action. Presentation
   // effects intentionally do not participate: their queue can remain active
@@ -911,13 +911,6 @@ export function GameScreenContent({
   );
 }
 
-/** Content cell size implied by a fixed outer board size (test seam parity
- *  with GameBoard's own computation). */
-function boardSizeToCell(outerSize: number): number {
-  const contentSize = outerSize - 2 * BOARD_CONTENT_INSET;
-  return (contentSize - (BOARD_SIZE - 1) * spacing.gridGutter) / BOARD_SIZE;
-}
-
 export default function GameScreen() {
   const router = useRouter();
   const { controller, startNewRun, clearActiveRun, flushActiveRun } = useGameSession();
@@ -970,9 +963,10 @@ const styles = StyleSheet.create({
   boardWrapper: {
     alignSelf: "center",
   },
+  // A clear gap sets the shelf apart from the board.
   trayZone: {
     justifyContent: "center",
-    marginTop: spacing.xs,
+    marginTop: spacing.md,
   },
   actionZone: {
     justifyContent: "center",

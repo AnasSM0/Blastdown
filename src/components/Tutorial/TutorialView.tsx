@@ -3,9 +3,8 @@ import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { DragGhost } from "../DragGhost";
-import { BOARD_CONTENT_INSET, GameBoard } from "../GameBoard";
+import { GameBoard } from "../GameBoard";
 import { PieceTray } from "../PieceTray";
-import { BOARD_SIZE } from "../../domain/board";
 import { createInitialGameState } from "../../domain/game";
 import type { GameState } from "../../domain/gameTypes";
 import type { CellPosition } from "../../domain/placement";
@@ -13,6 +12,8 @@ import { getTimerBadgePlacements, type PlacementPreview } from "../../domain/sel
 import { useEffectiveReducedMotion } from "../../hooks/useEffectiveReducedMotion";
 import { useGameController } from "../../hooks/useGameController";
 import { usePieceDrag } from "../../hooks/usePieceDrag";
+import { cellSizeForBoard, fitBoardSide } from "../../ui/boardGeometry";
+import { trayMetrics } from "../../ui/pieceInteraction";
 import { tutorialSteps, TUTORIAL_STEP_COUNT } from "../../features/tutorial/tutorialContent";
 import { colors, radius, spacing, typography } from "../../ui/theme";
 import { ReactorBackground } from "../ReactorBackground";
@@ -32,14 +33,11 @@ type TutorialViewProps = {
 
 /** Same limit as the game screen, so the board does not balloon on tablets. */
 const MAX_BOARD_SIZE = 420;
-/** Room kept under the board for the tray, on every step, so the board keeps one
- *  size through the whole tutorial. */
-const TRAY_ROOM = 72 + spacing.lg;
-
-/** Cell size a board of this outer size has, as `GameBoard` works it out. */
-function cellSizeOf(outerSize: number): number {
-  const contentSize = outerSize - 2 * BOARD_CONTENT_INSET;
-  return (contentSize - (BOARD_SIZE - 1) * spacing.gridGutter) / BOARD_SIZE;
+/** Room kept under a board of this size for the piece shelf, on every step, so
+ *  the board keeps one size through the whole tutorial. The shelf is sized from
+ *  the board's cells, as on the game screen. */
+function trayRoom(boardSide: number, width: number): number {
+  return trayMetrics(cellSizeForBoard(boardSide), width).shelfHeight + spacing.lg;
 }
 
 /** Highlight is drawn by reusing the board's valid-preview treatment. */
@@ -67,9 +65,11 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
   // screen of a short phone with large text. It only ever gets smaller: the text
   // changes from step to step and the board must not jump with it.
   const [fittedSize, setFittedSize] = useState<number | undefined>(undefined);
+  const [playWidth, setPlayWidth] = useState<number | undefined>(undefined);
   const handlePlayAreaLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
-    const next = Math.min(width, height - TRAY_ROOM, MAX_BOARD_SIZE);
+    setPlayWidth(width);
+    const next = fitBoardSide({ width, height }, (side) => trayRoom(side, width), MAX_BOARD_SIZE);
     if (next > 0) {
       setFittedSize((current) => (current === undefined ? next : Math.min(current, next)));
     }
@@ -107,7 +107,7 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
 
   const reducedMotion = useEffectiveReducedMotion();
   const size = boardSize ?? fittedSize;
-  const [cellSize, setCellSize] = useState(boardSize ? cellSizeOf(boardSize) : 0);
+  const [cellSize, setCellSize] = useState(boardSize ? cellSizeForBoard(boardSize) : 0);
   const controllerRef = useRef(controller);
   useEffect(() => {
     controllerRef.current = controller;
@@ -245,6 +245,7 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
               draggingHandId={drag?.handId ?? null}
               reducedMotion={reducedMotion}
               boardCellSize={cellSize || undefined}
+              availableWidth={playWidth}
             />
           ) : null}
         </View>

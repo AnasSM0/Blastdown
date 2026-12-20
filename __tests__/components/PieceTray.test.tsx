@@ -26,6 +26,17 @@ function styleOf(node: { props: Record<string, unknown> }): ViewStyle {
 }
 
 describe("PieceTray", () => {
+  it("sets the pieces on one raised shelf, apart from the board", async () => {
+    const view = await render(<PieceTray hand={hand} selectedHandId={null} onSelect={jest.fn()} />);
+    const shelf = StyleSheet.flatten(view.getByTestId("piece-shelf").props.style);
+    expect(shelf.backgroundColor).toBeTruthy();
+    // The raised lip that makes it read as a shelf.
+    expect(Number(shelf.borderBottomWidth)).toBeGreaterThan(Number(shelf.borderWidth));
+    // The pieces sit on the shelf, not each in its own tile.
+    const slot = StyleSheet.flatten(view.getByTestId("tray-piece-h1").props.style);
+    expect(slot.backgroundColor).toBe("transparent");
+  });
+
   it("renders exactly three pieces when the hand is full", async () => {
     const result = await render(
       <PieceTray hand={hand} selectedHandId={null} onSelect={jest.fn()} />,

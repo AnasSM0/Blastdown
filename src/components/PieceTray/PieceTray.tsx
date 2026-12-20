@@ -22,6 +22,8 @@ import {
   REFILL_POP_SIZES,
   refillPlanForSlot,
   sizeRange,
+  TRAY_SHELF_BORDER,
+  TRAY_SHELF_LIP,
   trayMetrics,
   type TrayHome,
   type TrayMetrics,
@@ -195,7 +197,7 @@ function EmptySlot({ slotSize }: { slotSize: number }) {
         styles.slot,
         styles.slotEmpty,
         { width: slotSize, height: slotSize },
-        { backgroundColor: theme.surfaceBg, borderColor: theme.surfaceBg },
+        { backgroundColor: theme.boardBg, borderColor: theme.boardBg },
       ]}
       accessibilityLabel="Empty slot"
       accessible
@@ -318,8 +320,9 @@ function TraySlot({
       style={[
         styles.slot,
         { width: metrics.slotSize, height: metrics.slotSize },
-        { backgroundColor: theme.surfaceBg, borderColor: theme.surfaceBg },
-        activeSurface && { borderColor: theme.accent },
+        // The shelf is the surface. A piece gets its own frame only when held.
+        { backgroundColor: "transparent", borderColor: "transparent" },
+        activeSurface && { borderColor: theme.accent, backgroundColor: `${theme.accent}1F` },
         dragging && styles.slotDragging,
         liftTransform,
       ]}
@@ -406,6 +409,7 @@ export function PieceTray({
 }: PieceTrayProps) {
   const osReducedMotion = useReducedMotion();
   const reducedMotion = reducedMotionProp ?? osReducedMotion;
+  const theme = useTheme();
   const slots = layoutSlots(hand);
   const metrics = useMemo(
     () => trayMetrics(boardCellSize, availableWidth),
@@ -414,36 +418,50 @@ export function PieceTray({
   const refilling = refillNonce !== undefined;
 
   return (
-    <View style={[styles.tray, { columnGap: metrics.gap }]} testID="piece-tray">
-      {slots.map((piece, index) => (
-        <View
-          key={`slot-${index}`}
-          testID={`tray-slot-${index}`}
-          style={[styles.slotWrapper, { width: metrics.slotSize, height: metrics.slotSize }]}
-        >
-          {piece ? (
-            <TraySlot
-              key={piece.handId}
-              piece={piece}
-              selected={piece.handId === selectedHandId}
-              dragging={piece.handId === draggingHandId}
-              reducedMotion={reducedMotion}
-              onSelect={onSelect}
-              onPickup={onPickup}
-              onDragStart={onDragStart}
-              onDragMove={onDragMove}
-              onDragEnd={onDragEnd}
-              onDragCancel={onDragCancel}
-              metrics={metrics}
-              slotIndex={index}
-              refilling={refilling}
-              fuseCountdown={fuseCountdown}
-            />
-          ) : (
-            <EmptySlot slotSize={metrics.slotSize} />
-          )}
-        </View>
-      ))}
+    <View style={styles.tray} testID="piece-tray">
+      <View
+        style={[
+          styles.shelf,
+          {
+            columnGap: metrics.gap,
+            padding: metrics.shelfPadding - TRAY_SHELF_BORDER,
+            backgroundColor: theme.surfaceBg,
+            borderColor: theme.boardFrame,
+            borderBottomColor: theme.boardBg,
+          },
+        ]}
+        testID="piece-shelf"
+      >
+        {slots.map((piece, index) => (
+          <View
+            key={`slot-${index}`}
+            testID={`tray-slot-${index}`}
+            style={[styles.slotWrapper, { width: metrics.slotSize, height: metrics.slotSize }]}
+          >
+            {piece ? (
+              <TraySlot
+                key={piece.handId}
+                piece={piece}
+                selected={piece.handId === selectedHandId}
+                dragging={piece.handId === draggingHandId}
+                reducedMotion={reducedMotion}
+                onSelect={onSelect}
+                onPickup={onPickup}
+                onDragStart={onDragStart}
+                onDragMove={onDragMove}
+                onDragEnd={onDragEnd}
+                onDragCancel={onDragCancel}
+                metrics={metrics}
+                slotIndex={index}
+                refilling={refilling}
+                fuseCountdown={fuseCountdown}
+              />
+            ) : (
+              <EmptySlot slotSize={metrics.slotSize} />
+            )}
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -451,10 +469,18 @@ export function PieceTray({
 const styles = StyleSheet.create({
   tray: {
     position: "relative",
+    alignItems: "center",
+  },
+  // One raised shelf holds the three pieces, so they read as "yours to play"
+  // and not as part of the board. No `overflow: hidden` and no elevation: the
+  // slots inside it carry transforms (see `slot`).
+  shelf: {
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    paddingVertical: 6,
+    borderRadius: radius.panel,
+    borderWidth: TRAY_SHELF_BORDER,
+    borderBottomWidth: TRAY_SHELF_BORDER + TRAY_SHELF_LIP,
   },
   // Fixed-size wrapper reserving each slot's footprint, so consuming a piece
   // leaves a gap in place rather than letting the others reflow.

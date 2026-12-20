@@ -68,13 +68,26 @@ export function returnShake(progress: number): number {
   return Math.sin((progress * RETURN_SHAKE_MS) / 22) * 5 * (1 - progress);
 }
 
-const TRAY_MIN_SLOT = 58;
-const TRAY_MAX_SLOT = 72;
-const TRAY_MIN_GAP = 8;
+// The pieces sit on one raised shelf under the board. They are drawn large:
+// the owner could not tell the pieces to play from the blocks on the board when
+// the tray drew them at a third of board scale (2026-12-20).
+const TRAY_MIN_SLOT = 64;
+const TRAY_MAX_SLOT = 104;
+const TRAY_SLOT_PER_CELL = 2.4;
+const TRAY_MIN_GAP = 6;
 const TRAY_MAX_GAP = 12;
 const TRAY_CELL_RATIO = 0.72;
-const TRAY_INSET = 10;
+const TRAY_INSET = 5;
 const TRAY_CELL_GAP = 2;
+/** Space between the shelf's edge and its slots, on every side. */
+export const TRAY_SHELF_PADDING = 8;
+/** The darker strip along the shelf's bottom edge that makes it look raised. */
+export const TRAY_SHELF_LIP = 6;
+/** The shelf's outline. */
+export const TRAY_SHELF_BORDER = 1;
+const TRAY_SHELF_EXTRA = TRAY_SHELF_PADDING * 2 + TRAY_SHELF_BORDER * 2 + TRAY_SHELF_LIP;
+/** The tallest the shelf can be, for layouts that reserve room before measuring. */
+export const TRAY_MAX_SHELF_HEIGHT = TRAY_MAX_SLOT + TRAY_SHELF_EXTRA;
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(maximum, Math.max(minimum, value));
@@ -85,6 +98,10 @@ export type ShapeBounds = { maxRow: number; maxColumn: number };
 export type TrayMetrics = {
   slotSize: number;
   gap: number;
+  /** Space between the shelf's edge and its slots. */
+  shelfPadding: number;
+  /** The whole shelf, lip included. */
+  shelfHeight: number;
   singleCellSize: number;
   cellGap: number;
   shapeCellSize: (bounds: ShapeBounds) => number;
@@ -94,18 +111,27 @@ export type TrayMetrics = {
  * Size the three stable tray slots from measured space and the board's actual
  * cell geometry. A single remains visually substantial (72% of a board cell),
  * while larger shapes shrink only as much as required to fit the same slot.
+ * The slots are wide enough that a three-long piece keeps most of that scale.
  */
 export function trayMetrics(boardCellSize: number, availableWidth: number): TrayMetrics {
   const safeCell = boardCellSize > 0 ? boardCellSize : 36;
   const safeWidth = availableWidth > 0 ? availableWidth : 320;
-  const gap = clamp(safeWidth * 0.035, TRAY_MIN_GAP, TRAY_MAX_GAP);
-  const widthLimitedSlot = Math.max(0, (safeWidth - gap * 2) / 3);
-  const slotSize = Math.min(clamp(safeCell * 1.7, TRAY_MIN_SLOT, TRAY_MAX_SLOT), widthLimitedSlot);
+  const gap = clamp(safeWidth * 0.025, TRAY_MIN_GAP, TRAY_MAX_GAP);
+  const widthLimitedSlot = Math.max(
+    0,
+    (safeWidth - (TRAY_SHELF_PADDING + TRAY_SHELF_BORDER) * 2 - gap * 2) / 3,
+  );
+  const slotSize = Math.min(
+    clamp(safeCell * TRAY_SLOT_PER_CELL, TRAY_MIN_SLOT, TRAY_MAX_SLOT),
+    widthLimitedSlot,
+  );
   const singleCellSize = Math.min(safeCell * TRAY_CELL_RATIO, slotSize - TRAY_INSET * 2);
 
   return {
     slotSize,
     gap,
+    shelfPadding: TRAY_SHELF_PADDING + TRAY_SHELF_BORDER,
+    shelfHeight: slotSize + TRAY_SHELF_EXTRA,
     singleCellSize,
     cellGap: TRAY_CELL_GAP,
     shapeCellSize: ({ maxRow, maxColumn }) => {
