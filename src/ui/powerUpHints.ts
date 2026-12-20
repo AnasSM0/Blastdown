@@ -40,6 +40,18 @@ export function hintFor(
   return null;
 }
 
+/** Whether the reason for a hint on screen is still there: a low fuse for the
+ *  fuse hint, a move to take back for the Undo hint. */
+export function hintStillDue(hint: PowerUpHintId, state: GameState): boolean {
+  if (state.status !== "playing") {
+    return false;
+  }
+  if (hint === "undo") {
+    return canUndo(state);
+  }
+  return Object.values(state.activeTimers).some((timer) => timer.remainingTurns <= LOW_FUSE);
+}
+
 /** The one line the hint shows, naming only what has not been seen. */
 export function hintText(hint: PowerUpHintId, seen: SeenHints): string {
   if (hint === "undo") {

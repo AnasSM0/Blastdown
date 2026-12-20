@@ -111,21 +111,29 @@ type PowerUpHints = {
 /** Upper bound on the board's edge so it never balloons on tablets/wide screens
  *  (mirrors GameBoard's own maxWidth). */
 const MAX_BOARD_SIZE = 420;
-/** Fixed height of the one-line first-use hint above the power-ups. It is kept
- *  whether or not a hint shows, so nothing below the board ever moves. */
+/** Fixed height of the one-line first-use hint above the power-ups. While any
+ *  hint is unseen it is kept whether or not one shows, so nothing below the
+ *  board moves; once all are seen the board gets it back. */
 const HINT_ROW_HEIGHT = 24;
-/** Height the power-up dock (≈ 70), the gaps around the piece shelf (12 + 8),
- *  the hint row and a little breathing room for large text need beneath the
- *  board. */
-const DOCK_AND_GAPS = 120 + HINT_ROW_HEIGHT;
+/** Height the power-up dock (≈ 70), the gaps around the piece shelf (12 + 8)
+ *  and a little breathing room for large text need beneath the board. */
+const DOCK_AND_GAPS = 120;
 
 /** Height the piece shelf and the power-ups need beneath a board of this size.
  *  The board's height budget is the content height MINUS this, so they always
  *  fit and never clip below the safe area, even on very short screens or at
  *  large text. The shelf grows with the board's cells, so a small board asks
  *  for less. */
-export function roomBelowBoard(boardSide: number, contentWidth: number): number {
-  return trayMetrics(cellSizeForBoard(boardSide), contentWidth).shelfHeight + DOCK_AND_GAPS;
+export function roomBelowBoard(boardSide: number, contentWidth: number, hintRow = true): number {
+  return (
+    trayMetrics(cellSizeForBoard(boardSide), contentWidth).shelfHeight +
+    DOCK_AND_GAPS +
+    (hintRow ? HINT_ROW_HEIGHT : 0)
+  );
+}
+
+function anyHintUnseen(seen: SeenHints): boolean {
+  return !seen.freeze || !seen.defuse || !seen.undo;
 }
 
 /** Board edge length from the measured INNER content box (the content view's own
@@ -133,8 +141,15 @@ export function roomBelowBoard(boardSide: number, contentWidth: number): number 
  *  available width and the height left after the shelf and the power-ups, capped.
  *  Returns 0 until measured (nothing renders that frame). Pure — no fixed device
  *  coordinates, just measured geometry. */
-export function computeBoardSide(content: { width: number; height: number }): number {
-  return fitBoardSide(content, (side) => roomBelowBoard(side, content.width), MAX_BOARD_SIZE);
+export function computeBoardSide(
+  content: { width: number; height: number },
+  hintRow = true,
+): number {
+  return fitBoardSide(
+    content,
+    (side) => roomBelowBoard(side, content.width, hintRow),
+    MAX_BOARD_SIZE,
+  );
 }
 
 const NO_EVENTS: readonly GameEvent[] = [];
@@ -175,13 +190,25 @@ export function GameView({
   // an undo takes `turn` back by one, and the move that follows would then
   // reuse the undone move's ids and lose its effect, sound and score count.
   const turn = presentationTurn(state);
+  const [paused, setPaused] = useState(false);
   const hint = usePowerUpHint({
     state,
     events: controller.lastEvents,
     turn,
     seen: hints?.seen,
     onSeen: hints?.onSeen,
+    paused,
   });
+  // The hint row keeps its room only while some hint is still unseen. Decided
+  // once, when the flags are first known on this screen, so nothing moves in
+  // the middle of a run. Until then the room is kept.
+  const [rowDecision, setRowDecision] = useState<boolean | null>(() =>
+    hints ? anyHintUnseen(hints.seen) : null,
+  );
+  if (rowDecision === null && hints) {
+    setRowDecision(anyHintUnseen(hints.seen));
+  }
+  const hintRow = rowDecision ?? true;
   const reducedMotion = useEffectiveReducedMotion();
   // With the stage, it alone shows a turn: the older layers, the words and the
   // cell settle below stay off. They remain for builds without it, for reduced
@@ -256,7 +283,6 @@ export function GameView({
     [controller.lastEvents, turn],
   );
 
-  const [paused, setPaused] = useState(false);
   const feedback = useGameFeedback({
     sessionGeneration: controller.sessionGeneration,
     turn,
@@ -285,7 +311,7 @@ export function GameView({
   // content view's own padding is subtracted here — otherwise the board would be
   // sized to the full padded width and overrun both gutters.
   const [contentBox, setContentBox] = useState({ width: 0, height: 0 });
-  const boardSide = boardSize ?? computeBoardSide(contentBox);
+  const boardSide = boardSize ?? computeBoardSide(contentBox, hintRow);
   const handleContentLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     const innerWidth = Math.max(0, width - 2 * spacing.screenPadding);
@@ -829,20 +855,22 @@ export function GameView({
             />
           </View>
           <View style={styles.actionZone} testID="gameplay-action-zone">
-            <View pointerEvents="none" style={styles.hintRow} testID="power-up-hint">
-              {hint ? (
-                <Text
-                  testID="power-up-hint-text"
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.75}
-                  maxFontSizeMultiplier={1.3}
-                  style={[styles.hintText, { color: theme.onSurface }]}
-                >
-                  {hintText(hint.hint, hint.seen)}
-                </Text>
-              ) : null}
-            </View>
+            {hintRow ? (
+              <View pointerEvents="none" style={styles.hintRow} testID="power-up-hint">
+                {hint ? (
+                  <Text
+                    testID="power-up-hint-text"
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                    maxFontSizeMultiplier={1.3}
+                    style={[styles.hintText, { color: theme.onSurface }]}
+                  >
+                    {hintText(hint.hint, hint.seen)}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
             <RewardedActionBar
               reducedMotion={reducedMotion}
               freeze={{
