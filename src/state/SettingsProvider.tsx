@@ -89,3 +89,9 @@ export function useSettings(): SettingsContextValue {
   }
   return value;
 }
+
+/** The same, or null for a component drawn outside the app's providers (a
+ *  component test, a preview). */
+export function useOptionalSettings(): SettingsContextValue | null {
+  return useContext(SettingsContext);
+}

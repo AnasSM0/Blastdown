@@ -23,8 +23,8 @@ type HomeScreenViewProps = {
   onHowToPlay: () => void;
   onPrivacy: () => void;
   /** Effective reduced-motion (OS + persisted override), threaded from the route
-   *  so the buttons' press feedback honors the in-app Settings toggle, not just
-   *  the OS setting. Falls back to the OS hook when omitted (isolated renders). */
+   *  so the buttons' press feedback honors the in-app Settings toggle. Read from
+   *  the saved settings when omitted (isolated renders). */
   reducedMotion?: boolean;
 };
 

@@ -27,8 +27,7 @@
  *
  *  Startup does not rely on this: `useReducedMotion` starts reduced precisely so
  *  the first transition can only ADD a transform. This covers the other
- *  direction — a Settings toggle, or the OS `reduceMotionChanged` event, while
- *  the app is running. */
+ *  direction — the Settings or pause-menu switch, while the app is running. */
 export function motionKey(reducedMotion: boolean | undefined): string {
   // Undefined means the caller has no opinion and the component falls back to
   // its own hook, which reports a boolean — so it groups with "motion allowed".

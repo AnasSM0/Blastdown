@@ -42,6 +42,11 @@ export function useCandyScene(args: Args): CandyScene | null {
     seen.hand === hand &&
     seen.timers === timers
   ) {
+    if (!enabled && seen.scene) {
+      // The stage has gone (reduced motion switched on). Its scene is over: if
+      // the stage comes back, it must not play a finished turn again.
+      setSeen({ ...seen, scene: null });
+    }
     return enabled ? seen.scene : null;
   }
 

@@ -1,19 +1,12 @@
 import { useReducedMotion } from "./useReducedMotion";
-import { useSettings } from "../state/SettingsProvider";
 
-/** Combines the persisted reduced-motion override with the OS accessibility
- *  setting (goal §6):
- *  - `null`  → follow the OS setting
- *  - `true`  → force reduced motion regardless of OS
- *  - `false` → use normal motion (explicit opt-out)
- *  Reads live settings, so a change in the Settings screen takes effect
- *  immediately for every animation gated on it. */
+/** Whether the player has asked for less motion. The screens read it here and
+ *  hand it down, so a change in Settings or the pause menu takes effect at once
+ *  for every animation gated on it.
+ *
+ *  It used to combine the phone's setting with a saved override. The phone is
+ *  no longer followed (see `useReducedMotion`), so the two hooks now give the
+ *  same answer; this name stays because the screens and their tests use it. */
 export function useEffectiveReducedMotion(): boolean {
-  const osReduced = useReducedMotion();
-  const { settings } = useSettings();
-  const override = settings.reducedMotionOverride;
-  if (override === null) {
-    return osReduced;
-  }
-  return override;
+  return useReducedMotion();
 }

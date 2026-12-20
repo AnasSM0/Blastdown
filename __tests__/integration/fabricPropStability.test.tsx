@@ -1,8 +1,16 @@
-import { act, fireEvent, render, renderHook, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, renderHook, waitFor } from "@testing-library/react-native";
+import type { ReactNode } from "react";
 import { AccessibilityInfo, Text } from "react-native";
 
 import { PressableFeedback } from "../../src/components/PressableFeedback";
 import { useReducedMotion } from "../../src/hooks/useReducedMotion";
+import {
+  createMemoryStorageService,
+  type MemoryStorageService,
+} from "../../src/services/storage/StorageService";
+import { StorageServiceProvider } from "../../src/services/storage/StorageServiceProvider";
+import { defaultSettings } from "../../src/services/storage/schemas";
+import { SettingsProvider, useSettings } from "../../src/state/SettingsProvider";
 import { motionKey } from "../../src/ui/motionKey";
 
 /** Guards a Fabric crash first diagnosed on the `phase-6b-production-ads-consent`
@@ -36,13 +44,24 @@ import { motionKey } from "../../src/ui/motionKey";
  *  ship side by side, so the guards must hold for the RN path throughout. */
 
 describe("reduced motion is never guessed as 'motion allowed'", () => {
-  it("starts reduced, so no transform is bound before the OS has answered", async () => {
-    // Never resolves: the startup window, held open.
-    jest
-      .spyOn(AccessibilityInfo, "isReduceMotionEnabled")
-      .mockReturnValue(new Promise<boolean>(() => {}));
+  const settingsKey = "blastdown/settings/v1";
 
-    const { result } = await renderHook(() => useReducedMotion());
+  function settings(storage: MemoryStorageService) {
+    return function Wrapper({ children }: { children: ReactNode }) {
+      return (
+        <StorageServiceProvider service={storage}>
+          <SettingsProvider>{children}</SettingsProvider>
+        </StorageServiceProvider>
+      );
+    };
+  }
+
+  it("starts reduced, so no transform is bound before the saved setting is known", async () => {
+    // Never answers: the startup window, held open.
+    const storage = createMemoryStorageService();
+    jest.spyOn(storage, "getItem").mockReturnValue(new Promise<string | null>(() => {}));
+
+    const { result } = await renderHook(() => useReducedMotion(), { wrapper: settings(storage) });
 
     // The unsafe sequence is: report "motion allowed", let the gated components
     // bind a native-driven transform, then report "reduced" and take it away.
@@ -50,46 +69,44 @@ describe("reduced motion is never guessed as 'motion allowed'", () => {
     expect(result.current).toBe(true);
   });
 
-  it("only ever ADDS a transform at startup, on a device that allows motion", async () => {
-    let resolveOs!: (value: boolean) => void;
-    jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockReturnValue(
-      new Promise<boolean>((resolve) => {
-        resolveOs = resolve;
-      }),
+  it("only ever ADDS a transform at startup, for a player who wants motion", async () => {
+    const seen: boolean[] = [];
+    const { result } = await renderHook(
+      () => {
+        const reduced = useReducedMotion();
+        seen.push(reduced);
+        return reduced;
+      },
+      { wrapper: settings(createMemoryStorageService()) },
     );
-
-    const { result } = await renderHook(() => useReducedMotion());
-    const before = result.current;
-
-    await act(async () => {
-      resolveOs(false);
-    });
     await waitFor(() => expect(result.current).toBe(false));
 
     // true -> false is transform ABSENT -> PRESENT. That direction registers a
     // well-formed Array for a view the driver was not yet animating, which is
     // the case the assert accepts. The reverse is the one that crashes.
-    expect(before).toBe(true);
+    expect(seen[0]).toBe(true);
+    expect(seen.indexOf(false)).toBe(seen.lastIndexOf(true) + 1);
   });
 
-  it("settles reduced with no transition at all when the OS reports reduced", async () => {
-    jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
+  it("settles reduced with no transition at all for a player who switched motion off", async () => {
+    const storage = createMemoryStorageService();
+    storage.seed(
+      settingsKey,
+      JSON.stringify({ ...defaultSettings(), reducedMotionOverride: true }),
+    );
+    const seen: boolean[] = [];
+    const { result } = await renderHook(
+      () => {
+        const reduced = useReducedMotion();
+        seen.push(reduced);
+        return { reduced, loaded: useSettings().loaded };
+      },
+      { wrapper: settings(storage) },
+    );
 
-    const { result } = await renderHook(() => useReducedMotion());
-
-    // The crashing device's configuration: no flip, so no prop-shape change and
-    // nothing for the assert to reject.
-    await waitFor(() => expect(result.current).toBe(true));
-  });
-
-  it("treats an unavailable OS API as motion allowed", async () => {
-    jest
-      .spyOn(AccessibilityInfo, "isReduceMotionEnabled")
-      .mockRejectedValue(new Error("unsupported"));
-
-    const { result } = await renderHook(() => useReducedMotion());
-
-    await waitFor(() => expect(result.current).toBe(false));
+    // No flip, so no prop-shape change and nothing for the assert to reject.
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(seen).not.toContain(false);
   });
 });
 

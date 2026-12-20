@@ -49,11 +49,20 @@ describe("PauseOverlay", () => {
     ]);
   });
 
-  it("reflects the OS reduced-motion setting read-only", async () => {
+  it("shows whether the player has asked for less motion", async () => {
     const result = await render(<PauseOverlay {...props()} reducedMotion />);
+    expect(result.getByTestId("toggle-reduced-motion").props.value).toBe(true);
+    const off = await render(<PauseOverlay {...props()} />);
+    expect(off.getByTestId("toggle-reduced-motion").props.value).toBe(false);
+  });
+
+  it("lets the player switch reduced motion on and off", async () => {
+    const p = props();
+    const result = await render(<PauseOverlay {...p} />);
     const toggle = result.getByTestId("toggle-reduced-motion");
-    expect(toggle.props.value).toBe(true);
-    expect(toggle.props.disabled).toBe(true);
+    expect(toggle.props.disabled).toBeFalsy();
+    await fireEvent(toggle, "valueChange", true);
+    expect(p.onToggle.mock.calls).toEqual([["reducedMotion", true]]);
   });
 
   it("is announced as Paused", async () => {

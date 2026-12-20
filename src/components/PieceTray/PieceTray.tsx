@@ -42,10 +42,8 @@ type PieceTrayProps = {
   onDragCancel?: (handId: string) => void;
   /** True while a piece is being dragged (drives the picked-up slot style). */
   draggingHandId?: string | null;
-  /** Effective reduced-motion (OS combined with the persisted override), from
-   *  the screen. Falls back to the OS setting alone when omitted, so the
-   *  persisted override is honored on the real screen (the OS-only hook would
-   *  ignore it). */
+  /** Whether the player asked for less motion, from the screen. Read from the
+   *  saved settings when omitted. */
   reducedMotion?: boolean;
   /** Actual board-cell geometry, used to keep previews proportionate. */
   boardCellSize?: number;

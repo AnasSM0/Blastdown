@@ -13,8 +13,8 @@ type PauseOverlayProps = {
   onHome: () => void;
   /** The player's saved choices, the same ones the Settings screen shows. */
   settings: Pick<PersistedSettings, PauseSettingKey>;
-  onToggle: (key: PauseSettingKey, value: boolean) => void;
-  /** Read-only reflection of the OS reduced-motion setting for its toggle row. */
+  onToggle: (key: PauseSettingKey | "reducedMotion", value: boolean) => void;
+  /** Whether the player has asked for less motion. */
   reducedMotion?: boolean;
 };
 
@@ -25,8 +25,8 @@ const SETTING_ROWS: { key: PauseSettingKey; id: string; label: string }[] = [
 ];
 
 /** Pause menu (Stitch 12). Resume, Restart and Home act on the run; sound,
- *  music and haptics change the saved settings at once; reduced motion mirrors
- *  the setting in force and is changed in Settings. Holds no gameplay rules. */
+ *  music, haptics and reduced motion change the saved settings at once. Holds
+ *  no gameplay rules. */
 export function PauseOverlay({
   onResume,
   onRestart,
@@ -69,7 +69,14 @@ export function PauseOverlay({
           ))}
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>REDUCED MOTION</Text>
-            <Switch value={reducedMotion} disabled testID="toggle-reduced-motion" />
+            <Switch
+              value={reducedMotion}
+              onValueChange={(value) => onToggle("reducedMotion", value)}
+              accessibilityLabel="REDUCED MOTION"
+              testID="toggle-reduced-motion"
+              trackColor={{ false: colors.outlineVariant, true: `${colors.accent}80` }}
+              thumbColor={reducedMotion ? colors.accent : colors.onSurfaceVariant}
+            />
           </View>
         </View>
 

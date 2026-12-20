@@ -20,10 +20,8 @@ type TimerBadgeProps = {
   /** True while the run's rewarded freeze is active — pauses the countdown and
    *  switches the badge to its icy, static frozen cue. */
   frozen?: boolean;
-  /** Effective reduced-motion (OS combined with the persisted override),
-   *  supplied by the board. Falls back to the OS setting alone when omitted
-   *  (isolated renders), so the persisted override is honored on the real
-   *  screen — the OS-only hook would ignore it. */
+  /** Whether the player asked for less motion, supplied by the board. Read
+   *  from the saved settings when omitted (isolated renders). */
   reducedMotion?: boolean;
 };
 

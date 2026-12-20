@@ -144,6 +144,34 @@ describe("the game with the candy stage", () => {
     expect(cues()).not.toContain("clearSingle");
   });
 
+  it("does not play a finished turn again when reduced motion is switched on and off", async () => {
+    const { result, place, scene } = await game(clearingState());
+    await place("h-clear", "0-0");
+    expect(scene()).not.toBeNull();
+    await wait(3_000);
+
+    // The pause menu's switch, on and then off again.
+    reducedMotion.mockReturnValue(true);
+    await result.rerender(
+      <GameScreenContent
+        controllerOptions={{ seed: "candy-seed", now: () => NOW, nextSeed: () => "again" }}
+        boardSize={328}
+        audioService={createNoOpAudioService()}
+      />,
+    );
+    expect(result.queryByTestId("stage")).toBeNull();
+    reducedMotion.mockReturnValue(false);
+    await result.rerender(
+      <GameScreenContent
+        controllerOptions={{ seed: "candy-seed", now: () => NOW, nextSeed: () => "again" }}
+        boardSize={328}
+        audioService={createNoOpAudioService()}
+      />,
+    );
+
+    expect(scene()).toBeNull();
+  });
+
   it("keeps the calm effects and words under reduced motion", async () => {
     reducedMotion.mockReturnValue(true);
     const audio = createNoOpAudioService();

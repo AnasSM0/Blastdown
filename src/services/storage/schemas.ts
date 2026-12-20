@@ -67,7 +67,9 @@ export type PersistedSettings = {
   soundEnabled: boolean;
   musicEnabled: boolean;
   hapticsEnabled: boolean;
-  /** null = follow the OS reduced-motion setting; true/false = explicit override. */
+  /** true = the player asked for less motion. false and null both mean full
+   *  motion: null is what a player who never touched the switch has, and it used
+   *  to mean "follow the phone", which the game no longer does. */
   reducedMotionOverride: boolean | null;
   /** @deprecated Backward-compatible parse-only theme selection. */
   themeId: string;
