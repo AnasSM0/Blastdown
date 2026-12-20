@@ -26,21 +26,16 @@ describe("Candy lettering", () => {
     expect(fonts.label).toBe("Nunito_800ExtraBold");
   });
 
-  it("gives every style a loaded face and a weight that face has", () => {
+  // Each loaded family is one file that already carries its weight. On Android
+  // a weight of 700 or more makes React Native look for `<family>_bold.ttf`,
+  // and without it the text falls back to the system face (seen on build 24).
+  it("asks every face for weight 400: the file carries the weight", () => {
     for (const [name, style] of Object.entries(typography)) {
       const family = style.fontFamily as string;
       expect([name, Object.values(fonts)]).toEqual([name, expect.arrayContaining([family])]);
-      expect([name, style.fontWeight]).toEqual([name, FACE_WEIGHT[family]]);
+      expect([name, style.fontWeight]).toEqual([name, "400"]);
     }
-  });
-
-  it("never asks Lilita One for a weight it does not have", () => {
-    expect(FACE_WEIGHT[LILITA]).toBe("400");
-    for (const style of Object.values(typography)) {
-      if (style.fontFamily === LILITA) {
-        expect(style.fontWeight).toBe("400");
-      }
-    }
+    expect(Object.values(FACE_WEIGHT)).toEqual(["400", "400", "400"]);
   });
 
   it("puts numbers, buttons and titles in Lilita One and words in Nunito", () => {

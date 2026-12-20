@@ -111,14 +111,14 @@ one voice. Tokens live in `src/ui/theme.ts` (`fonts`, `typography`).
 | `buttonText`          | Lilita One | 15 / 20     | 400    | 0.6     | Button labels, power-up names                            |
 | `numericValue`        | Lilita One | 18 / 24     | 400    | —       | Best, goal target, stat values                           |
 | `timerMono`           | Lilita One | 24 / 32     | 400    | —       | Large countdown digits                                   |
-| `labelCaps`           | Nunito     | 13 / 17     | 800    | 1       | Small capital labels (BEST, "3 LEFT", captions)          |
-| `body`                | Nunito     | 16 / 24     | 700    | —       | Body text, hints, dialog messages                        |
+| `labelCaps`           | Nunito 800 | 13 / 17     | 400    | 1       | Small capital labels (BEST, "3 LEFT", captions)          |
+| `body`                | Nunito 700 | 16 / 24     | 400    | —       | Body text, hints, dialog messages                        |
 
 - Score and titles carry a solid drop shadow: `#1A2270`, offset 0 / 3,
   radius 1 (Android draws no text shadow with radius 0). Small text has none.
-- Lilita One has one weight: every style that names it uses weight 400, and
-  every Nunito style uses the weight of the face it names (700 or 800).
-  Android otherwise fakes a bold or falls back to the system face.
+- Each family is loaded as one file that already carries its weight
+  (`Nunito_800ExtraBold` is the 800 face), so every style asks for weight 400. On Android a weight of 700 or more makes React Native look for a
+  `<family>_bold.ttf` file and, without one, draw the system face.
 - Lilita One has no fixed-width digits; numbers sit centred in boxes that keep
   their width.
 - The three faces are built into the Android app (`expo-font` in

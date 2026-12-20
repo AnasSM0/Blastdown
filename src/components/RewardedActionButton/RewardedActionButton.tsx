@@ -402,7 +402,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.label,
     fontSize: 8,
     lineHeight: 10,
-    fontWeight: "800",
+    fontWeight: "400",
     letterSpacing: 0.5,
   },
   label: {

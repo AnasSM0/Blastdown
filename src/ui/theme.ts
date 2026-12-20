@@ -20,13 +20,15 @@ export const fonts = {
   label: "Nunito_800ExtraBold",
 } as const;
 
-/** The one weight each face has. A single-weight family asked for any other
- *  weight makes Android fake a bold or fall back to the system face, so every
- *  style names the weight of the face it names. */
+/** The weight to ask each face for: always 400. Every loaded family is one
+ *  file that already carries its weight (Nunito_800ExtraBold is the 800 face).
+ *  On Android a weight of 700 or more makes React Native look for a
+ *  `<family>_bold.ttf` file, and without one the text is drawn in the system
+ *  face, so no style may ask for more than 400 next to a loaded family. */
 export const FACE_WEIGHT: Readonly<Record<string, TextStyle["fontWeight"]>> = {
   [fonts.display]: "400",
-  [fonts.body]: "700",
-  [fonts.label]: "800",
+  [fonts.body]: "400",
+  [fonts.label]: "400",
 };
 
 /** The solid drop under the score and titles. Android draws no text shadow
@@ -96,7 +98,7 @@ export const typography = {
     fontFamily: fonts.body,
     fontSize: 16,
     lineHeight: 24,
-    fontWeight: "700",
+    fontWeight: "400",
     color: colors.onSurface,
   },
   buttonText: {
@@ -111,7 +113,7 @@ export const typography = {
     fontFamily: fonts.label,
     fontSize: 13,
     lineHeight: 17,
-    fontWeight: "800",
+    fontWeight: "400",
     letterSpacing: 1,
     textTransform: "uppercase",
     color: colors.onSurfaceVariant,
