@@ -58,9 +58,9 @@ internal object Pictures {
       bitmaps[index]?.prepareToDraw()
     }
     wordFont = Typeface.createFromAsset(assets, "candy/LilitaOne-Regular.ttf")
-    numberFont =
-      runCatching { Typeface.createFromAsset(assets, "fonts/JetBrainsMono_700Bold.ttf") }
-        .getOrDefault(Typeface.DEFAULT_BOLD)
+    // Fuse numbers use the face the app's own badges use, so a number does not
+    // change face when the stage takes a badge over.
+    numberFont = wordFont
     Letters.warmUp()
   }
 

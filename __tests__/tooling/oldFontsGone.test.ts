@@ -6,17 +6,20 @@ const ROOT = path.resolve(__dirname, "../..");
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const full = path.join(dir, name);
-    if (statSync(full).isDirectory()) return sources(full);
-    return /\.(ts|tsx)$/.test(name) ? [full] : [];
+    if (statSync(full).isDirectory()) return name === "build" ? [] : sources(full);
+    return /\.(ts|tsx|kt)$/.test(name) ? [full] : [];
   });
 }
 
 describe("the old lettering is gone", () => {
   // Unused faces would still be packed into the app.
-  it("names neither Geist nor JetBrains Mono in the app, its config or its packages", () => {
+  it("names neither Geist nor JetBrains Mono in the app, its modules, config or packages", () => {
     const files = [
       ...sources(path.join(ROOT, "src")),
       ...sources(path.join(ROOT, "app")),
+      // The candy stage draws fuse numbers itself; a missing face there falls
+      // back to the system bold without any error.
+      ...sources(path.join(ROOT, "modules")),
       path.join(ROOT, "app.config.ts"),
       path.join(ROOT, "package.json"),
     ];

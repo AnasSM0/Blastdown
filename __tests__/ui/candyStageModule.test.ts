@@ -43,6 +43,12 @@ describe("candy stage module", () => {
     }
   });
 
+  // The app's own fuse badges draw their number in Lilita One; the stage's
+  // copy of a badge must match it.
+  it("draws fuse numbers in the same face as the app's badges", () => {
+    expect(source("Pictures")).toMatch(/numberFont = wordFont/);
+  });
+
   it("lists its pictures in the order the app numbers them", () => {
     const listed = [...source("Pictures").matchAll(/listOf\(([^)]*)\)/g)].map((match) =>
       [...match[1].matchAll(/"([^"]+)"/g)].map((name) => name[1]),
