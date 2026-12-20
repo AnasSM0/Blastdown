@@ -2479,3 +2479,91 @@ Not checked: how any of it sounds or looks to a person, which only the owner can
 judge; smoothness and memory on a real phone; iOS, which keeps the older
 effects. The "still loading" and "could not load" paths are proven by automated
 tests only, not forced on a device.
+
+## 2026-12-20 — Owner's fixes after the first play of the new build
+
+The owner played the stage 2 test build (build 22) and reported what was wrong.
+After questions, the owner decided:
+
+- **Effects are always on.** The candy effects no longer follow the phone's
+  "remove animations" setting. The game has its own Reduced motion switch, in
+  Settings and now also live in the pause menu. Reason: on the owner's phone the
+  effects only played while screen recording, because the phone had animations
+  turned off.
+- **Freeze holds one move per use, three uses a run** (was two moves, two uses).
+- **Undo is a new power-up.** It takes back the last move and everything that
+  move caused, a clear or an explosion included. The first undo in a run is
+  free; up to two more are by rewarded ad. Not after the run has ended.
+- **Background is "Bright dusk"**, a night blue with depth, picked from a choice
+  page. The owner found the earlier background too red, flat, too dark, and the
+  board hard to tell from it.
+- **Pieces to place sit on a raised shelf and are drawn larger**, so they cannot
+  be mistaken for blocks on the board.
+- **Each power-up gets a one-line hint the first time it matters.**
+- **Lettering is the "Candy" set**: Lilita One for score, titles and buttons,
+  Nunito for small text. The owner found the earlier lettering "too formal, too
+  corporate". Both faces are under the SIL Open Font License; Geist and
+  JetBrains Mono are out of the app.
+
+The tutorial's first block can now be dragged; before, only tapping worked.
+
+**How the work was done.** From this date the owner asked that planning and
+review stay in one session and the building be done in a separate one. That is a
+way of working, not a product rule.
+
+**Decisions made while building**, which the owner can change:
+
+- A phone with animations off still gets full effects until the player uses the
+  game's own switch. No notice is shown.
+- The free undo applies at once, with no "are you sure".
+- An undo is silent and has no effect of its own yet: the board and score go
+  back in one step.
+- Paid Undo has no production ad unit. Test builds use test ads. A production
+  build would offer it and fail, so this must be settled before any release.
+- Undo is not counted in the anonymous stats events, and a move made again
+  after an undo is counted again.
+- A hint stays until it has been up 2.5 seconds and the player has moved once
+  more, and counts as seen after 2 seconds. The row it sits in takes room from
+  the board only while a hint is still unseen.
+- On the brightest band of the background only white text reaches full
+  contrast. Smaller second-colour text there (Home's "BEST SCORE") is weaker.
+- The in-game score is drawn a little smaller than on the choice page, so the
+  header does not push the board down on small phones with large text.
+- A saved run whose undo copy is damaged keeps the run and loses only the undo.
+
+**Known side effect of Undo.** The move that empties the hand also deals the
+next hand. Undoing it lets the player place that piece again after seeing the
+next three pieces, and a different placement can change which pieces come next.
+It favours the player and is limited to three undos a run. Closing it would
+change how pieces are dealt, which is the owner's call.
+
+**What was checked, and how.** Automated tests: 176 suites, 1,479 tests pass;
+type check and lint clean. On the Android emulator with build 26: a run saved
+by build 22 opens unchanged; effects play with the phone's animations off; the
+tutorial drag works; Freeze holds one move; Undo after an explosion restores
+the board and score, with no leftover explosion from half a second after the
+tap; a hint stays long enough to read; fuse numbers keep one typeface; home,
+game, tutorial and pause fit a 360 by 640 screen at 130% text.
+
+A fresh review of the whole change found seven faults, all fixed before build 26: a likely crash when Reduced motion is switched in the pause menu after the
+tray has refilled (read from the code, never seen on a device), and a test too
+loose to catch it; an undone explosion's effects and sounds playing on; hints
+that lasted one move; fuse numbers in a font no longer in the app; and a
+damaged undo copy costing the whole run.
+
+Smaller findings from the same review, not fixed:
+
+- The reasons on a switched-off power-up ("NO FUSE", "NONE LEFT", "NO MOVE")
+  are small and dim.
+- Switching Reduced motion in the pause menu redraws the whole pause panel.
+- The hint line is set in Lilita One; small text is meant to be Nunito.
+- The tutorial board is about 15% smaller on a small screen with large text.
+- Some of the new tests are weak: one cannot fail, a few only repeat a number,
+  and the pause switch is tested through stand-ins.
+
+Not checked: any of it on a real phone; how the look, lettering and effects
+feel to a person, which only the owner can judge; whether the score shifts
+sideways while counting up (Lilita One's digits differ in width); paid Undo
+through an ad; Defuse; the first half second after an Undo tap; results and
+settings on a small screen; sounds after an undo and the damaged-copy save,
+which are proven by automated tests only; iOS.
