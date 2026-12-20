@@ -69,6 +69,12 @@ export type GameState = {
   freezeTurnsRemaining: number;
   rewardedFreezeUses: number;
   rewardedDefuseUses: number;
+  /** The run as it stood before the last placement, for Undo. Null when there
+   *  is nothing to undo. The copy never holds a copy of its own. Using Freeze,
+   *  Defuse or a revive clears it, so none of them can be refunded. */
+  undo: GameState | null;
+  /** Undos used in this run, free and rewarded. Never goes back. */
+  undoUses: number;
   /** @deprecated Retained so older active-run payloads remain valid. */
   reviveUsed: boolean;
   /** Count of hands generated so far; also the next refill's unique-id prefix. */

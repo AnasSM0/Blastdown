@@ -104,6 +104,12 @@ export const MAX_REWARDED_FREEZES_PER_RUN = 3;
 
 export const MAX_REWARDED_DEFUSES_PER_RUN = 2;
 
+/** Undos a run gives for free, before any by reward (owner, 2026-12-20). */
+export const FREE_UNDOS_PER_RUN = 1;
+
+/** Further undos a run allows, each by rewarded ad. */
+export const MAX_REWARDED_UNDOS_PER_RUN = 2;
+
 export const REVIVE_TIMER_BONUS = 2;
 
 export const REVIVE_TIMER_CAP = 9;

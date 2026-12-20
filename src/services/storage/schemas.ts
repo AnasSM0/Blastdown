@@ -1,9 +1,11 @@
 import {
   COMBO_WINDOW,
+  FREE_UNDOS_PER_RUN,
   LONGEST_SAVED_FREEZE_PLACEMENTS,
   HAND_SIZE,
   MAX_REWARDED_DEFUSES_PER_RUN,
   MAX_REWARDED_FREEZES_PER_RUN,
+  MAX_REWARDED_UNDOS_PER_RUN,
   PIECE_COLOR_IDS,
   REVIVE_TIMER_CAP,
 } from "../../config/balance";
@@ -17,7 +19,7 @@ import { DEFAULT_UNLOCKED_THEME_IDS, sanitizeUnlocked } from "../../economy/them
 /** Envelope schema versions, bumped independently of `GAME_STATE_VERSION`.
  *  The envelope version guards the persisted *shape*; the inner
  *  `state.version` guards the domain GameState shape. */
-export const ACTIVE_RUN_SCHEMA_VERSION = 3;
+export const ACTIVE_RUN_SCHEMA_VERSION = 4;
 /** v2 added legacy theme ownership; fields remain parseable but dormant in V1.
  *  v3 split the best score when the V2 rules arrived: the old best moved to
  *  `classicBestScore` and `bestScore` started again at zero. */
@@ -168,6 +170,33 @@ type TimedCellReference = {
  * the reducer/selectors. It rejects partial or invented gameplay state instead
  * of normalizing it. No migration is performed here. */
 export function isValidGameState(value: unknown): value is GameState {
+  if (!isValidRun(value)) {
+    return false;
+  }
+  if (!isIntegerInRange(value.undoUses, 0, FREE_UNDOS_PER_RUN + MAX_REWARDED_UNDOS_PER_RUN)) {
+    return false;
+  }
+  if (value.undo === null) {
+    return true;
+  }
+  // The copy for Undo: the same run one placement earlier, holding no copy of
+  // its own and the same undo count (a placement never changes it).
+  const copy = value.undo;
+  return (
+    isRecord(copy) &&
+    copy.undo === null &&
+    copy.undoUses === value.undoUses &&
+    copy.seed === value.seed &&
+    copy.status === "playing" &&
+    isValidRun(copy) &&
+    copy.turn + 1 === value.turn
+  );
+}
+
+/** Every field of a saved run except the Undo copy and count. */
+function isValidRun(
+  value: unknown,
+): value is Omit<GameState, "undo" | "undoUses"> & Record<"undo" | "undoUses", unknown> {
   if (!isRecord(value)) {
     return false;
   }
@@ -382,19 +411,32 @@ function migrateClassicState(state: unknown): unknown {
   };
 }
 
+/** A run saved before Undo opens with nothing to undo and no undo used. */
+function addUndoFields(state: unknown): unknown {
+  return isRecord(state) ? { ...state, undo: null, undoUses: 0 } : state;
+}
+
 /** Pure schema migration. V1 and V2 envelopes carry the same gameplay fields;
- * V3 added fuse pieces, the numbered cell, and the combo window. */
+ * V3 added fuse pieces, the numbered cell, and the combo window; V4 added the
+ * copy for Undo and the undo count. */
 export function migrateActiveRunEnvelope(
   value: Record<string, unknown>,
 ): Record<string, unknown> | null {
   if (value.schemaVersion === ACTIVE_RUN_SCHEMA_VERSION) {
     return { ...value };
   }
+  if (value.schemaVersion === 3) {
+    return {
+      ...value,
+      schemaVersion: ACTIVE_RUN_SCHEMA_VERSION,
+      state: addUndoFields(value.state),
+    };
+  }
   if (value.schemaVersion === 1 || value.schemaVersion === 2) {
     return {
       ...value,
       schemaVersion: ACTIVE_RUN_SCHEMA_VERSION,
-      state: migrateClassicState(value.state),
+      state: addUndoFields(migrateClassicState(value.state)),
     };
   }
   return null;

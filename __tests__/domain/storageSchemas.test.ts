@@ -279,7 +279,7 @@ describe("parseActiveRun", () => {
   });
 
   it("migrates the supported v1 envelope deterministically and validates the result", () => {
-    expect(ACTIVE_RUN_SCHEMA_VERSION).toBe(3);
+    expect(ACTIVE_RUN_SCHEMA_VERSION).toBe(4);
     const current = validEnvelope();
     const legacy = {
       ...current,

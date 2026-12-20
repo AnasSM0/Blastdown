@@ -116,6 +116,8 @@ describe("current saved runs", () => {
       ...timed,
       version: 2,
       placementsSinceClear: 0,
+      undo: null,
+      undoUses: 0,
       hand: state.hand,
       activeTimers: { "piece-1": { ...timed.activeTimers["piece-1"], core } },
     });

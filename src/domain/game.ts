@@ -14,9 +14,11 @@ import {
   DEFUSE_BONUS_BASE,
   DEFUSE_BONUS_PER_REMAINING_TURN,
   EXPLOSION_SCORE_PENALTY,
+  FREE_UNDOS_PER_RUN,
   FREEZE_PLACEMENTS,
   MAX_REWARDED_DEFUSES_PER_RUN,
   MAX_REWARDED_FREEZES_PER_RUN,
+  MAX_REWARDED_UNDOS_PER_RUN,
   REVIVE_HAND_CATEGORIES,
   REVIVE_TIMER_BONUS,
   REVIVE_TIMER_CAP,
@@ -55,6 +57,8 @@ export function createInitialGameState(seed: string, now: number): GameState {
     freezeTurnsRemaining: 0,
     rewardedFreezeUses: 0,
     rewardedDefuseUses: 0,
+    undo: null,
+    undoUses: 0,
     reviveUsed: false,
     handRefills: 1,
     status: "playing",
@@ -251,6 +255,9 @@ export function placePiece(
 
   const nextState: GameState = {
     ...state,
+    // The run before this move, for Undo. It already holds no copy of its own
+    // (the domain clears it on every path that keeps it), so it stays one deep.
+    undo: { ...state, undo: null },
     grid,
     hand,
     rngState,
@@ -296,6 +303,7 @@ export function activateFreeze(state: GameState, now: number): TurnResult {
     ...state,
     freezeTurnsRemaining: FREEZE_PLACEMENTS,
     rewardedFreezeUses: state.rewardedFreezeUses + 1,
+    undo: null,
     lastUpdatedAt: now,
   };
   return {
@@ -336,6 +344,7 @@ export function applyRewardedDefuse(state: GameState, now: number): TurnResult {
     activeTimers,
     rewardedDefuseUses: state.rewardedDefuseUses + 1,
     piecesDefused: state.piecesDefused + 1,
+    undo: null,
     lastUpdatedAt: now,
   };
   return {
@@ -343,6 +352,31 @@ export function applyRewardedDefuse(state: GameState, now: number): TurnResult {
     state: nextState,
     events: [{ type: "defuseActivated", pieceId: target.id }],
   };
+}
+
+/** Undo: put back the run as it stood before the last placement, with every
+ *  score, fuse tick, explosion, rubble and refill it caused. The use counts are
+ *  kept (none is ever refunded) and one undo is spent. Rejected when the run is
+ *  not live, there is nothing to undo, or no undos are left. A paid undo must
+ *  only be applied after its reward is earned. */
+export function undoLastMove(state: GameState, now: number): TurnResult {
+  if (
+    state.status !== "playing" ||
+    state.undo === null ||
+    state.undoUses >= FREE_UNDOS_PER_RUN + MAX_REWARDED_UNDOS_PER_RUN
+  ) {
+    return reject(state);
+  }
+  const nextState: GameState = {
+    ...state.undo,
+    undo: null,
+    undoUses: state.undoUses + 1,
+    rewardedFreezeUses: state.rewardedFreezeUses,
+    rewardedDefuseUses: state.rewardedDefuseUses,
+    reviveUsed: state.reviveUsed,
+    lastUpdatedAt: now,
+  };
+  return { ok: true, state: nextState, events: [{ type: "moveUndone" }] };
 }
 
 /** @deprecated Dormant legacy rule; no V1 route or ad placement invokes it.
@@ -397,6 +431,7 @@ export function applyRevive(state: GameState, now: number): TurnResult {
     placementsSinceClear: 0,
     reviveUsed: true,
     status: "playing",
+    undo: null,
     lastUpdatedAt: now,
   };
 

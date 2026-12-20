@@ -28,6 +28,8 @@ describe("gameTypes", () => {
       freezeTurnsRemaining: 0,
       rewardedFreezeUses: 0,
       rewardedDefuseUses: 0,
+      undo: null,
+      undoUses: 0,
       reviveUsed: false,
       handRefills: 0,
       status: "ready",

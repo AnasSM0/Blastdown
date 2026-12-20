@@ -2,6 +2,8 @@ import {
   COMBO_WINDOW,
   MAX_REWARDED_DEFUSES_PER_RUN,
   MAX_REWARDED_FREEZES_PER_RUN,
+  MAX_REWARDED_UNDOS_PER_RUN,
+  FREE_UNDOS_PER_RUN,
 } from "../config/balance";
 import type { ActiveTimedPiece, GameState } from "./gameTypes";
 import type { CellPosition } from "./placement";
@@ -197,6 +199,33 @@ export function getFreezesLeft(state: GameState): number {
 /** Defuses the player can still use in this run. */
 export function getDefusesLeft(state: GameState): number {
   return Math.max(0, MAX_REWARDED_DEFUSES_PER_RUN - state.rewardedDefuseUses);
+}
+
+/** True when an undo may be applied now: the run is live, the last placement
+ *  can be taken back and an undo is left. Mirrors `undoLastMove`. */
+export function canUndo(state: GameState): boolean {
+  return state.status === "playing" && state.undo !== null && undosLeft(state) > 0;
+}
+
+/** Undos the player can still use in this run, free and rewarded. */
+export function undosLeft(state: GameState): number {
+  return Math.max(0, FREE_UNDOS_PER_RUN + MAX_REWARDED_UNDOS_PER_RUN - state.undoUses);
+}
+
+/** True while the run's free undo is unspent; later ones need a reward. */
+export function nextUndoIsFree(state: GameState): boolean {
+  return state.undoUses < FREE_UNDOS_PER_RUN;
+}
+
+/**
+ * A turn number for the screen that only ever moves forward. `turn` goes back
+ * by one on an undo, so hooks that tell turns apart by it would see the move
+ * that follows as one they already showed, and skip its effect, sound and
+ * score count. Each undo moves this on by one and the replayed move by one
+ * more: `turn + 2 * undoUses`.
+ */
+export function presentationTurn(state: GameState): number {
+  return state.turn + 2 * state.undoUses;
 }
 
 /** Why Freeze or Defuse cannot be used now, in the words the button shows, or
