@@ -54,7 +54,7 @@ export function burst(
   if (dimmed) {
     kit.keep({
       sprite: "dot",
-      tint: "#12060d",
+      tint: "#070b2e",
       layer: 1,
       start: 0,
       life: DIM_LIFE,

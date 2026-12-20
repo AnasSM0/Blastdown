@@ -22,7 +22,7 @@ export function FuseMark({ cellSize, countdown }: { cellSize: number; countdown:
           width: size,
           height: size,
           borderRadius: size / 2,
-          backgroundColor: theme.appBackground,
+          backgroundColor: theme.badgeFill,
           borderColor: theme.timerNormal,
         },
       ]}

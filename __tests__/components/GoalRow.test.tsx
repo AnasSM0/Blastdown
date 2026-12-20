@@ -26,6 +26,7 @@ describe("GoalRow", () => {
     expect(result.getAllByTestId("goal-star-off")).toHaveLength(2);
     expect(result.getByTestId("goal-target")).toHaveTextContent("3,000");
     expect(flat(result.getByTestId("goal-fill")).width).toBe("50%");
+    expect(flat(result.getByTestId("goal-track")).backgroundColor).toBe("#2A3AA0");
     expect(result.getByLabelText("1 star. Next star at 3,000")).toBeTruthy();
   });
 

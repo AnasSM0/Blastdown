@@ -484,8 +484,10 @@ class CandyStageView(context: Context, appContext: AppContext) :
     val ANCHORS = arrayOf("score", "star0", "star1", "star2")
     val SIDES = booleanArrayOf(false, true)
     val HOT = Color.parseColor("#d8281e")
+    // Badge fill and ring: the same as `badgeFill` and `timerNormal` in
+    // src/ui/themes.ts, so a badge keeps its colour when the stage takes over.
     val DARK = Color.parseColor("#1a1014")
-    val CREAM = Color.parseColor("#fff3e8")
+    val CREAM = Color.parseColor("#ffffff")
     const val WORD_SHADE = 0x1c0713
     val LABEL_FADE = floatArrayOf(0f, 0f, 0.08f, 1f, 0.7f, 1f, 1f, 0f)
     val LABEL_GROW = floatArrayOf(0f, 0.4f, 0.14f, 1.18f, 0.24f, 1f)

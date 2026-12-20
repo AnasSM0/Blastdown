@@ -169,6 +169,8 @@ function GridCellImpl({
         backgroundColor: theme.emptyCell,
         borderWidth: 1,
         borderColor: theme.emptyCellBorder,
+        // A darker top edge, so the cell reads as sunk into the board.
+        borderTopColor: theme.emptyCellEdge,
       };
       break;
     case "rubble":

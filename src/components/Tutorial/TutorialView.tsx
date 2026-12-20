@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { BoardGlow } from "../BoardGlow";
 import { DragGhost } from "../DragGhost";
 import { GameBoard } from "../GameBoard";
 import { PieceTray } from "../PieceTray";
@@ -222,6 +223,7 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
             style={[styles.boardWrap, { width: size }]}
             testID="tutorial-board"
           >
+            <BoardGlow />
             <GameBoard
               grid={boardGrid}
               badges={boardBadges}

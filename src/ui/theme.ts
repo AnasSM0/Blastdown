@@ -1,7 +1,9 @@
 import type { TextStyle } from "react-native";
 
 /** Design tokens of the Gloss look the owner chose on 2026-12-17
- *  (docs/STYLE_GUIDE.md, art/blocks/looks.json). Never gameplay values. */
+ *  (docs/STYLE_GUIDE.md, art/blocks/looks.json), recoloured to "Bright dusk"
+ *  on 2026-12-20 (night blue; blocks, accent and danger unchanged). Never
+ *  gameplay values. */
 
 /** Loaded font-family names (docs/STYLE_GUIDE.md typography). These are plain
  *  strings so any module can reference them without importing the font
@@ -19,22 +21,30 @@ export const fonts = {
 } as const;
 
 export const colors = {
-  appBackground: "#1A1014",
-  surfaceBg: "#30192A",
-  boardBg: "#241420",
-  boardFrame: "#5A3548",
+  /** The top of the screen gradient. Solid behind it, and on its own where no
+   *  gradient is drawn. */
+  appBackground: "#2B3BB5",
+  /** Panels, buttons, the pause button. */
+  surfaceBg: "#2A3BB0",
+  /** The board: a dark well that stands out from the blue around it. */
+  boardBg: "#141C58",
+  boardFrame: "#8FA0FF",
   /** The one warm highlight: main buttons, stars, the goal bar. */
   accent: "#FFC24B",
   /** Text on top of `accent`. */
   onAccent: "#2A1620",
-  onSurface: "#FFF3E8",
-  onSurfaceVariant: "#D3B5BD",
-  outline: "#A98894",
-  outlineVariant: "#5A3548",
+  onSurface: "#FFFFFF",
+  onSurfaceVariant: "#D6DCFF",
+  /** Readable as text on panels and the darker top and bottom. */
+  outline: "#B8C2FF",
+  /** Outlines of panels and buttons, and dividers. Not for text. */
+  outlineVariant: "#7D8CFF",
+  /** The empty part of a progress bar or an off switch. */
+  track: "#2A3AA0",
   /** Only ever a fuse at 1 and what it does when it runs out. */
   danger: "#FF3B30",
   /** Dims the game behind a dialog. */
-  scrim: "rgba(20, 11, 15, 0.86)",
+  scrim: "rgba(12, 16, 56, 0.86)",
 } as const;
 
 export type ThemeColor = keyof typeof colors;

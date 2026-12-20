@@ -46,6 +46,16 @@ describe("Gloss look", () => {
     }
   });
 
+  it("keeps white text readable on the light middle of the background", () => {
+    // Bright dusk: the middle of the screen is the lightest blue. Only white
+    // passes 4.5:1 there; second text and the accent are kept to panels and the
+    // darker top and bottom, and pass 3:1 for large text.
+    expect(contrast(theme.onSurface, theme.background.middle)).toBeGreaterThanOrEqual(4.5);
+    for (const color of [theme.onSurfaceVariant, theme.accent, theme.outline]) {
+      expect(contrast(color, theme.background.middle)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it("keeps the label on a filled button readable", () => {
     expect(contrast(theme.onAccent, theme.accent)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(colors.onAccent, colors.accent)).toBeGreaterThanOrEqual(4.5);

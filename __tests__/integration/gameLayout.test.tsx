@@ -52,6 +52,19 @@ describe("computeBoardSide (responsive board geometry)", () => {
   );
 });
 
+describe("board glow (Bright dusk)", () => {
+  it("lights the board from behind with a soft glow that never takes a touch", async () => {
+    const result = await render(<GameScreenContent controllerOptions={options} boardSize={320} />);
+    const glow = result.getByTestId("board-glow");
+    expect(glow.props.pointerEvents).toBe("none");
+    const style = Array.isArray(glow.props.style)
+      ? Object.assign({}, ...glow.props.style)
+      : glow.props.style;
+    expect(String(style.experimental_backgroundImage)).toMatch(/^radial-gradient\(/);
+    expect(String(style.experimental_backgroundImage).toUpperCase()).toContain("#9FB0FF");
+  });
+});
+
 describe("gameplay composition (P1-1)", () => {
   it.each([320, 360, 390, 420])(
     "renders exactly a 64-cell board plus HUD, tray, and action dock at width %ipx",

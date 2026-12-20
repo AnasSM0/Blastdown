@@ -25,7 +25,7 @@ import {
 } from "../../ui/pieceInteraction";
 
 const GUTTER = spacing.gridGutter;
-const SHADOW = "#0a0307";
+const SHADOW = "#070b2e";
 const SHADOW_OPACITY = 0.3;
 const TRAY_SIZE = LIFT_SCALES[0][1];
 const UPRIGHT: Lean = { speed: 0, lean: 0 };

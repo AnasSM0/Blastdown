@@ -425,9 +425,10 @@ export function PieceTray({
           {
             columnGap: metrics.gap,
             padding: metrics.shelfPadding - TRAY_SHELF_BORDER,
-            backgroundColor: theme.surfaceBg,
-            borderColor: theme.boardFrame,
-            borderBottomColor: theme.boardBg,
+            backgroundColor: theme.shelf.bottom,
+            experimental_backgroundImage: `linear-gradient(180deg, ${theme.shelf.top}, ${theme.shelf.bottom})`,
+            borderColor: theme.shelf.border,
+            borderBottomColor: theme.shelf.lip,
           },
         ]}
         testID="piece-shelf"

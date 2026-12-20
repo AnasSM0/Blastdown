@@ -13,13 +13,13 @@ describe("ReactorBackground", () => {
     expect(result.getByTestId("reactor-background").props.pointerEvents).toBe("none");
   });
 
-  it("runs from the darker colour down to the warmer one, over a solid fill", async () => {
+  it("runs the Bright dusk blue from top through a lighter middle, over a solid fill", async () => {
     const result = await render(<ReactorBackground />);
     const style = result.getByTestId("reactor-background").props.style;
     const flattened = Array.isArray(style) ? Object.assign({}, ...style) : style;
-    expect(flattened.backgroundColor).toBe("#1A1014");
+    expect(flattened.backgroundColor).toBe("#2B3BB5");
     expect(flattened.experimental_backgroundImage).toBe(
-      "linear-gradient(180deg, #1A1014, #341A2A)",
+      "linear-gradient(180deg, #2B3BB5, #4A5DE8 50%, #2F3FC0)",
     );
   });
 });

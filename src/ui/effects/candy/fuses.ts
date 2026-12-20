@@ -224,7 +224,7 @@ export function explode(kit: SceneKit, { blasts, rubble, settled, wait }: Explos
       x: 244,
       y: -14 + number * 22,
       size: 22,
-      color: "#d3b5bd",
+      color: "#d6dcff",
       start: boom + 120,
     });
   });

@@ -10,7 +10,7 @@ describe("getBadgeVisual (P1-5)", () => {
     expect(getBadgeVisual("warning", false, reactor).ringColor).toBe(reactor.timerWarning);
     // At 1 the whole badge fills with red; every other state stays dark inside.
     expect(getBadgeVisual("urgent", false, reactor).fill).toBe(reactor.timerCriticalFill);
-    expect(getBadgeVisual("warning", false, reactor).fill).toBe(reactor.appBackground);
+    expect(getBadgeVisual("warning", false, reactor).fill).toBe(reactor.badgeFill);
     expect(getBadgeVisual("normal", true, reactor).ringColor).toBe(reactor.timerFrozen);
   });
 

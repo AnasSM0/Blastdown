@@ -62,7 +62,30 @@ describe("theme palettes", () => {
       timerCritical: gloss.danger,
       rubbleFill: gloss.rubble,
     });
-    expect([theme.background.base, theme.background.glow]).toEqual(gloss.background);
+    expect([theme.background.base, theme.background.middle, theme.background.glow]).toEqual(
+      gloss.background,
+    );
+  });
+
+  it("paints the Bright dusk colours the owner picked (2026-12-20)", () => {
+    const theme = resolveTheme(undefined);
+    expect(theme).toMatchObject({
+      appBackground: "#2B3BB5",
+      surfaceBg: "#2A3BB0",
+      outlineVariant: "#7D8CFF",
+      boardBg: "#141C58",
+      boardFrame: "#8FA0FF",
+      emptyCell: "#1D287A",
+      onSurface: "#FFFFFF",
+      onSurfaceVariant: "#D6DCFF",
+      track: "#2A3AA0",
+      accent: "#FFC24B",
+      onAccent: "#2A1620",
+      timerCritical: "#FF3B30",
+      shelf: { top: "#4C5EE0", bottom: "#3A4AC2", lip: "#24318F", border: "#7D8CFF" },
+    });
+    expect(theme.boardGlow.toUpperCase()).toMatch(/^#9FB0FF[0-9A-F]{2}$/);
+    expect(theme.background).toMatchObject({ base: "#2B3BB5", middle: "#4A5DE8", glow: "#2F3FC0" });
   });
 
   it("includes the Reactor default palette", () => {
@@ -85,7 +108,7 @@ describe("theme palettes", () => {
   it("defines a valid reactor-background token set for every theme (P1-2)", () => {
     for (const theme of THEMES) {
       const bg = theme.background;
-      for (const field of ["base", "glow", "seam", "grid", "corner"] as const) {
+      for (const field of ["base", "middle", "glow", "seam", "grid", "corner"] as const) {
         expect(bg[field]).toMatch(HEX);
       }
     }
@@ -99,6 +122,9 @@ describe("theme palettes", () => {
         "boardFrameCorner",
         "emptyCell",
         "emptyCellBorder",
+        "emptyCellEdge",
+        "track",
+        "badgeFill",
       ] as const) {
         expect(theme[field]).toMatch(HEX);
       }

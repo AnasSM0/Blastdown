@@ -2,11 +2,11 @@ import { StyleSheet, View } from "react-native";
 
 import { useTheme } from "../../ui/ThemeProvider";
 
-/** The warm dark surface behind every screen: one view, one vertical gradient,
+/** The night blue behind every screen: one view, one vertical gradient,
  *  over a solid fill in case the gradient is not drawn. It never moves and never
  *  takes a touch, so nothing competes with the board. */
 export function ReactorBackground() {
-  const { base, glow } = useTheme().background;
+  const { base, middle, glow } = useTheme().background;
   return (
     <View
       pointerEvents="none"
@@ -15,7 +15,7 @@ export function ReactorBackground() {
         styles.fill,
         {
           backgroundColor: base,
-          experimental_backgroundImage: `linear-gradient(180deg, ${base}, ${glow})`,
+          experimental_backgroundImage: `linear-gradient(180deg, ${base}, ${middle} 50%, ${glow})`,
         },
       ]}
     />

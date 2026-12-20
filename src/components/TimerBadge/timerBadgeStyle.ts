@@ -44,7 +44,7 @@ export function getBadgeVisual(
     const ring = theme.timerFrozen;
     return {
       size: BASE_SIZE,
-      fill: theme.appBackground,
+      fill: theme.badgeFill,
       ringColor: ring,
       ringWidth: 2,
       dashed: true,
@@ -72,7 +72,7 @@ export function getBadgeVisual(
       // Warning (2 moves): restrained amber emphasis — a medium-weight ring.
       return {
         size: WARNING_SIZE,
-        fill: theme.appBackground,
+        fill: theme.badgeFill,
         ringColor: theme.timerWarning,
         ringWidth: 2.25,
         dashed: false,
@@ -84,7 +84,7 @@ export function getBadgeVisual(
       // Pre-warning (3–4 moves): a calm amber hint, thin ring, no pulse.
       return {
         size: BASE_SIZE,
-        fill: theme.appBackground,
+        fill: theme.badgeFill,
         ringColor: theme.timerWarning,
         ringWidth: 1.5,
         dashed: false,
@@ -96,7 +96,7 @@ export function getBadgeVisual(
     default:
       return {
         size: BASE_SIZE,
-        fill: theme.appBackground,
+        fill: theme.badgeFill,
         ringColor: theme.timerNormal,
         ringWidth: 1.5,
         dashed: false,

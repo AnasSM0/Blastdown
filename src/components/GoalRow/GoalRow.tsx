@@ -127,7 +127,7 @@ export function GoalRow({
           })}
         </View>
       )}
-      <View style={[styles.track, { backgroundColor: theme.outlineVariant }]}>
+      <View style={[styles.track, { backgroundColor: theme.track }]} testID="goal-track">
         <View
           style={[
             styles.fill,

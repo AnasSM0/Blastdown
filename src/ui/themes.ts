@@ -29,11 +29,23 @@ export type ThemePalette = {
    *  `emptyCellBorder` its subtle divider. */
   emptyCell: string;
   emptyCellBorder: string;
+  /** A darker top edge inside an empty cell, so the cell reads as sunk. */
+  emptyCellEdge: string;
 
   onSurface: string;
   onSurfaceVariant: string;
   outline: string;
   outlineVariant: string;
+  /** The empty part of a progress bar (the goal track). */
+  track: string;
+  /** Inside of a fuse badge (not at 1). The native candy stage draws its
+   *  badges in the same colour (`DARK` in CandyStageView.kt). */
+  badgeFill: string;
+  /** Soft light behind the board, with its strength in the alpha. */
+  boardGlow: string;
+  /** The raised shelf the pieces in hand sit on: a top-to-bottom fill, its
+   *  outline and the darker lip along its bottom edge. */
+  shelf: { top: string; bottom: string; lip: string; border: string };
 
   /** The block hues, keyed by domain colorId. */
   block: Record<PieceColorId, string>;
@@ -64,10 +76,12 @@ export type ThemePalette = {
   /** Text and icons on top of `accent`. */
   onAccent: string;
 
-  /** The screen behind everything runs from `base` at the top to `glow` at the
-   *  bottom. The other three only feed the optional Skia board. */
+  /** The screen behind everything runs from `base` at the top through
+   *  `middle` to `glow` at the bottom. The other three only feed the optional
+   *  Skia board. */
   background: {
     base: string;
+    middle: string;
     glow: string;
     seam: string;
     grid: string;
@@ -80,7 +94,8 @@ export type ThemePalette = {
 
 export const DEFAULT_THEME_ID = "neon-reactor";
 
-/** The only palette the app shows: the Gloss look. It keeps the stored id
+/** The only palette the app shows: the Gloss look in Bright dusk colours
+ *  (2026-12-20). It keeps the stored id
  *  `neon-reactor`, so old saves stay valid. */
 const reactor: ThemePalette = {
   id: DEFAULT_THEME_ID,
@@ -90,15 +105,21 @@ const reactor: ThemePalette = {
   boardBg: gloss.boardBg,
   boardFrame: gloss.boardFrame,
   gridLine: gloss.boardFrame,
-  boardFrameInner: "#6B4257",
-  boardFrameBevel: "#7A4D64",
-  boardFrameCorner: "#8A5A72",
-  emptyCell: "#33202D",
-  emptyCellBorder: "#402838",
+  boardFrameInner: "#2A3790",
+  boardFrameBevel: "#4656C8",
+  boardFrameCorner: "#B4C0FF",
+  emptyCell: "#1D287A",
+  emptyCellBorder: "#18216C",
+  emptyCellEdge: "#0D1347",
   onSurface: gloss.onSurface,
   onSurfaceVariant: gloss.onSurfaceVariant,
   outline: gloss.outline,
   outlineVariant: gloss.outlineVariant,
+  track: gloss.track,
+  // Kept the dark of the badges the owner saw on the choice page.
+  badgeFill: "#1A1014",
+  boardGlow: "#9FB0FF55",
+  shelf: { top: "#4C5EE0", bottom: "#3A4AC2", lip: "#24318F", border: "#7D8CFF" },
   block: {
     cyan: "#2FA8FF",
     purple: "#A45CFF",
@@ -121,11 +142,12 @@ const reactor: ThemePalette = {
   accent: gloss.accent,
   onAccent: gloss.onAccent,
   background: {
-    base: "#1A1014",
-    glow: "#341A2A",
-    seam: "#402838",
-    grid: "#2A1720",
-    corner: "#5A3548",
+    base: "#2B3BB5",
+    middle: "#4A5DE8",
+    glow: "#2F3FC0",
+    seam: "#3A4BD0",
+    grid: "#1D287A",
+    corner: "#8FA0FF",
   },
   glow: 0,
 };
@@ -143,10 +165,15 @@ const arctic: ThemePalette = {
   boardFrameCorner: "#4E86A0",
   emptyCell: "#0E1E2E",
   emptyCellBorder: "#26485C",
+  emptyCellEdge: "#26485C",
   onSurface: "#E6F6FF",
   onSurfaceVariant: "#A9C7D8",
   outline: "#5E8298",
   outlineVariant: "#274355",
+  track: "#274355",
+  badgeFill: "#03080F",
+  boardGlow: "#00000000",
+  shelf: { top: "#0C1A2A", bottom: "#0C1A2A", lip: "#0A1622", border: "#1E3A4C" },
   block: {
     cyan: "#7DE3FF",
     purple: "#8AB4FF",
@@ -169,6 +196,7 @@ const arctic: ThemePalette = {
   onAccent: "#03080F",
   background: {
     base: "#04090F",
+    middle: "#0B1A2A",
     glow: "#0B1A2A",
     seam: "#173141",
     grid: "#0A141F",
@@ -190,10 +218,15 @@ const magma: ThemePalette = {
   boardFrameCorner: "#8A5A34",
   emptyCell: "#1E0F08",
   emptyCellBorder: "#4A281A",
+  emptyCellEdge: "#4A281A",
   onSurface: "#FFE9DC",
   onSurfaceVariant: "#D8A88F",
   outline: "#9A6146",
   outlineVariant: "#4A2417",
+  track: "#4A2417",
+  badgeFill: "#0A0503",
+  boardGlow: "#00000000",
+  shelf: { top: "#1E0E08", bottom: "#1E0E08", lip: "#160A06", border: "#3A1D12" },
   block: {
     cyan: "#FFB347",
     purple: "#FF5A3C",
@@ -216,6 +249,7 @@ const magma: ThemePalette = {
   onAccent: "#0A0503",
   background: {
     base: "#0A0604",
+    middle: "#1B0D07",
     glow: "#1B0D07",
     seam: "#301810",
     grid: "#150A06",
@@ -237,10 +271,15 @@ const voidTheme: ThemePalette = {
   boardFrameCorner: "#6B4E90",
   emptyCell: "#130D22",
   emptyCellBorder: "#33244C",
+  emptyCellEdge: "#33244C",
   onSurface: "#ECE4FF",
   onSurfaceVariant: "#B6A6D2",
   outline: "#6B5990",
   outlineVariant: "#2E2046",
+  track: "#2E2046",
+  badgeFill: "#040308",
+  boardGlow: "#00000000",
+  shelf: { top: "#120C1F", bottom: "#120C1F", lip: "#0C0817", border: "#241738" },
   block: {
     cyan: "#C77DFF",
     purple: "#7B2FFF",
@@ -263,6 +302,7 @@ const voidTheme: ThemePalette = {
   onAccent: "#040308",
   background: {
     base: "#050409",
+    middle: "#130C22",
     glow: "#130C22",
     seam: "#241738",
     grid: "#0F0A1B",
@@ -284,10 +324,15 @@ const solar: ThemePalette = {
   boardFrameCorner: "#8A6A34",
   emptyCell: "#20160A",
   emptyCellBorder: "#4A3518",
+  emptyCellEdge: "#4A3518",
   onSurface: "#FFF4DE",
   onSurfaceVariant: "#D8BE8C",
   outline: "#9A7A44",
   outlineVariant: "#4A3518",
+  track: "#4A3518",
+  badgeFill: "#0B0703",
+  boardGlow: "#00000000",
+  shelf: { top: "#211608", bottom: "#211608", lip: "#181005", border: "#3E2C12" },
   block: {
     cyan: "#FFD447",
     purple: "#FF9E2C",
@@ -310,6 +355,7 @@ const solar: ThemePalette = {
   onAccent: "#0B0703",
   background: {
     base: "#0B0804",
+    middle: "#1C1207",
     glow: "#1C1207",
     seam: "#301F0C",
     grid: "#150E06",

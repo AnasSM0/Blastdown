@@ -37,6 +37,17 @@ describe("PieceTray", () => {
     expect(slot.backgroundColor).toBe("transparent");
   });
 
+  it("paints the shelf as a lighter blue slab with a dark lip (Bright dusk)", async () => {
+    const view = await render(<PieceTray hand={hand} selectedHandId={null} onSelect={jest.fn()} />);
+    const shelf = StyleSheet.flatten(view.getByTestId("piece-shelf").props.style) as ViewStyle & {
+      experimental_backgroundImage?: string;
+    };
+    expect(shelf.experimental_backgroundImage).toBe("linear-gradient(180deg, #4C5EE0, #3A4AC2)");
+    expect(shelf.backgroundColor).toBe("#3A4AC2");
+    expect(shelf.borderColor).toBe("#7D8CFF");
+    expect(shelf.borderBottomColor).toBe("#24318F");
+  });
+
   it("renders exactly three pieces when the hand is full", async () => {
     const result = await render(
       <PieceTray hand={hand} selectedHandId={null} onSelect={jest.fn()} />,

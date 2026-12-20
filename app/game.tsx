@@ -3,6 +3,7 @@ import { BackHandler, StyleSheet, View, type LayoutChangeEvent } from "react-nat
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 
+import { BoardGlow } from "../src/components/BoardGlow";
 import { BoardImpulseFrame } from "../src/components/BoardImpulseFrame";
 import { ComboHeat } from "../src/components/ComboHeat";
 import { CandyStage, HAS_CANDY_STAGE } from "../src/components/effects/CandyStage";
@@ -694,6 +695,7 @@ export function GameView({
                 collapsable={false}
                 style={[styles.boardWrapper, { width: boardSide, height: boardSide }]}
               >
+                <BoardGlow />
                 <BoardImpulseFrame impulse={boardImpulse} reducedMotion={reducedMotion}>
                   <BoardRenderer
                     grid={state.grid}

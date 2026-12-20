@@ -21,3 +21,7 @@ that draws them, in `modules/candy-stage/android/src/main/assets/candy/`.
 | ----------------------------- | ----------------------------------------------------------------------- | ----------------- | ------------------------- | -------------- | ------------------------ | ---------- | -------------------- |
 | `candy/*.png`                 | `art/effects/build_effects.py`, from `assets/blocks/`                   | BlastDown project | CC0 1.0 / project-owned   | Yes            | None                     | 2026-12-18 | Effects on the board |
 | `candy/LilitaOne-Regular.ttf` | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/lilitaone) | Juan Montoreano   | SIL Open Font License 1.1 | Yes            | Keep `LilitaOne-OFL.txt` | 2026-12-18 | Letters of big words |
+
+`candy/well.png`, the empty cell shown while rubble is in the air, was redrawn
+on 2026-12-20 by the same code in `build_effects.py`, in the Bright dusk empty
+cell colours from `looks.json`. Same source, creator and licence.
