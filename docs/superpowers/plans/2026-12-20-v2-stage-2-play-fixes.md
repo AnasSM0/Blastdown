@@ -106,3 +106,95 @@ true`, and `true` until settings are loaded if they load after first paint.
 - Test build 23, emulator: tutorial drag, effects with animation scale 0,
   Freeze one move, Undo after an explosion, old save opens.
 - One fresh review of the whole change. Record decisions. Push.
+
+---
+
+## Handoff, 2026-12-20: where the build stands
+
+The owner asked for the build to move to a separate session. This section is
+the state at the handoff and replaces the task text above where they differ.
+
+### Done and committed (not pushed)
+
+- `e5a178f` plan and design documents.
+- `fd45451` Task 1, tutorial drag. `src/hooks/usePieceDrag.ts` now holds the
+  drag; `app/game.tsx` and `TutorialView` both use it.
+- `6317bb4` Task 2, motion. `useReducedMotion()` reads the saved setting and no
+  longer the phone. The pause menu switch is live. `useCandyScene` drops a
+  finished scene when the stage goes away.
+- `72900a7` Task 3, Freeze. `FREEZE_PLACEMENTS = 1`,
+  `MAX_REWARDED_FREEZES_PER_RUN = 3`, `LONGEST_SAVED_FREEZE_PLACEMENTS = 2` for
+  the save check. `RewardedActionBar` actions take `usesLeft` and `reason`.
+  Selectors `getFreezesLeft`, `getDefusesLeft`, `powerUpBlockReason`.
+
+Whole suite after Task 3: 168 suites, 1,393 tests pass.
+
+### Task 4, piece shelf: in the working tree, not committed
+
+Changed, uncommitted: `src/ui/pieceInteraction.ts` (larger slots,
+`shelfPadding`, `shelfHeight`, `TRAY_MAX_SHELF_HEIGHT`),
+`src/components/PieceTray/PieceTray.tsx` (one `piece-shelf` panel, slots
+transparent), `app/game.tsx` (`roomBelowBoard`, `computeBoardSide` sizes the
+board from the shelf it leaves room for, `trayZone` gap `spacing.md`),
+`src/components/Tutorial/TutorialView.tsx` (`TRAY_ROOM`), and their tests.
+
+One test fails: `TutorialView › shrinks the board on a short screen…` expects a
+board over 200 in a 340-high play area and gets 196, because the tutorial
+reserves the tallest possible shelf. Fix the code, not the number: size the
+tutorial board the way `computeBoardSide` does (shelf height from the board's
+own cells), then update the test's `340 - 72` line to the real room needed.
+
+Still to do in Task 4: look at it on the emulator at 360x640 with text at 130%
+(board, shelf and three power-ups all on screen, nothing clipped), and on a
+tall phone.
+
+### New task 4b: colours, "Bright dusk"
+
+The owner picked option C on the choice page (2026-12-20). Reference page:
+`.local/tmp/v2s2/nightblue/index.html`, the `.c` rules. Values:
+
+| Where                  | Value                                             |
+| ---------------------- | ------------------------------------------------- |
+| Screen background      | top `#2B3BB5`, middle `#4A5DE8`, bottom `#2F3FC0` |
+| Glow behind the board  | `#9FB0FF` at about one third strength, soft edge  |
+| Board (a dark well)    | `#141C58`, frame `#8FA0FF`                        |
+| Empty cell             | `#1D287A`, a darker inner top edge                |
+| Panels, buttons, pause | `#2A3BB0`, outline `#7D8CFF`                      |
+| Shelf                  | `#4C5EE0` to `#3A4AC2`, lip `#24318F`             |
+| Main text              | `#FFFFFF`, second text `#D6DCFF`                  |
+| Goal track             | `#2A3AA0`                                         |
+| Accent (unchanged)     | `#FFC24B`, text on it `#2A1620`                   |
+| Danger (unchanged)     | `#FF3B30`                                         |
+
+Rules for the recolour:
+
+- Tokens live in `src/ui/theme.ts` and `src/ui/themes.ts`. Old values also sit
+  in `app.config.ts` (splash) and may sit in the native stage
+  (`modules/candy-stage/android/...`), which paints over cleared cells: find
+  every old hex with `git grep` and make the stage's cover colour match the new
+  empty cell, or cleared blocks will flash the old colour.
+- No gradient library is installed. Do not add a dependency. Draw the
+  background with what the app already has (the existing background component,
+  layered views). If a true gradient cannot be drawn without a new package,
+  use `#3A4BD0` flat with the glow, and say so in the report.
+- Text and icons must keep at least 4.5:1 contrast on the new surfaces
+  (3:1 for large text). Add or update the contrast test if one exists.
+- Block pictures do not change.
+
+### Remaining order
+
+4 (finish), 4b, 5 Undo, 6 hints, 7 build 23 and emulator checks. Typography is
+being chosen separately and is not part of this build.
+
+### Rulings so far (also in the ledger)
+
+- `useReducedMotion` reads the saved setting itself, so every component gets
+  one answer.
+- The "scene replays after the motion switch" fault was fixed, not deferred,
+  because the pause switch made it two taps away.
+- A player whose phone has animations off still gets full effects until they
+  use the game's own switch (owner chose "always on").
+- NONE LEFT wins over NO FUSE as the reason shown.
+- Using Freeze, Defuse or a continue clears the undo copy.
+- `presentationTurn = turn + 2 * undoUses` keeps turn-keyed hooks moving forward.
+- Undo uses a sound the owner already approved; no new sound.
