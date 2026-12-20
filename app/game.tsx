@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { BackHandler, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 
@@ -56,6 +56,7 @@ import { useSettingToggle } from "../src/hooks/useSettingToggle";
 import { usePraiseCelebration } from "../src/hooks/usePraiseCelebration";
 import { useGameAnalytics } from "../src/hooks/useGameAnalytics";
 import { useGameFeedback } from "../src/hooks/useGameFeedback";
+import { usePowerUpHint } from "../src/hooks/usePowerUpHint";
 import { useRewardedAction } from "../src/hooks/useRewardedAction";
 import { usePieceDrag } from "../src/hooks/usePieceDrag";
 import { useRewardOutcome } from "../src/hooks/useRewardOutcome";
@@ -71,12 +72,13 @@ import type { AnalyticsService } from "../src/services/analytics";
 import type { SemanticFeedbackCue } from "../src/services/feedback";
 import { useGameSession } from "../src/state/GameSessionProvider";
 import { useProfile } from "../src/state/ProfileProvider";
-import { spacing } from "../src/ui/theme";
+import { spacing, typography } from "../src/ui/theme";
 import { useTheme } from "../src/ui/ThemeProvider";
 import { cellSizeForBoard, fitBoardSide } from "../src/ui/boardGeometry";
 import { resolveDangerState } from "../src/ui/dangerState";
 import { resolveScoreImpactForTurn } from "../src/ui/scoreImpact";
 import { INVALID_PREVIEW_MS, trayMetrics } from "../src/ui/pieceInteraction";
+import { hintText, markHintSeen, type PowerUpHintId, type SeenHints } from "../src/ui/powerUpHints";
 
 type GameViewProps = {
   controller: GameController;
@@ -96,14 +98,26 @@ type GameViewProps = {
   /** Persistence boundary supplied by the real session. Isolated component
    * tests default to an already-resolved no-op. */
   flushActiveRun?: () => Promise<void>;
+  /** First-use hints: which have been seen (from the profile) and where to
+   *  record a new one. Left out, no hint shows. */
+  hints?: PowerUpHints;
+};
+
+type PowerUpHints = {
+  seen: SeenHints;
+  onSeen: (hint: PowerUpHintId) => void;
 };
 
 /** Upper bound on the board's edge so it never balloons on tablets/wide screens
  *  (mirrors GameBoard's own maxWidth). */
 const MAX_BOARD_SIZE = 420;
-/** Height the power-up dock (≈ 70), the gaps around the piece shelf (12 + 8) and
- *  a little breathing room for large text need beneath the board. */
-const DOCK_AND_GAPS = 120;
+/** Fixed height of the one-line first-use hint above the power-ups. It is kept
+ *  whether or not a hint shows, so nothing below the board ever moves. */
+const HINT_ROW_HEIGHT = 24;
+/** Height the power-up dock (≈ 70), the gaps around the piece shelf (12 + 8),
+ *  the hint row and a little breathing room for large text need beneath the
+ *  board. */
+const DOCK_AND_GAPS = 120 + HINT_ROW_HEIGHT;
 
 /** Height the piece shelf and the power-ups need beneath a board of this size.
  *  The board's height budget is the content height MINUS this, so they always
@@ -154,12 +168,20 @@ export function GameView({
   onResults,
   onRestart,
   flushActiveRun = resolvedFlush,
+  hints,
 }: GameViewProps) {
   const { state } = controller;
   // Every hook below that tells turns apart counts with this, not `state.turn`:
   // an undo takes `turn` back by one, and the move that follows would then
   // reuse the undone move's ids and lose its effect, sound and score count.
   const turn = presentationTurn(state);
+  const hint = usePowerUpHint({
+    state,
+    events: controller.lastEvents,
+    turn,
+    seen: hints?.seen,
+    onSeen: hints?.onSeen,
+  });
   const reducedMotion = useEffectiveReducedMotion();
   // With the stage, it alone shows a turn: the older layers, the words and the
   // cell settle below stay off. They remain for builds without it, for reduced
@@ -806,6 +828,20 @@ export function GameView({
             />
           </View>
           <View style={styles.actionZone} testID="gameplay-action-zone">
+            <View pointerEvents="none" style={styles.hintRow} testID="power-up-hint">
+              {hint ? (
+                <Text
+                  testID="power-up-hint-text"
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                  maxFontSizeMultiplier={1.3}
+                  style={[styles.hintText, { color: theme.onSurface }]}
+                >
+                  {hintText(hint.hint, hint.seen)}
+                </Text>
+              ) : null}
+            </View>
             <RewardedActionBar
               reducedMotion={reducedMotion}
               freeze={{
@@ -930,6 +966,8 @@ type GameScreenContentProps = {
   onExit?: () => void;
   onResults?: () => void;
   onRestart?: () => void;
+  /** Test seam: first-use hint flags and the recorder. */
+  hints?: PowerUpHints;
 };
 
 /** Test entry point: builds a controller from injected options so a crafted
@@ -945,6 +983,7 @@ export function GameScreenContent({
   onExit,
   onResults,
   onRestart,
+  hints,
 }: GameScreenContentProps) {
   const controller = useGameController(controllerOptions);
   const storage = useMemo(() => createMemoryStorageService(), []);
@@ -961,6 +1000,7 @@ export function GameScreenContent({
                 onExit={onExit}
                 onResults={onResults}
                 onRestart={onRestart}
+                hints={hints}
               />
             </AdServiceProvider>
           </AudioServiceProvider>
@@ -975,7 +1015,21 @@ export default function GameScreen() {
   const { controller, startNewRun, clearActiveRun, flushActiveRun } = useGameSession();
   // Single profile read path for the HUD best score; before load this is the
   // default profile (bestScore 0), which is a safe value to display.
-  const { profile } = useProfile();
+  const { profile, loaded, updateProfile } = useProfile();
+  const recordHint = useCallback(
+    (hint: PowerUpHintId) => {
+      void updateProfile((current) => ({
+        ...current,
+        seenHints: markHintSeen(current.seenHints, hint),
+      }));
+    },
+    [updateProfile],
+  );
+  // No hint until the saved flags are in, so one already seen never flashes up.
+  const hints = useMemo(
+    () => (loaded ? { seen: profile.seenHints, onSeen: recordHint } : undefined),
+    [loaded, profile.seenHints, recordHint],
+  );
   const handleExit = useCallback(() => {
     router.replace("/");
   }, [router]);
@@ -991,6 +1045,7 @@ export default function GameScreen() {
       onRestart={startNewRun}
       onExit={handleExit}
       onResults={handleResults}
+      hints={hints}
     />
   );
 }
@@ -1030,5 +1085,17 @@ const styles = StyleSheet.create({
   actionZone: {
     justifyContent: "center",
     marginTop: spacing.sm,
+  },
+  hintRow: {
+    height: HINT_ROW_HEIGHT,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: spacing.sm,
+  },
+  hintText: {
+    ...typography.buttonText,
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: "center",
   },
 });

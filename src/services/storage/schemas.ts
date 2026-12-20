@@ -15,6 +15,7 @@ import type { GameState } from "../../domain/gameTypes";
 import type { CellPosition } from "../../domain/placement";
 import { SHAPE_CATALOG } from "../../domain/shapes";
 import { DEFAULT_UNLOCKED_THEME_IDS, sanitizeUnlocked } from "../../economy/themeCatalog";
+import { NO_HINTS_SEEN, type SeenHints } from "../../ui/powerUpHints";
 
 /** Envelope schema versions, bumped independently of `GAME_STATE_VERSION`.
  *  The envelope version guards the persisted *shape*; the inner
@@ -58,6 +59,9 @@ export type PersistedProfile = {
   /** @deprecated Backward-compatible parse-only legacy statistic. */
   revivesUsed: number;
   tutorialCompleted: boolean;
+  /** Power-up hints already shown, so each is shown once. Missing in profiles
+   *  saved before 2026-12-20, which read as none seen. */
+  seenHints: SeenHints;
   /** @deprecated Backward-compatible parse-only theme ownership. */
   unlockedThemeIds: string[];
   createdAt: number;
@@ -95,6 +99,7 @@ export function defaultProfile(now: number): PersistedProfile {
     bestCombo: 0,
     revivesUsed: 0,
     tutorialCompleted: false,
+    seenHints: { ...NO_HINTS_SEEN },
     unlockedThemeIds: [...DEFAULT_UNLOCKED_THEME_IDS],
     createdAt: now,
     updatedAt: now,
@@ -531,6 +536,12 @@ export function parseProfile(raw: string | null, now: number): PersistedProfile 
   }
   if (typeof value.tutorialCompleted === "boolean") {
     merged.tutorialCompleted = value.tutorialCompleted;
+  }
+  if (isRecord(value.seenHints)) {
+    const stored = value.seenHints;
+    for (const key of ["freeze", "defuse", "undo"] as const) {
+      merged.seenHints[key] = stored[key] === true;
+    }
   }
   // v1 has no unlockedThemeIds — sanitize(undefined) yields the defaults.
   // v2 (or corrupt) ownership is normalized to a safe list.
