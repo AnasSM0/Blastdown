@@ -1,9 +1,15 @@
+import { useState } from "react";
 import { fireEvent, render } from "@testing-library/react-native";
 
 import { GameScreenContent } from "../../app/game";
 import { createInitialGameState } from "../../src/domain/game";
 import type { GameState, GridCell } from "../../src/domain/gameTypes";
-import { NO_HINTS_SEEN, type SeenHints } from "../../src/ui/powerUpHints";
+import {
+  markHintSeen,
+  NO_HINTS_SEEN,
+  type PowerUpHintId,
+  type SeenHints,
+} from "../../src/ui/powerUpHints";
 
 const NOW = 1_752_800_000_000;
 
@@ -85,5 +91,31 @@ describe("first-use hints on the game screen", () => {
     const height = shown.getByTestId("power-up-hint").props.style;
     const hidden = await renderRun(runWithFuse(4), NO_HINTS_SEEN);
     expect(hidden.getByTestId("power-up-hint").props.style).toEqual(height);
+  });
+
+  it("brings the Undo hint on the next move once the fuse hint is saved, as on a phone", async () => {
+    // The flags come back from the profile after each save, like the real route.
+    function Saving() {
+      const [seen, setSeen] = useState<SeenHints>(NO_HINTS_SEEN);
+      const onSeen = (hint: PowerUpHintId) => setSeen((current) => markHintSeen(current, hint));
+      return (
+        <GameScreenContent
+          controllerOptions={{
+            seed: "hint-flow",
+            now: () => NOW,
+            initialState: { ...runWithFuse(3), piecesPlaced: 6 },
+          }}
+          boardSize={328}
+          hints={{ seen, onSeen }}
+        />
+      );
+    }
+    const result = await render(<Saving />);
+    await fireEvent.press(result.getByTestId("tray-piece-h1"));
+    await fireEvent.press(result.getByTestId("cell-5-5"));
+    expect(result.getByTestId("power-up-hint-text")).toHaveTextContent(/FREEZE/);
+    await fireEvent.press(result.getByTestId("tray-piece-h2"));
+    await fireEvent.press(result.getByTestId("cell-6-6"));
+    expect(result.getByTestId("power-up-hint-text")).toHaveTextContent(/UNDO/);
   });
 });
