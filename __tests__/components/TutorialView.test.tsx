@@ -1,5 +1,6 @@
 import { act, fireEvent, render, userEvent } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
+import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 
 import { TutorialView } from "../../src/components/Tutorial";
 
@@ -14,6 +15,42 @@ describe("TutorialView", () => {
     expect(result.queryByTestId("tutorial-skip-button")).toBeNull();
     expect(result.getByTestId("reactor-background")).toBeTruthy();
     // Next is disabled until the player places the block.
+    expect(result.getByTestId("tutorial-next-button").props.accessibilityState.disabled).toBe(true);
+  });
+
+  it("places a block that is dragged onto the board", async () => {
+    const result = await render(
+      <TutorialView onComplete={jest.fn()} onSkip={jest.fn()} boardSize={328} />,
+    );
+    const piece = result.getAllByTestId(/^tray-piece-/)[0];
+    const handId = String(piece.props.testID).replace("tray-piece-", "");
+
+    await act(() =>
+      fireGestureHandler(getByGestureTestId(`tray-drag-${handId}`), [
+        { absoluteX: 24, absoluteY: 78 },
+      ]),
+    );
+
+    expect(result.queryByTestId(`tray-piece-${handId}`)).toBeNull();
+    expect(result.getByTestId("tutorial-next-button").props.accessibilityState.disabled).toBe(
+      false,
+    );
+  });
+
+  it("puts a block back in the tray when it is dropped off the board", async () => {
+    const result = await render(
+      <TutorialView onComplete={jest.fn()} onSkip={jest.fn()} boardSize={328} />,
+    );
+    const piece = result.getAllByTestId(/^tray-piece-/)[0];
+    const handId = String(piece.props.testID).replace("tray-piece-", "");
+
+    await act(() =>
+      fireGestureHandler(getByGestureTestId(`tray-drag-${handId}`), [
+        { absoluteX: 900, absoluteY: 900 },
+      ]),
+    );
+
+    expect(result.getByTestId(`tray-piece-${handId}`)).toBeTruthy();
     expect(result.getByTestId("tutorial-next-button").props.accessibilityState.disabled).toBe(true);
   });
 

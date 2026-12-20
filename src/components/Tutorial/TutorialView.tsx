@@ -2,13 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { GameBoard } from "../GameBoard";
+import { DragGhost } from "../DragGhost";
+import { BOARD_CONTENT_INSET, GameBoard } from "../GameBoard";
 import { PieceTray } from "../PieceTray";
+import { BOARD_SIZE } from "../../domain/board";
 import { createInitialGameState } from "../../domain/game";
 import type { GameState } from "../../domain/gameTypes";
 import type { CellPosition } from "../../domain/placement";
 import { getTimerBadgePlacements, type PlacementPreview } from "../../domain/selectors";
+import { useEffectiveReducedMotion } from "../../hooks/useEffectiveReducedMotion";
 import { useGameController } from "../../hooks/useGameController";
+import { usePieceDrag } from "../../hooks/usePieceDrag";
 import { tutorialSteps, TUTORIAL_STEP_COUNT } from "../../features/tutorial/tutorialContent";
 import { colors, radius, spacing, typography } from "../../ui/theme";
 import { ReactorBackground } from "../ReactorBackground";
@@ -31,6 +35,12 @@ const MAX_BOARD_SIZE = 420;
 /** Room kept under the board for the tray, on every step, so the board keeps one
  *  size through the whole tutorial. */
 const TRAY_ROOM = 72 + spacing.lg;
+
+/** Cell size a board of this outer size has, as `GameBoard` works it out. */
+function cellSizeOf(outerSize: number): number {
+  const contentSize = outerSize - 2 * BOARD_CONTENT_INSET;
+  return (contentSize - (BOARD_SIZE - 1) * spacing.gridGutter) / BOARD_SIZE;
+}
 
 /** Highlight is drawn by reusing the board's valid-preview treatment. */
 function highlightPreview(cells: readonly CellPosition[]): PlacementPreview | null {
@@ -95,6 +105,40 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
   );
   const controller = useGameController({ initialState: interactiveInitial, now: () => 0 });
 
+  const reducedMotion = useEffectiveReducedMotion();
+  const size = boardSize ?? fittedSize;
+  const [cellSize, setCellSize] = useState(boardSize ? cellSizeOf(boardSize) : 0);
+  const controllerRef = useRef(controller);
+  useEffect(() => {
+    controllerRef.current = controller;
+  });
+  // The same drag as the game screen, so the first thing a player learns is the
+  // real gesture. Tapping the block and then the board still works.
+  const {
+    boardRef,
+    ghostRef,
+    drag,
+    dragOrigin,
+    returning,
+    clearDrag,
+    noteCellSize,
+    onDragStart,
+    onDragMove,
+    onDragEnd,
+    onDragCancel,
+  } = usePieceDrag({ controllerRef, locked: false, cellSize, boardSize });
+  const handleCellSizeChange = useCallback(
+    (next: number) => {
+      noteCellSize(next);
+      setCellSize(next);
+    },
+    [noteCellSize],
+  );
+  const dragPreview = useMemo(
+    () => (drag && dragOrigin ? controller.previewFor(drag.intent, dragOrigin) : null),
+    [controller, drag, dragOrigin],
+  );
+
   const interactivePlaced = controller.state.turn > 0;
   const canAdvance = !isInteractive || placed || interactivePlaced;
   const canSkip = index > 0 || placed || interactivePlaced;
@@ -140,7 +184,9 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
 
   const boardGrid = isInteractive ? controller.state.grid : step.grid;
   const boardBadges = isInteractive ? interactiveBadges : step.badges;
-  const boardPreview = isInteractive ? null : highlightPreview(step.highlightCells);
+  const boardPreview = isInteractive
+    ? dragPreview && { ...dragPreview, cells: [], conflictCells: [] }
+    : highlightPreview(step.highlightCells);
 
   return (
     <View style={styles.screen} testID="tutorial-screen">
@@ -171,15 +217,19 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
 
         <View style={styles.playArea} onLayout={handlePlayAreaLayout} testID="tutorial-play-area">
           <View
-            style={[styles.boardWrap, { width: boardSize ?? fittedSize }]}
+            ref={boardRef}
+            collapsable={false}
+            style={[styles.boardWrap, { width: size }]}
             testID="tutorial-board"
           >
             <GameBoard
               grid={boardGrid}
               badges={boardBadges}
               preview={boardPreview}
-              boardSize={boardSize ?? fittedSize}
+              boardSize={size}
               onCellPress={isInteractive ? handleCellPress : undefined}
+              onCellSizeChange={handleCellSizeChange}
+              reducedMotion={reducedMotion}
             />
           </View>
 
@@ -188,6 +238,13 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
               hand={controller.state.hand}
               selectedHandId={controller.selectedHandId}
               onSelect={handleSelect}
+              onDragStart={onDragStart}
+              onDragMove={onDragMove}
+              onDragEnd={onDragEnd}
+              onDragCancel={onDragCancel}
+              draggingHandId={drag?.handId ?? null}
+              reducedMotion={reducedMotion}
+              boardCellSize={cellSize || undefined}
             />
           ) : null}
         </View>
@@ -202,7 +259,7 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
           </Text>
           {isInteractive && !canAdvance ? (
             <Text style={styles.action} testID="tutorial-action-hint">
-              Select the block, then tap the board to place it.
+              Drag the block onto the board. Tapping it, then a cell, works too.
             </Text>
           ) : null}
 
@@ -234,6 +291,23 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
           </View>
         </View>
       </SafeAreaView>
+      {drag && cellSize > 0 ? (
+        <DragGhost
+          key={drag.id}
+          ref={ghostRef}
+          shapeId={drag.shapeId}
+          colorId={drag.colorId}
+          cellSize={cellSize}
+          initialX={drag.startX}
+          initialY={drag.startY}
+          valid={dragPreview?.valid ?? true}
+          visualLift={drag.visualLift}
+          returning={returning}
+          home={drag.home}
+          reducedMotion={reducedMotion}
+          onReturnComplete={() => clearDrag(drag.id)}
+        />
+      ) : null}
     </View>
   );
 }
