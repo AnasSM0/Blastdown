@@ -350,7 +350,13 @@ function TraySlot({
         transform: [{ scale: refill.interpolate(POP) }],
       };
   const wrappedSlot = (
-    <Animated.View style={refillStyle} testID={`tray-refill-${slotIndex}`}>
+    <Animated.View
+      // Keyed like the slot inside it: the refill pop is native-driven, and
+      // reduced motion drops `opacity` and `transform` from this view.
+      key={motionKey(reducedMotion)}
+      style={refillStyle}
+      testID={`tray-refill-${slotIndex}`}
+    >
       {slot}
     </Animated.View>
   );

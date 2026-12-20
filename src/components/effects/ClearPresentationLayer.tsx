@@ -13,6 +13,7 @@ import { BOARD_CONTENT_INSET } from "../../ui/boardGeometry";
 import { spacing } from "../../ui/theme";
 import { useTheme } from "../../ui/ThemeProvider";
 import { blockColor } from "../../ui/themes";
+import { motionKey } from "../../ui/motionKey";
 
 type Props = {
   clear: ClearPresentation;
@@ -89,6 +90,7 @@ function ClearCell({
 
   return (
     <Animated.View
+      key={motionKey(reducedMotion)}
       pointerEvents="none"
       testID={`clear-flash-${cell.row}-${cell.column}`}
       accessibilityHint={intersection ? "Row and column intersection" : undefined}

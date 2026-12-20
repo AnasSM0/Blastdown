@@ -7,6 +7,7 @@ import type {
 } from "../../ui/effects/eventEffects";
 import { BOARD_CONTENT_INSET } from "../../ui/boardGeometry";
 import { spacing } from "../../ui/theme";
+import { motionKey } from "../../ui/motionKey";
 
 type Props = {
   explosion: IdentifiedExplosionPresentation;
@@ -123,6 +124,7 @@ export function ExplosionPresentationLayer({
         return (
           <View key={`detonation-${blast.explosionId}`} pointerEvents="none">
             <Animated.View
+              key={`bloom-${motionKey(reducedMotion)}`}
               pointerEvents="none"
               testID={`explosion-bloom-${blast.explosionId}`}
               style={[
@@ -140,6 +142,7 @@ export function ExplosionPresentationLayer({
               ]}
             />
             <Animated.View
+              key={`shockwave-${motionKey(reducedMotion)}`}
               pointerEvents="none"
               testID={`explosion-shockwave-${blast.explosionId}`}
               style={[
@@ -180,7 +183,7 @@ export function ExplosionPresentationLayer({
 
       {explosion.newRubbleCells.map((cell) => (
         <Animated.View
-          key={`rubble-impact-${cell.row}-${cell.column}`}
+          key={`rubble-impact-${cell.row}-${cell.column}-${motionKey(reducedMotion)}`}
           pointerEvents="none"
           testID={`rubble-impact-${cell.row}-${cell.column}`}
           style={[

@@ -4,6 +4,7 @@ import { Animated, StyleSheet, View } from "react-native";
 import type { PraiseResult, PraiseTier } from "../../ui/praise";
 import { fonts } from "../../ui/theme";
 import { useTheme } from "../../ui/ThemeProvider";
+import { motionKey } from "../../ui/motionKey";
 
 type PraiseOverlayProps = {
   praise: PraiseResult;
@@ -87,6 +88,7 @@ export function PraiseOverlay({ praise, reducedMotion, onComplete }: PraiseOverl
   return (
     <View pointerEvents="none" style={styles.layer} testID="praise-overlay">
       <Animated.Text
+        key={motionKey(reducedMotion)}
         accessibilityLiveRegion="polite"
         numberOfLines={1}
         adjustsFontSizeToFit

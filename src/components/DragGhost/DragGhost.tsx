@@ -23,6 +23,7 @@ import {
   type Lean,
   type TrayHome,
 } from "../../ui/pieceInteraction";
+import { motionKey } from "../../ui/motionKey";
 
 const GUTTER = spacing.gridGutter;
 const SHADOW = "#070b2e";
@@ -281,7 +282,11 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
             />
           ))}
         </View>
-        <Animated.View style={[styles.piece, ownMotion]} testID="drag-ghost-piece">
+        <Animated.View
+          key={motionKey(reducedMotion)}
+          style={[styles.piece, ownMotion]}
+          testID="drag-ghost-piece"
+        >
           {shape.cells.map((cell, index) => (
             <Animated.View
               key={`${cell.row}-${cell.column}`}

@@ -43,6 +43,91 @@ import { motionKey } from "../../src/ui/motionKey";
  *  of defect stops existing. Until that migration is complete both renderers
  *  ship side by side, so the guards must hold for the RN path throughout. */
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const ts = require("typescript") as typeof import("typescript");
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const fs = require("fs") as typeof import("fs");
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const path = require("path") as typeof import("path");
+
+const ROOT = path.resolve(__dirname, "../..");
+
+function sourceFiles(dir: string): string[] {
+  return fs.readdirSync(dir).flatMap((name) => {
+    const full = path.join(dir, name);
+    if (fs.statSync(full).isDirectory()) return sourceFiles(full);
+    return name.endsWith(".tsx") ? [full] : [];
+  });
+}
+
+function some(
+  node: import("typescript").Node,
+  test: (n: import("typescript").Node) => boolean,
+): boolean {
+  if (test(node)) return true;
+  return ts.forEachChild(node, (child) => (some(child, test) ? true : undefined)) ?? false;
+}
+
+function hasTransform(node: import("typescript").Node): boolean {
+  return some(
+    node,
+    (n) =>
+      (ts.isPropertyAssignment(n) || ts.isShorthandPropertyAssignment(n)) &&
+      n.name.getText() === "transform",
+  );
+}
+
+/** True when `node` holds a choice on reduced motion where one side has a
+ *  `transform` and the other does not: the prop shape changes with the setting. */
+function hasGatedTransform(node: import("typescript").Node): boolean {
+  return some(node, (n) => {
+    if (ts.isConditionalExpression(n) && /reduc/i.test(n.condition.getText())) {
+      return hasTransform(n.whenTrue) !== hasTransform(n.whenFalse);
+    }
+    if (
+      ts.isBinaryExpression(n) &&
+      (n.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+        n.operatorToken.kind === ts.SyntaxKind.BarBarToken) &&
+      /reduc/i.test(n.left.getText())
+    ) {
+      return hasTransform(n.right);
+    }
+    return false;
+  });
+}
+
+function unkeyedGatedElements(files: string[]): string[] {
+  const found: string[] = [];
+  for (const file of files) {
+    const text = fs.readFileSync(file, "utf8");
+    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const gatedNames = new Set<string>();
+    some(sf, (n) => {
+      if (ts.isVariableDeclaration(n) && n.initializer && hasGatedTransform(n.initializer)) {
+        gatedNames.add(n.name.getText());
+      }
+      return false;
+    });
+    some(sf, (n) => {
+      if (!ts.isJsxOpeningElement(n) && !ts.isJsxSelfClosingElement(n)) return false;
+      const attrs = n.attributes.properties.filter(ts.isJsxAttribute);
+      const style = attrs.find((a) => a.name.getText() === "style");
+      if (!style?.initializer) return false;
+      const gated =
+        hasGatedTransform(style.initializer) ||
+        some(style.initializer, (m) => ts.isIdentifier(m) && gatedNames.has(m.text));
+      if (!gated) return false;
+      const key = attrs.find((a) => a.name.getText() === "key");
+      if (!key?.initializer || !key.initializer.getText().includes("motionKey(")) {
+        const { line } = sf.getLineAndCharacterOfPosition(n.getStart());
+        found.push(`${path.relative(ROOT, file).replace(/\\/g, "/")}:${line + 1}`);
+      }
+      return false;
+    });
+  }
+  return found;
+}
+
 describe("reduced motion is never guessed as 'motion allowed'", () => {
   const settingsKey = "blastdown/settings/v1";
 
@@ -128,35 +213,15 @@ describe("a live reduced-motion change remounts rather than removing a transform
   it("keys every element whose transform is conditional on reduced motion", () => {
     // A structural guard rather than a behavioural one: jest has no Fabric, so
     // the assert cannot be reproduced here. What can be pinned is that each
-    // component which OMITS `transform` under reduced motion also carries the
-    // key that turns the change into a remount. A tenth component added later
-    // with the same conditional and no key would reintroduce the crash.
-    const gated = [
-      "src/components/ComboIndicator/ComboIndicator.tsx",
-      "src/components/effects/PulseRing.tsx",
-      "src/components/effects/CellFlash.tsx",
-      "src/components/ScoreHeader/ScoreHeader.tsx",
-      "src/components/TimerBadge/TimerBadge.tsx",
-      "src/components/GridCell/GridCell.tsx",
-      "src/components/PieceTray/PieceTray.tsx",
-      "src/components/BoardImpulseFrame/index.tsx",
-      // Found by a second audit, not the first: this one's ternary is nested
-      // across lines, so a single-line grep for the pattern missed it. Its
-      // "scale" mode toggles the transform exactly like the others, and the
-      // value is native-driven, so any dock button that has been pressed is
-      // registered with the driver.
-      "src/components/PressableFeedback/PressableFeedback.tsx",
-    ];
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { readFileSync } = require("fs") as { readFileSync: (p: string, e: string) => string };
-    for (const file of gated) {
-      const source = readFileSync(file, "utf8");
-      // A regex rather than a literal: PressableFeedback's key is conditional
-      // (only its "scale" mode toggles the transform), so the call is not the
-      // first thing inside the braces.
-      const keyed = /key=\{[^}]*motionKey\(/.test(source);
-      expect({ file, keyed }).toEqual({ file, keyed: true });
-    }
+    // element which OMITS `transform` under reduced motion carries the key that
+    // turns the change into a remount.
+    //
+    // It reads the syntax tree of every component, element by element. An
+    // earlier version only asked whether each listed file had a motionKey
+    // somewhere, so PieceTray passed on its inner slot's key while the refill
+    // wrapper around it toggled `opacity` and `transform` unkeyed.
+    const offenders = unkeyedGatedElements(sourceFiles(path.join(ROOT, "src")));
+    expect(offenders).toEqual([]);
   });
 
   it("keys the modal appear transition, which also toggles a transform", () => {
