@@ -267,6 +267,17 @@ describe("parseActiveRun", () => {
     ).toBeNull();
   });
 
+  it("opens a run saved while a freeze still held two moves, and one with three freezes used", () => {
+    const envelope = validEnvelope();
+    const saved = (patch: object) =>
+      parseActiveRun(JSON.stringify({ ...envelope, state: { ...envelope.state, ...patch } }));
+    // A freeze used to hold two moves. A run saved mid-freeze must still open.
+    expect(saved({ freezeTurnsRemaining: 2 })?.state.freezeTurnsRemaining).toBe(2);
+    expect(saved({ freezeTurnsRemaining: 3 })).toBeNull();
+    expect(saved({ rewardedFreezeUses: 3 })?.state.rewardedFreezeUses).toBe(3);
+    expect(saved({ rewardedFreezeUses: 4 })).toBeNull();
+  });
+
   it("migrates the supported v1 envelope deterministically and validates the result", () => {
     expect(ACTIVE_RUN_SCHEMA_VERSION).toBe(3);
     const current = validEnvelope();

@@ -16,6 +16,10 @@ type RewardedDockActionBase = {
   onPress: () => void;
   disabled: boolean;
   unavailable?: boolean;
+  /** Why the rules do not allow it now, in the button's own words. */
+  reason?: string | null;
+  /** Uses the player still has in this run. */
+  usesLeft?: number;
   phase?: RewardActionPhase;
   rewarded?: boolean;
   testID: string;
@@ -108,7 +112,11 @@ function stateStyle(theme: ThemePalette, state: PresentationState): ViewStyle {
   }
 }
 
-function captionFor(state: PresentationState): string {
+function captionFor(
+  state: PresentationState,
+  reason: string | null | undefined,
+  usesLeft: number | undefined,
+): string {
   switch (state) {
     case "pending":
       return "…";
@@ -123,10 +131,11 @@ function captionFor(state: PresentationState): string {
     case "unapplied":
       return "NOT APPLIED";
     case "unavailable":
-      return "LOCKED";
-    case "active":
+      return reason ?? "LOCKED";
     case "disabled":
     case "available":
+      return usesLeft === undefined ? "" : `${usesLeft} LEFT`;
+    case "active":
       return "";
   }
 }
@@ -163,6 +172,8 @@ function DockAction({
   onPress,
   disabled,
   unavailable = false,
+  reason,
+  usesLeft,
   phase = "idle",
   rewarded = false,
   testID,
@@ -257,13 +268,17 @@ function DockAction({
               maxFontSizeMultiplier={1.3}
               testID={`${testID}-caption`}
             >
-              {captionFor(state)}
+              {captionFor(state, reason, usesLeft)}
             </Text>
           )}
         </View>
       </View>
     </PressableFeedback>
   );
+}
+
+function withUses(label: string, usesLeft: number | undefined): string {
+  return usesLeft === undefined ? label : `${label}, ${usesLeft} left`;
 }
 
 export function RewardedActionBar({ freeze, defuse, reducedMotion }: RewardedActionBarProps) {
@@ -273,12 +288,15 @@ export function RewardedActionBar({ freeze, defuse, reducedMotion }: RewardedAct
     <View style={styles.bar} testID="rewarded-action-bar">
       <DockAction
         {...freeze}
+        label={freeze.active ? "FROZEN" : freeze.label}
         reducedMotion={reducedMotion}
         engaged={freeze.active ? "active" : null}
         accessibilityLabel={
           freeze.active
-            ? `Freeze active, ${freeze.placementsRemaining} placements left`
-            : "Freeze timers"
+            ? `Fuses frozen, ${freeze.placementsRemaining} ${
+                freeze.placementsRemaining === 1 ? "move" : "moves"
+              } left`
+            : withUses("Freeze fuses for one move", freeze.usesLeft)
         }
         activeCaption={
           <Text
@@ -295,7 +313,7 @@ export function RewardedActionBar({ freeze, defuse, reducedMotion }: RewardedAct
         {...defuse}
         reducedMotion={reducedMotion}
         engaged={defuse.selected ? "selected" : null}
-        accessibilityLabel="Defuse the lowest-timer piece"
+        accessibilityLabel={withUses("Defuse the lowest-timer piece", defuse.usesLeft)}
       />
     </View>
   );

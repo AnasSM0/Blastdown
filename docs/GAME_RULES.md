@@ -128,12 +128,13 @@ appearance.
 Run ends when none of the current-hand pieces can fit anywhere on the board.
 An explosion never ends the game by itself — damage is recoverable.
 
-## Freeze power-up (max 2 rewarded uses per run)
+## Freeze power-up (max 3 rewarded uses per run)
 
-"Freeze all timers for the next two successful placements." Newly placed
-pieces still get normal timers; existing timers don't decrease during frozen
-turns; the freeze counter decrements after each successful placement; freeze
-doesn't stop UI animation or input.
+"Freeze all timers for the next successful placement." Newly placed pieces
+still get normal timers; existing timers don't decrease during the frozen
+turn; the freeze is over once that placement lands; freeze doesn't stop UI
+animation or input. (Until 2026-12-20 a use held two placements, with two uses
+a run. A run saved mid-freeze under the old rule finishes its two.)
 
 ## Defuse power-up (max 2 rewarded uses per run)
 

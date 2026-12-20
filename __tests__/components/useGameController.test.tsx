@@ -285,7 +285,7 @@ describe("useGameController lifecycle actions", () => {
       ok = result.current.activateFreeze();
     });
     expect(ok).toBe(true);
-    expect(result.current.state.freezeTurnsRemaining).toBe(2);
+    expect(result.current.state.freezeTurnsRemaining).toBe(1);
     expect(result.current.lastEvents.some((e) => e.type === "freezeActivated")).toBe(true);
 
     // Cannot stack: already active -> domain rejects, no mutation.

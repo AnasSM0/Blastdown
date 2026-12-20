@@ -49,14 +49,14 @@ function basicHand(): GameState["hand"] {
 }
 
 describe("freeze power-up", () => {
-  it("activates: freeze counter 2, use counted, freezeActivated emitted", () => {
+  it("activates: holds one move, use counted, freezeActivated emitted", () => {
     const state = craftState({
       hand: basicHand(),
       activeTimers: { existing: timer("existing", 3, 1) },
     });
     const result = activateFreeze(state, NOW);
     expect(result.ok).toBe(true);
-    expect(result.state.freezeTurnsRemaining).toBe(2);
+    expect(result.state.freezeTurnsRemaining).toBe(1);
     expect(result.state.rewardedFreezeUses).toBe(1);
     expect(eventTypes(result.events)).toContain("freezeActivated");
   });
@@ -68,11 +68,46 @@ describe("freeze power-up", () => {
     expect(result.state).toBe(state);
   });
 
-  it("rejects when already at the max rewarded freezes", () => {
-    const state = craftState({ rewardedFreezeUses: 2 });
+  it("allows a third freeze in a run", () => {
+    const state = craftState({
+      rewardedFreezeUses: 2,
+      activeTimers: { existing: timer("existing", 3, 1) },
+    });
+    const result = activateFreeze(state, NOW);
+    expect(result.ok).toBe(true);
+    expect(result.state.rewardedFreezeUses).toBe(3);
+  });
+
+  it("rejects a fourth freeze in a run", () => {
+    const state = craftState({
+      rewardedFreezeUses: 3,
+      activeTimers: { existing: timer("existing", 3, 1) },
+    });
     const result = activateFreeze(state, NOW);
     expect(result.ok).toBe(false);
     expect(result.state).toBe(state);
+  });
+
+  it("one use holds the fuses for exactly one move, then they count down again", () => {
+    const grid = makeEmptyGrid(8);
+    grid[7][0] = { kind: "timed", pieceInstanceId: "old", colorId: "purple" };
+    let state = craftState({
+      grid,
+      hand: [
+        { handId: "h1", shapeId: "single", colorId: "amber", live: false },
+        { handId: "h2", shapeId: "single", colorId: "amber", live: false },
+        { handId: "h3", shapeId: "single", colorId: "amber", live: false },
+      ],
+      activeTimers: { old: timer("old", 5, 1) },
+    });
+
+    state = activateFreeze(state, NOW).state;
+    state = placePiece(state, "h1", { row: 0, column: 0 }, NOW).state;
+    expect(state.activeTimers.old.remainingTurns).toBe(5);
+    expect(state.freezeTurnsRemaining).toBe(0);
+
+    state = placePiece(state, "h2", { row: 0, column: 2 }, NOW).state;
+    expect(state.activeTimers.old.remainingTurns).toBe(4);
   });
 
   it("rejects while a freeze is already active", () => {
@@ -111,7 +146,7 @@ describe("freeze power-up", () => {
     expect(Object.keys(result.state.activeTimers)).toHaveLength(1);
   });
 
-  it("lasts exactly two successful placements", () => {
+  it("a freeze from an older save that still holds two moves lasts both", () => {
     const grid = makeEmptyGrid(8);
     grid[7][0] = { kind: "timed", pieceInstanceId: "old", colorId: "purple" };
     let state = craftState({

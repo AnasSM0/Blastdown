@@ -1,6 +1,6 @@
 import {
   COMBO_WINDOW,
-  FREEZE_PLACEMENTS,
+  LONGEST_SAVED_FREEZE_PLACEMENTS,
   HAND_SIZE,
   MAX_REWARDED_DEFUSES_PER_RUN,
   MAX_REWARDED_FREEZES_PER_RUN,
@@ -193,7 +193,7 @@ export function isValidGameState(value: unknown): value is GameState {
   }
   if (
     !isIntegerInRange(value.rngState, -2_147_483_648, 2_147_483_647) ||
-    !isIntegerInRange(value.freezeTurnsRemaining, 0, FREEZE_PLACEMENTS) ||
+    !isIntegerInRange(value.freezeTurnsRemaining, 0, LONGEST_SAVED_FREEZE_PLACEMENTS) ||
     !isIntegerInRange(value.rewardedFreezeUses, 0, MAX_REWARDED_FREEZES_PER_RUN) ||
     !isIntegerInRange(value.rewardedDefuseUses, 0, MAX_REWARDED_DEFUSES_PER_RUN)
   ) {

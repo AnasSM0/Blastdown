@@ -189,6 +189,25 @@ export function canActivateFreeze(state: GameState): boolean {
   );
 }
 
+/** Freezes the player can still use in this run. */
+export function getFreezesLeft(state: GameState): number {
+  return Math.max(0, MAX_REWARDED_FREEZES_PER_RUN - state.rewardedFreezeUses);
+}
+
+/** Defuses the player can still use in this run. */
+export function getDefusesLeft(state: GameState): number {
+  return Math.max(0, MAX_REWARDED_DEFUSES_PER_RUN - state.rewardedDefuseUses);
+}
+
+/** Why Freeze or Defuse cannot be used now, in the words the button shows, or
+ *  null when the rules allow it. Both act on a lit fuse. */
+export function powerUpBlockReason(usesLeft: number, hasFuse: boolean): string | null {
+  if (usesLeft <= 0) {
+    return "NONE LEFT";
+  }
+  return hasFuse ? null : "NO FUSE";
+}
+
 /** True when a rewarded defuse may be applied now. Mirrors
  *  `applyRewardedDefuse`'s precondition (§6.17: not offered with no timers). */
 export function canApplyRewardedDefuse(state: GameState): boolean {

@@ -237,7 +237,7 @@ rubble. An explosion never ends the run by itself.
 
 ### Power-ups (all rewarded-ad gated)
 
-- **Freeze** — timers pause for the next two successful placements. Max 2/run.
+- **Freeze** — timers pause for the next successful placement. Max 3/run.
 - **Defuse** — permanently defuse the piece with the lowest timer; its cells
   become normal untimed blocks. Max 2/run.
 - **Revive** — on game over: clear all rubble, +2 moves to every timer (cap 9),

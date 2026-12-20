@@ -68,6 +68,48 @@ describe("RewardedActionBar", () => {
     expect(result.getByTestId("freeze-button").props.accessibilityState.disabled).toBe(true);
   });
 
+  it("says why an action cannot be used, in plain words", async () => {
+    const result = await render(
+      <RewardedActionBar
+        freeze={freezeAction({ disabled: true, unavailable: true, reason: "NO FUSE", usesLeft: 3 })}
+        defuse={defuseAction({
+          disabled: true,
+          unavailable: true,
+          reason: "NONE LEFT",
+          usesLeft: 0,
+        })}
+      />,
+    );
+    expect(result.getByTestId("freeze-button-caption")).toHaveTextContent("NO FUSE");
+    expect(result.getByTestId("defuse-button-caption")).toHaveTextContent("NONE LEFT");
+  });
+
+  it("shows how many uses are left while an action can be used", async () => {
+    const result = await render(
+      <RewardedActionBar
+        freeze={freezeAction({ usesLeft: 3 })}
+        defuse={defuseAction({ usesLeft: 1 })}
+      />,
+    );
+    expect(result.getByTestId("freeze-button-caption")).toHaveTextContent("3 LEFT");
+    expect(result.getByTestId("defuse-button-caption")).toHaveTextContent("1 LEFT");
+    expect(result.getByTestId("freeze-button").props.accessibilityLabel).toBe(
+      "Freeze fuses for one move, 3 left",
+    );
+  });
+
+  it("reads FROZEN with the moves left while a freeze is holding", async () => {
+    const result = await render(
+      <RewardedActionBar
+        freeze={freezeAction({ active: true, placementsRemaining: 1, usesLeft: 2 })}
+        defuse={defuseAction()}
+      />,
+    );
+    expect(result.getByText("FROZEN")).toBeTruthy();
+    expect(result.queryByText("FREEZE")).toBeNull();
+    expect(result.getByTestId("freeze-moves-label")).toHaveTextContent("1 MOVE");
+  });
+
   it("fires both callbacks while the actions are available", async () => {
     const onFreeze = jest.fn();
     const onDefuse = jest.fn();
@@ -113,7 +155,7 @@ describe("RewardedActionBar", () => {
       />,
     );
     expect(active.getByTestId("freeze-moves-label").props.children).toEqual([2, " ", "MOVES"]);
-    expect(active.getByLabelText("Freeze active, 2 placements left")).toBeTruthy();
+    expect(active.getByLabelText("Fuses frozen, 2 moves left")).toBeTruthy();
 
     const idle = await render(
       <RewardedActionBar freeze={freezeAction()} defuse={defuseAction()} />,

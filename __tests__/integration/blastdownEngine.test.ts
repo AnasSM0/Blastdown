@@ -80,7 +80,7 @@ describe("BlastDown engine integration", () => {
     expect(state.rubbleCleared).toBeGreaterThan(0);
   });
 
-  it("freeze lasts exactly two successful placements, then timers resume", () => {
+  it("freeze lasts exactly one successful placement, then timers resume", () => {
     const grid = makeEmptyGrid(8);
     grid[7][7] = { kind: "timed", pieceInstanceId: "watched", colorId: "purple" };
     let state = craftState({
@@ -111,15 +111,13 @@ describe("BlastDown engine integration", () => {
     // Invalid placement first: must not consume the freeze.
     const invalid = placePiece(state, "p1", { row: 7, column: 7 }, NOW);
     expect(invalid.ok).toBe(false);
-    expect(invalid.state.freezeTurnsRemaining).toBe(2);
+    expect(invalid.state.freezeTurnsRemaining).toBe(1);
 
     state = placePiece(state, "p1", { row: 0, column: 0 }, NOW).state;
     expect(state.activeTimers.watched.remainingTurns).toBe(6);
-    state = placePiece(state, "p2", { row: 0, column: 2 }, NOW).state;
-    expect(state.activeTimers.watched.remainingTurns).toBe(6);
     expect(state.freezeTurnsRemaining).toBe(0);
 
-    state = placePiece(state, "p3", { row: 0, column: 4 }, NOW).state;
+    state = placePiece(state, "p2", { row: 0, column: 2 }, NOW).state;
     expect(state.activeTimers.watched.remainingTurns).toBe(5);
   });
 

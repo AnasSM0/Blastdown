@@ -92,10 +92,15 @@ export const EXPLOSION_ADJACENT_RUBBLE_MAX_PER_PIECE = 4;
 /** Max adjacent rubble added across all expirations in one turn. */
 export const EXPLOSION_ADJACENT_RUBBLE_MAX_PER_TURN = 6;
 
-/** Successful placements a freeze lasts for (BUILD_SPEC.md §6.16). */
-export const FREEZE_PLACEMENTS = 2;
+/** Successful placements a freeze lasts for (BUILD_SPEC.md §6.16). One, so a
+ *  use is spent and over in a single move (owner, 2026-12-20). */
+export const FREEZE_PLACEMENTS = 1;
 
-export const MAX_REWARDED_FREEZES_PER_RUN = 2;
+/** The most a freeze has ever held. A run saved before 2026-12-20 can still be
+ *  holding this many moves, and it finishes them as it started. */
+export const LONGEST_SAVED_FREEZE_PLACEMENTS = 2;
+
+export const MAX_REWARDED_FREEZES_PER_RUN = 3;
 
 export const MAX_REWARDED_DEFUSES_PER_RUN = 2;
 

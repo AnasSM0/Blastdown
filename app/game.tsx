@@ -25,9 +25,12 @@ import {
   canActivateFreeze,
   canApplyRewardedDefuse,
   getComboMovesLeft,
+  getDefusesLeft,
+  getFreezesLeft,
   getNextFuseCountdown,
   getRewardedDefuseTarget,
   getTimerBadgePlacements,
+  powerUpBlockReason,
 } from "../src/domain/selectors";
 // Resolved behind the build-time flag, so a build with the cinematic renderer
 // off never evaluates Skia at all. See the module's own comment.
@@ -651,6 +654,9 @@ export function GameView({
   }, [handlePause, handleResume, paused, restartConfirmation, state.status]);
 
   const freezeActive = state.freezeTurnsRemaining > 0;
+  const hasFuse = Object.keys(state.activeTimers).length > 0;
+  const freezesLeft = getFreezesLeft(state);
+  const defusesLeft = getDefusesLeft(state);
   const defuseTarget = defuseConfirmOpen ? getRewardedDefuseTarget(state) : null;
 
   // Which board draws is decided at module scope (see `BoardRenderer` above),
@@ -765,6 +771,8 @@ export function GameView({
                 // Rule-unavailable (no timers to freeze / uses spent) when idle,
                 // distinct from a temporary input lock.
                 unavailable: !freezeActive && !canActivateFreeze(state),
+                reason: powerUpBlockReason(freezesLeft, hasFuse),
+                usesLeft: freezesLeft,
                 rewarded: true,
                 phase: freezeOutcome.phase,
                 active: freezeActive,
@@ -777,6 +785,8 @@ export function GameView({
                 onPress: handleDefuseOpen,
                 disabled: inputLocked || (!defuseConfirmOpen && !canApplyRewardedDefuse(state)),
                 unavailable: !defuseConfirmOpen && !canApplyRewardedDefuse(state),
+                reason: powerUpBlockReason(defusesLeft, hasFuse),
+                usesLeft: defusesLeft,
                 rewarded: true,
                 phase: defuseOutcome.phase,
                 selected: defuseConfirmOpen,
