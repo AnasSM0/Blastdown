@@ -8,7 +8,13 @@ import {
   undoLastMove,
 } from "../../src/domain/game";
 import type { GameState, GridCell } from "../../src/domain/gameTypes";
-import { canUndo, nextUndoIsFree, presentationTurn, undosLeft } from "../../src/domain/selectors";
+import {
+  canUndo,
+  nextUndoIsFree,
+  presentationTurn,
+  undoBlockReason,
+  undosLeft,
+} from "../../src/domain/selectors";
 
 const NOW = 1_752_800_000_000;
 const LATER = NOW + 5_000;
@@ -198,6 +204,13 @@ describe("undo rules", () => {
     const revived = applyRevive(ended, LATER);
     expect(revived.ok).toBe(true);
     expect(revived.state.undo).toBeNull();
+  });
+
+  it("says plainly why Undo cannot be used", () => {
+    const fresh = aboutToExplode();
+    expect(undoBlockReason(fresh)).toBe("NO MOVE");
+    expect(undoBlockReason(placeFirst(fresh))).toBeNull();
+    expect(undoBlockReason({ ...placeFirst(fresh), undoUses: 3 })).toBe("NONE LEFT");
   });
 
   it("numbers presentation turns so they only move forward across an undo", () => {

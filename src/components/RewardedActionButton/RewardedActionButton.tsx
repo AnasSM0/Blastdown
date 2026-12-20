@@ -33,6 +33,10 @@ export type RewardedActionBarProps = {
   defuse: RewardedDockActionBase & {
     selected: boolean;
   };
+  /** Take back the last move. `free` while the run's free undo is unspent. */
+  undo?: RewardedDockActionBase & {
+    free: boolean;
+  };
   /** Effective reduced-motion, for the dock buttons' press feedback. */
   reducedMotion?: boolean;
 };
@@ -51,6 +55,8 @@ type PresentationState =
 
 type DockActionProps = RewardedDockActionBase & {
   engaged: "active" | "selected" | null;
+  /** Caption shown when usable, in place of the uses left ("FREE"). */
+  usableCaption?: string;
   accessibilityLabel: string;
   activeCaption?: ReactNode;
   reducedMotion?: boolean;
@@ -116,6 +122,7 @@ function captionFor(
   state: PresentationState,
   reason: string | null | undefined,
   usesLeft: number | undefined,
+  usableCaption: string | undefined,
 ): string {
   switch (state) {
     case "pending":
@@ -134,6 +141,9 @@ function captionFor(
       return reason ?? "LOCKED";
     case "disabled":
     case "available":
+      if (usableCaption !== undefined) {
+        return usableCaption;
+      }
       return usesLeft === undefined ? "" : `${usesLeft} LEFT`;
     case "active":
       return "";
@@ -180,6 +190,7 @@ function DockAction({
   engaged,
   accessibilityLabel,
   activeCaption,
+  usableCaption,
   reducedMotion,
 }: DockActionProps) {
   const theme = useTheme();
@@ -232,23 +243,6 @@ function DockAction({
           >
             {label}
           </Text>
-          {rewardedVisible ? (
-            <View
-              style={[
-                styles.rewardChip,
-                { borderColor: theme.accent, backgroundColor: theme.surfaceBg },
-              ]}
-              testID={`${testID}-reward`}
-            >
-              <Text
-                style={[styles.rewardText, { color: theme.accent }]}
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.3}
-              >
-                AD
-              </Text>
-            </View>
-          ) : null}
         </View>
         <View style={styles.captionRow}>
           {state === "active" && activeCaption ? (
@@ -268,11 +262,28 @@ function DockAction({
               maxFontSizeMultiplier={1.3}
               testID={`${testID}-caption`}
             >
-              {captionFor(state, reason, usesLeft)}
+              {captionFor(state, reason, usesLeft, usableCaption)}
             </Text>
           )}
         </View>
       </View>
+      {rewardedVisible ? (
+        <View
+          style={[
+            styles.rewardChip,
+            { borderColor: theme.accent, backgroundColor: theme.surfaceBg },
+          ]}
+          testID={`${testID}-reward`}
+        >
+          <Text
+            style={[styles.rewardText, { color: theme.accent }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.3}
+          >
+            AD
+          </Text>
+        </View>
+      ) : null}
     </PressableFeedback>
   );
 }
@@ -281,7 +292,7 @@ function withUses(label: string, usesLeft: number | undefined): string {
   return usesLeft === undefined ? label : `${label}, ${usesLeft} left`;
 }
 
-export function RewardedActionBar({ freeze, defuse, reducedMotion }: RewardedActionBarProps) {
+export function RewardedActionBar({ freeze, defuse, undo, reducedMotion }: RewardedActionBarProps) {
   const theme = useTheme();
 
   return (
@@ -315,6 +326,17 @@ export function RewardedActionBar({ freeze, defuse, reducedMotion }: RewardedAct
         engaged={defuse.selected ? "selected" : null}
         accessibilityLabel={withUses("Defuse the lowest-timer piece", defuse.usesLeft)}
       />
+      {undo ? (
+        <DockAction
+          {...undo}
+          reducedMotion={reducedMotion}
+          engaged={null}
+          usableCaption={undo.free ? "FREE" : undefined}
+          accessibilityLabel={
+            undo.free ? "Undo the last move, free" : withUses("Undo the last move", undo.usesLeft)
+          }
+        />
+      ) : null}
     </View>
   );
 }
@@ -330,37 +352,44 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 48,
     minHeight: 62,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.xs,
     paddingVertical: 6,
     borderWidth: 1,
     borderRadius: radius.panel,
-    flexDirection: "row",
+    // Glyph above the words: three buttons share a 360-wide screen, and the
+    // words must stay whole with text at 130%.
+    flexDirection: "column",
     alignItems: "center",
-    gap: spacing.sm,
+    justifyContent: "center",
+    gap: 2,
   },
   glyphWell: {
-    width: 32,
-    height: 32,
+    width: 26,
+    height: 26,
     borderWidth: 1,
     borderRadius: radius.pill,
     alignItems: "center",
     justifyContent: "center",
   },
   glyph: {
-    fontSize: 17,
-    lineHeight: 20,
+    fontSize: 14,
+    lineHeight: 17,
   },
   copy: {
-    flex: 1,
+    alignSelf: "stretch",
+    alignItems: "center",
     minWidth: 0,
   },
   labelRow: {
     minHeight: 18,
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.xs,
   },
+  // In the corner, so it never squeezes the label.
   rewardChip: {
+    position: "absolute",
+    top: 4,
+    right: 4,
     borderWidth: 1,
     borderRadius: radius.pill,
     paddingHorizontal: 5,
@@ -381,8 +410,8 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
   captionRow: {
-    height: 14,
-    alignItems: "flex-start",
+    minHeight: 14,
+    alignItems: "center",
     justifyContent: "center",
   },
   caption: {

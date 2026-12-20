@@ -32,6 +32,7 @@ const mockController: GameController = {
   place: jest.fn(() => false),
   activateFreeze: jest.fn(() => false),
   defuse: jest.fn(() => false),
+  undo: jest.fn(() => false),
   revive: jest.fn(() => false),
   hydrate: jest.fn(),
   restart: jest.fn(),

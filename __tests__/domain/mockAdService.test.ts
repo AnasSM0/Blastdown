@@ -2,10 +2,11 @@ import { createMockAdService } from "../../src/services/ads/MockAdService";
 import { REWARD_PLACEMENTS } from "../../src/services/ads/placements";
 
 describe("createMockAdService", () => {
-  it("publishes only the two approved V1 rewarded placements", () => {
+  it("publishes only the approved rewarded placements: Freeze, Defuse and Undo", () => {
     expect(REWARD_PLACEMENTS).toEqual({
       freeze: "rewarded_freeze",
       defuse: "rewarded_defuse",
+      undo: "rewarded_undo",
     });
   });
 

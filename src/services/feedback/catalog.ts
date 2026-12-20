@@ -33,6 +33,8 @@ const FEEDBACK_CATALOG: Record<SemanticFeedbackCue, FeedbackCueSpec> = {
   naturalDefuse: cue("defuse", 78, "success"),
   defusePowerUpApplied: cue("defusePowerUp", 80, "success"),
   freezeApplied: cue("freeze", 81, "success"),
+  // The pieces come back to the hand: the approved pick-up sound.
+  undoApplied: cue("selection", 79, "lightImpact"),
   starReached: cue("star", 86, "success"),
   bestPassed: cue("newBest", 87, "successStrong"),
   clutchDefuse: cue("clutch", 88, "successStrong"),

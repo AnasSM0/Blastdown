@@ -109,6 +109,7 @@ function licenceRows(): string[][] {
 const expectedCueAssets: Record<SemanticFeedbackCue, keyof typeof SFX_AUDIO_MANIFEST> = {
   uiTap: "button",
   piecePickup: "selection",
+  undoApplied: "selection",
   validPlacement: "placement",
   invalidPlacement: "invalid",
   clearSingle: "lineClear",

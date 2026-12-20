@@ -24,13 +24,18 @@ import type { CellPosition } from "../src/domain/placement";
 import {
   canActivateFreeze,
   canApplyRewardedDefuse,
+  canUndo,
   getComboMovesLeft,
   getDefusesLeft,
   getFreezesLeft,
   getNextFuseCountdown,
   getRewardedDefuseTarget,
   getTimerBadgePlacements,
+  nextUndoIsFree,
   powerUpBlockReason,
+  presentationTurn,
+  undoBlockReason,
+  undosLeft,
 } from "../src/domain/selectors";
 // Resolved behind the build-time flag, so a build with the cinematic renderer
 // off never evaluates Skia at all. See the module's own comment.
@@ -151,6 +156,10 @@ export function GameView({
   flushActiveRun = resolvedFlush,
 }: GameViewProps) {
   const { state } = controller;
+  // Every hook below that tells turns apart counts with this, not `state.turn`:
+  // an undo takes `turn` back by one, and the move that follows would then
+  // reuse the undone move's ids and lose its effect, sound and score count.
+  const turn = presentationTurn(state);
   const reducedMotion = useEffectiveReducedMotion();
   // With the stage, it alone shows a turn: the older layers, the words and the
   // cell settle below stay off. They remain for builds without it, for reduced
@@ -158,7 +167,7 @@ export function GameView({
   const stageReady = useCandyStageReady();
   const onStage = HAS_CANDY_STAGE && stageReady && !CINEMATIC_RENDERER && !reducedMotion;
   const animator = useEventAnimator({
-    turn: state.turn,
+    turn,
     events: controller.lastEvents,
     // The grid is needed to locate a defused piece's cells: `pieceDefused`
     // carries its identity/timer outcome but not its footprint, and by the time
@@ -173,12 +182,12 @@ export function GameView({
     best,
     classic: state.startedOnClassicRules === true,
     sessionGeneration: controller.sessionGeneration,
-    turn: state.turn,
+    turn,
   });
   const scene = useCandyScene({
     enabled: onStage,
     sessionGeneration: controller.sessionGeneration,
-    turn: state.turn,
+    turn,
     grid: state.grid,
     hand: state.hand,
     timers: state.activeTimers,
@@ -203,12 +212,13 @@ export function GameView({
     complete: completePraise,
     reset: resetPraise,
   } = usePraiseCelebration({
-    turn: state.turn,
+    turn,
     events: onStage ? NO_EVENTS : controller.lastEvents,
     goal: onStage ? null : goalMoment,
   });
   // Turn-scoped gameplay analytics (placed/line/defused/explosion/rubble),
-  // logged once per turn from the domain event stream.
+  // logged once per turn from the domain event stream. It keeps the rules'
+  // own turn: an undo takes it back, and the move made again is logged again.
   useGameAnalytics({ turn: state.turn, events: controller.lastEvents });
   const { track } = useAnalytics();
   const { settings } = useSettings();
@@ -219,14 +229,14 @@ export function GameView({
     [state.activeTimers],
   );
   const scoreImpact = useMemo(
-    () => resolveScoreImpactForTurn(controller.lastEvents, state.turn),
-    [controller.lastEvents, state.turn],
+    () => resolveScoreImpactForTurn(controller.lastEvents, turn),
+    [controller.lastEvents, turn],
   );
 
   const [paused, setPaused] = useState(false);
   const feedback = useGameFeedback({
     sessionGeneration: controller.sessionGeneration,
-    turn: state.turn,
+    turn,
     events: controller.lastEvents,
     status: state.status,
     paused,
@@ -270,6 +280,7 @@ export function GameView({
   // so Freeze and Defuse present, sound, and time out identically.
   const freezeOutcome = useRewardOutcome(reducedMotion);
   const defuseOutcome = useRewardOutcome(reducedMotion);
+  const undoOutcome = useRewardOutcome(reducedMotion);
   const [previewOrigin, setPreviewOrigin] = useState<CellPosition | null>(null);
   const [cellSize, setCellSize] = useState(boardSize ? cellSizeForBoard(boardSize) : 0);
 
@@ -323,11 +334,13 @@ export function GameView({
   const placement = useMemo(() => {
     const event = controller.lastEvents.find((candidate) => candidate.type === "piecePlaced");
     return event && event.type === "piecePlaced"
-      ? { cells: event.cells, nonce: `${controller.sessionGeneration}:${state.turn}` }
+      ? { cells: event.cells, nonce: `${controller.sessionGeneration}:${turn}` }
       : { cells: [] as CellPosition[], nonce: undefined };
-  }, [controller.lastEvents, controller.sessionGeneration, state.turn]);
+  }, [controller.lastEvents, controller.sessionGeneration, turn]);
+  // Keyed by the presentation turn: an undone refill would bring back the
+  // same refill count, and the refill made again must still animate.
   const refillNonce = controller.lastEvents.some((event) => event.type === "handRefilled")
-    ? state.handRefills
+    ? turn
     : undefined;
   const { clearSelection, previewAt, previewFor, selectedHandId } = controller;
 
@@ -500,6 +513,36 @@ export function GameView({
       });
   }, [controller, feedback, freezeOutcome, inputLocked, reward, state, track]);
 
+  const handleUndo = useCallback(() => {
+    if (inputLocked || !canUndo(state)) {
+      return;
+    }
+    clearSelection();
+    setPreviewOrigin(null);
+    // The first undo of a run is free: no ad, straight back.
+    if (nextUndoIsFree(state)) {
+      if (controller.undo()) {
+        feedback.emit("undoApplied");
+      }
+      return;
+    }
+    feedback.emit("uiTap");
+    undoOutcome.begin();
+    // As with Freeze: an earned ad is not a granted undo until the domain
+    // accepts it, and a rejected one is never reported as a success.
+    let applied = false;
+    void reward
+      .run(REWARD_PLACEMENTS.undo, () => {
+        if (controller.undo()) {
+          applied = true;
+          feedback.emit("undoApplied");
+        }
+      })
+      .then((result) => {
+        undoOutcome.settle(result, applied);
+      });
+  }, [clearSelection, controller, feedback, inputLocked, reward, state, undoOutcome]);
+
   const handleDefuseOpen = useCallback(() => {
     if (inputLocked || !canApplyRewardedDefuse(state)) {
       return;
@@ -591,9 +634,10 @@ export function GameView({
     clearDrag();
     freezeOutcome.reset();
     defuseOutcome.reset();
+    undoOutcome.reset();
     animator.reset();
     resetPraise();
-  }, [animator, clearDrag, defuseOutcome, freezeOutcome, resetPraise]);
+  }, [animator, clearDrag, defuseOutcome, freezeOutcome, resetPraise, undoOutcome]);
 
   const handleRestart = useCallback(() => {
     feedback.emit("uiTap");
@@ -792,6 +836,19 @@ export function GameView({
                 rewarded: true,
                 phase: defuseOutcome.phase,
                 selected: defuseConfirmOpen,
+              }}
+              undo={{
+                label: "UNDO",
+                glyph: "↶",
+                testID: "undo-button",
+                onPress: handleUndo,
+                disabled: inputLocked || !canUndo(state),
+                unavailable: !canUndo(state),
+                reason: undoBlockReason(state),
+                usesLeft: undosLeft(state),
+                rewarded: !nextUndoIsFree(state),
+                free: nextUndoIsFree(state),
+                phase: undoOutcome.phase,
               }}
             />
           </View>

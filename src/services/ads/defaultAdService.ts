@@ -8,6 +8,7 @@ import type { AdService, RewardedPlacement } from "./types";
 const EMPTY_UNIT_IDS: RewardedUnitIds = {
   rewarded_freeze: null,
   rewarded_defuse: null,
+  rewarded_undo: null,
 };
 
 function readUnitIds(value: unknown): RewardedUnitIds {
@@ -18,6 +19,9 @@ function readUnitIds(value: unknown): RewardedUnitIds {
       typeof candidate.rewarded_freeze === "string" ? candidate.rewarded_freeze : null,
     rewarded_defuse:
       typeof candidate.rewarded_defuse === "string" ? candidate.rewarded_defuse : null,
+    // No production unit is configured for Undo yet, so a production build
+    // reports the paid undo as unavailable (the free one still works).
+    rewarded_undo: typeof candidate.rewarded_undo === "string" ? candidate.rewarded_undo : null,
   };
 }
 

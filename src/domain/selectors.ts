@@ -212,6 +212,14 @@ export function undosLeft(state: GameState): number {
   return Math.max(0, FREE_UNDOS_PER_RUN + MAX_REWARDED_UNDOS_PER_RUN - state.undoUses);
 }
 
+/** Why Undo cannot be used now, in the words its button shows, or null. */
+export function undoBlockReason(state: GameState): string | null {
+  if (undosLeft(state) <= 0) {
+    return "NONE LEFT";
+  }
+  return canUndo(state) ? null : "NO MOVE";
+}
+
 /** True while the run's free undo is unspent; later ones need a reward. */
 export function nextUndoIsFree(state: GameState): boolean {
   return state.undoUses < FREE_UNDOS_PER_RUN;

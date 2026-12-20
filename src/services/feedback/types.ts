@@ -17,6 +17,7 @@ export type SemanticFeedbackCue =
   | "clutchDefuse"
   | "freezeApplied"
   | "defusePowerUpApplied"
+  | "undoApplied"
   | "explosion"
   | "rubbleCleared"
   | "gameOver"

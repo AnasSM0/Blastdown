@@ -35,6 +35,71 @@ function defuseAction(
   };
 }
 
+function undoAction(
+  overrides: Partial<NonNullable<RewardedActionBarProps["undo"]>> = {},
+): NonNullable<RewardedActionBarProps["undo"]> {
+  return {
+    label: "UNDO",
+    glyph: "↶",
+    onPress: jest.fn(),
+    disabled: false,
+    free: true,
+    usesLeft: 3,
+    testID: "undo-button",
+    ...overrides,
+  };
+}
+
+describe("RewardedActionBar with Undo", () => {
+  it("shows Undo as a third equal button, free the first time", async () => {
+    const result = await render(
+      <RewardedActionBar freeze={freezeAction()} defuse={defuseAction()} undo={undoAction()} />,
+    );
+    expect(result.getByText("UNDO")).toBeTruthy();
+    expect(result.getByTestId("undo-button-caption")).toHaveTextContent("FREE");
+    expect(result.queryByTestId("undo-button-reward")).toBeNull();
+    expect(StyleSheet.flatten(result.getByTestId("undo-button").props.style).flex).toBe(1);
+    expect(result.getByLabelText(/undo the last move.*free/i)).toBeTruthy();
+  });
+
+  it("shows the uses left and the ad mark once Undo is no longer free", async () => {
+    const result = await render(
+      <RewardedActionBar
+        freeze={freezeAction()}
+        defuse={defuseAction()}
+        undo={undoAction({ free: false, rewarded: true, usesLeft: 2 })}
+      />,
+    );
+    expect(result.getByTestId("undo-button-caption")).toHaveTextContent("2 LEFT");
+    expect(result.getByTestId("undo-button-reward")).toBeTruthy();
+  });
+
+  it("says plainly why Undo cannot be used", async () => {
+    const result = await render(
+      <RewardedActionBar
+        freeze={freezeAction()}
+        defuse={defuseAction()}
+        undo={undoAction({ disabled: true, unavailable: true, reason: "NO MOVE" })}
+      />,
+    );
+    expect(result.getByTestId("undo-button-caption")).toHaveTextContent("NO MOVE");
+    expect(result.getByTestId("undo-button").props.accessibilityState.disabled).toBe(true);
+  });
+
+  it("calls its handler when pressed", async () => {
+    const onPress = jest.fn();
+    const result = await render(
+      <RewardedActionBar
+        freeze={freezeAction()}
+        defuse={defuseAction()}
+        undo={undoAction({ onPress })}
+      />,
+    );
+    await fireEvent.press(result.getByTestId("undo-button"));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("RewardedActionBar", () => {
   it("renders one dock with both equal-width, accessible action cells", async () => {
     const result = await render(
