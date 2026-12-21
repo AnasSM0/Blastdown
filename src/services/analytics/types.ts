@@ -67,6 +67,10 @@ export type AnalyticsEvent =
   | { name: "streak_milestone"; days: number }
   | { name: "streak_broken"; days: number; missedDays: number }
   | { name: "daily_date_doubt" }
+  // Streak restore by rewarded ad (stage 3a). The offer is logged once per
+  // offer per launch; the result once per ad shown.
+  | { name: "streak_restore_offer" }
+  | { name: "streak_restore_result"; outcome: RewardResultOutcome }
   // Settings.
   | { name: "settings_changed"; setting: string; value: number };
 

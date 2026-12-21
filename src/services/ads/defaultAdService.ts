@@ -9,6 +9,7 @@ const EMPTY_UNIT_IDS: RewardedUnitIds = {
   rewarded_freeze: null,
   rewarded_defuse: null,
   rewarded_undo: null,
+  rewarded_streak_restore: null,
 };
 
 function readUnitIds(value: unknown): RewardedUnitIds {
@@ -22,6 +23,11 @@ function readUnitIds(value: unknown): RewardedUnitIds {
     // No production unit is configured for Undo yet, so a production build
     // reports the paid undo as unavailable (the free one still works).
     rewarded_undo: typeof candidate.rewarded_undo === "string" ? candidate.rewarded_undo : null,
+    // Likewise no production unit for the streak restore: there it is unavailable.
+    rewarded_streak_restore:
+      typeof candidate.rewarded_streak_restore === "string"
+        ? candidate.rewarded_streak_restore
+        : null,
   };
 }
 

@@ -105,6 +105,9 @@ export function DailyProvider({
 
   const [checked, setChecked] = useState(false);
   const [today, setToday] = useState<DailyDate | null>(null);
+  // The newest guarded date, for a reward that arrives after a refresh.
+  const todayRef = useRef<DailyDate | null>(null);
+  const offersLoggedRef = useRef(new Set<string>());
   const [openTry, setOpenTry] = useState<DailyDate | null>(null);
   const notedTryRef = useRef<DailyDate | null>(null);
   const [puzzleReadyFor, setPuzzleReadyFor] = useState<DailyDate | null>(null);
@@ -270,6 +273,7 @@ export function DailyProvider({
       reportCaught("persistence", error, { operation: "load_daily_run" });
     }
 
+    todayRef.current = todayDate;
     if (!mountedRef.current) return;
     const open = slotTry ?? notedTryRef.current;
     setOpenTry(open && !recordRef.current?.results[open] ? open : null);
@@ -310,13 +314,14 @@ export function DailyProvider({
   const restoreStreak = useCallback(
     async (honour?: StreakOffer): Promise<void> => {
       const current = recordRef.current ?? (await loadRecord());
-      if (today === null) return;
-      const streak = streakAfterRestore(current.streak, today, honour);
+      const date = todayRef.current;
+      if (date === null) return;
+      const streak = streakAfterRestore(current.streak, date, honour);
       if (streak !== current.streak) {
         await commit({ ...current, streak });
       }
     },
-    [commit, loadRecord, today],
+    [commit, loadRecord],
   );
 
   const setReminder = useCallback(
@@ -356,6 +361,16 @@ export function DailyProvider({
         ? latestDate
         : null;
   const scoredTryDate = openTry ?? (status === "ready" ? today : null);
+
+  // Every screen shows the same offer, so it is logged here: once per offer
+  // per launch.
+  const offerKey = streak.restore ? `${streak.restore.count}:${streak.restore.lastDay}` : null;
+  useEffect(() => {
+    if (offerKey !== null && !offersLoggedRef.current.has(offerKey)) {
+      offersLoggedRef.current.add(offerKey);
+      track({ name: "streak_restore_offer" });
+    }
+  }, [offerKey, track]);
 
   const value = useMemo<DailyContextValue>(
     () => ({

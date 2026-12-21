@@ -8,6 +8,11 @@ required to complete or restart a run.
 
 - `rewarded_freeze`
 - `rewarded_defuse`
+- `rewarded_streak_restore` — restores a Daily streak broken by one or two
+  missed days (approved: owner, 2026-12-21)
+
+The V1 wording in this file predates the paid Undo (`rewarded_undo`) and the
+streak restore placement; the reward contract below applies to both.
 
 Bolts, Double Bolts, rewarded Revive, repair-blast offers, and interstitials are
 excluded from V1. They must not appear in the placement catalog, production UI,

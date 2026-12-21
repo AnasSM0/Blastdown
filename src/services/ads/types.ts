@@ -1,5 +1,6 @@
-/** The complete rewarded-placement catalog approved for V1. */
-export type RewardedPlacement = "rewarded_freeze" | "rewarded_defuse" | "rewarded_undo";
+/** The complete approved rewarded-placement catalog. */
+export type RewardedPlacement =
+  "rewarded_freeze" | "rewarded_defuse" | "rewarded_undo" | "rewarded_streak_restore";
 
 /** Result of showing a rewarded ad (docs/ARCHITECTURE.md "Service adapters").
  *  Only `earned` may mutate game state; the other three are the cancel/failure/

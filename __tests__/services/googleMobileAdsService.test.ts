@@ -57,6 +57,7 @@ function harness() {
       rewarded_freeze: "freeze-unit",
       rewarded_defuse: "defuse-unit",
       rewarded_undo: "undo-unit",
+      rewarded_streak_restore: "streak-unit",
     },
     sdk,
   );
@@ -79,11 +80,17 @@ describe("GoogleMobileAdsService", () => {
       showPrivacyOptions: jest.fn(() => Promise.resolve("not-required")),
     };
     const service = createGoogleMobileAdsService(
-      { rewarded_freeze: null, rewarded_defuse: null, rewarded_undo: null },
+      {
+        rewarded_freeze: null,
+        rewarded_defuse: null,
+        rewarded_undo: null,
+        rewarded_streak_restore: null,
+      },
       sdk,
     );
 
     await expect(service.showRewarded("rewarded_freeze")).resolves.toBe("unavailable");
+    await expect(service.showRewarded("rewarded_streak_restore")).resolves.toBe("unavailable");
     expect(sdk.initialize).not.toHaveBeenCalled();
   });
 

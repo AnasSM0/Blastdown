@@ -3,6 +3,9 @@ import type { ReactNode } from "react";
 
 import type { ClockReading } from "../../../src/domain/daily/dateGuard";
 import type { GameState } from "../../../src/domain/gameTypes";
+import { AdServiceProvider } from "../../../src/services/ads/AdServiceProvider";
+import { createMockAdService } from "../../../src/services/ads/MockAdService";
+import type { AdService } from "../../../src/services/ads/types";
 import { AnalyticsServiceProvider } from "../../../src/services/analytics/AnalyticsServiceProvider";
 import {
   createMemoryAnalyticsService,
@@ -38,6 +41,7 @@ export type Harness = {
   storage: MemoryStorageService;
   analytics: MemoryAnalyticsService;
   clock: FakeClock;
+  ads: AdService;
 };
 
 export function makeHarness(patch: Partial<Harness> = {}): Harness {
@@ -45,6 +49,7 @@ export function makeHarness(patch: Partial<Harness> = {}): Harness {
     storage: patch.storage ?? createMemoryStorageService(),
     analytics: patch.analytics ?? createMemoryAnalyticsService(),
     clock: patch.clock ?? fakeClock(),
+    ads: patch.ads ?? createMockAdService(),
   };
 }
 
@@ -52,19 +57,30 @@ function useAll() {
   return { session: useGameSession(), daily: useDaily(), profile: useProfile() };
 }
 
+function noExtra(): null {
+  return null;
+}
+
 export async function mountDaily(harness: Harness) {
+  return mountDailyWith(harness, noExtra);
+}
+
+/** Mount the providers with `useExtra` called inside them, as a screen would. */
+export async function mountDailyWith<T>(harness: Harness, useExtra: () => T) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <StorageServiceProvider service={harness.storage}>
       <AnalyticsServiceProvider service={harness.analytics}>
         <ProfileProvider now={() => harness.clock.reading.wallMs}>
-          <DailyProvider clock={harness.clock}>
-            <GameSessionProvider>{children}</GameSessionProvider>
-          </DailyProvider>
+          <AdServiceProvider service={harness.ads}>
+            <DailyProvider clock={harness.clock}>
+              <GameSessionProvider>{children}</GameSessionProvider>
+            </DailyProvider>
+          </AdServiceProvider>
         </ProfileProvider>
       </AnalyticsServiceProvider>
     </StorageServiceProvider>
   );
-  const rendered = await renderHook(() => useAll(), { wrapper });
+  const rendered = await renderHook(() => ({ ...useAll(), extra: useExtra() }), { wrapper });
   await waitFor(() => expect(rendered.result.current.profile.loaded).toBe(true));
   await waitFor(() => expect(rendered.result.current.session.hydrated).toBe(true));
   await waitFor(() => expect(rendered.result.current.daily.status).not.toBe("loading"));

@@ -45,6 +45,8 @@ describe("default production ad service", () => {
       rewarded_defuse: "defuse-unit",
       // No production unit for Undo yet: the paid undo is unavailable there.
       rewarded_undo: null,
+      // Nor for the streak restore.
+      rewarded_streak_restore: null,
     });
     await expect(service.showRewarded("rewarded_freeze")).resolves.toBe("unavailable");
   });
