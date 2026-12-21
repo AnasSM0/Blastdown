@@ -9,6 +9,8 @@ type DefuseConfirmCardProps = {
   onCancel: () => void;
   /** Disables both actions while the reward is in flight (no double-spend). */
   busy?: boolean;
+  /** A Daily's defuse is free: no advertisement is mentioned. */
+  free?: boolean;
   /** Effective reduced-motion for the appear transition + press feedback. */
   reducedMotion?: boolean;
 };
@@ -21,6 +23,7 @@ export function DefuseConfirmCard({
   onConfirm,
   onCancel,
   busy = false,
+  free = false,
   reducedMotion = false,
 }: DefuseConfirmCardProps) {
   const appear = useAppearAnimation(reducedMotion);
@@ -34,11 +37,11 @@ export function DefuseConfirmCard({
           reducedMotion={reducedMotion}
           style={[styles.confirm, busy && styles.busy]}
           accessibilityRole="button"
-          accessibilityLabel="Watch an ad and defuse the piece"
+          accessibilityLabel={free ? "Defuse the piece" : "Watch an ad and defuse the piece"}
           accessibilityState={{ disabled: busy }}
           testID="defuse-confirm-button"
         >
-          <Text style={styles.confirmText}>WATCH &amp; DEFUSE</Text>
+          <Text style={styles.confirmText}>{free ? "DEFUSE" : "WATCH & DEFUSE"}</Text>
         </PressableFeedback>
         <PressableFeedback
           onPress={busy ? undefined : onCancel}

@@ -9,7 +9,8 @@ export type PauseSettingKey = "soundEnabled" | "musicEnabled" | "hapticsEnabled"
 
 type PauseOverlayProps = {
   onResume: () => void;
-  onRestart: () => void;
+  /** Left out where the run may not be restarted: a scored Daily try. */
+  onRestart?: () => void;
   onHome: () => void;
   /** The player's saved choices, the same ones the Settings screen shows. */
   settings: Pick<PersistedSettings, PauseSettingKey>;
@@ -81,16 +82,18 @@ export function PauseOverlay({
         </View>
 
         <View style={styles.actions}>
-          <PressableFeedback
-            onPress={onRestart}
-            reducedMotion={reducedMotion}
-            style={styles.action}
-            accessibilityRole="button"
-            accessibilityLabel="Restart run"
-            testID="pause-restart-button"
-          >
-            <Text style={styles.actionText}>Restart</Text>
-          </PressableFeedback>
+          {onRestart ? (
+            <PressableFeedback
+              onPress={onRestart}
+              reducedMotion={reducedMotion}
+              style={styles.action}
+              accessibilityRole="button"
+              accessibilityLabel="Restart run"
+              testID="pause-restart-button"
+            >
+              <Text style={styles.actionText}>Restart</Text>
+            </PressableFeedback>
+          ) : null}
           <PressableFeedback
             onPress={onHome}
             reducedMotion={reducedMotion}

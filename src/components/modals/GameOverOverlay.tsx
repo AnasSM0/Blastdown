@@ -9,6 +9,8 @@ type GameOverOverlayProps = {
   best?: number;
   /** Abandon the run and open the results screen. */
   onEndRun: () => void;
+  /** A Daily names how it ended; a scored try's only way on is its results. */
+  daily?: { title: string; resultsOnly: boolean };
   /** Effective reduced-motion for the appear transition + press feedback. */
   reducedMotion?: boolean;
 };
@@ -19,18 +21,21 @@ export function GameOverOverlay({
   score,
   best,
   onEndRun,
+  daily,
   reducedMotion = false,
 }: GameOverOverlayProps) {
+  const title = daily?.title ?? "RUN OVER";
+  const resultsOnly = daily?.resultsOnly === true;
   const appear = useAppearAnimation(reducedMotion);
   return (
     <View
       style={styles.scrim}
       testID="game-over-overlay"
-      accessibilityLabel={`Run over. Final score ${score.toLocaleString("en-US")}`}
+      accessibilityLabel={`${daily ? title : "Run over"}. Final score ${score.toLocaleString("en-US")}`}
       accessible
     >
       <Animated.View key={appear.key} style={[styles.panel, appear.style]}>
-        <Text style={styles.title}>RUN OVER</Text>
+        <Text style={styles.title}>{title}</Text>
         <Text style={styles.score}>{score.toLocaleString("en-US")}</Text>
         {best !== undefined ? (
           <Text style={styles.best} testID="game-over-best">
@@ -43,10 +48,10 @@ export function GameOverOverlay({
           reducedMotion={reducedMotion}
           style={styles.endRun}
           accessibilityRole="button"
-          accessibilityLabel="End run and see results"
-          testID="end-run-button"
+          accessibilityLabel={resultsOnly ? "See results" : "End run and see results"}
+          testID={resultsOnly ? "daily-results-button" : "end-run-button"}
         >
-          <Text style={styles.endRunText}>END RUN</Text>
+          <Text style={styles.endRunText}>{resultsOnly ? "SEE RESULTS" : "END RUN"}</Text>
         </PressableFeedback>
       </Animated.View>
     </View>

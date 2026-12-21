@@ -1,5 +1,5 @@
-import { act, renderHook, waitFor } from "@testing-library/react-native";
-import type { ReactNode } from "react";
+import { act, render, renderHook, waitFor } from "@testing-library/react-native";
+import { useEffect, type ComponentType, type ReactNode } from "react";
 
 import type { ClockReading } from "../../../src/domain/daily/dateGuard";
 import type { GameState } from "../../../src/domain/gameTypes";
@@ -13,16 +13,22 @@ import {
 } from "../../../src/services/analytics/MemoryAnalyticsService";
 import type { ClockService } from "../../../src/services/clock/ClockService";
 import type { ReminderService } from "../../../src/services/reminder/ReminderService";
+import { AudioServiceProvider, createNoOpAudioService } from "../../../src/services/audio";
 import { STORAGE_KEYS } from "../../../src/services/storage/keys";
 import {
   createMemoryStorageService,
   type MemoryStorageService,
 } from "../../../src/services/storage/StorageService";
 import { StorageServiceProvider } from "../../../src/services/storage/StorageServiceProvider";
-import { parseDaily, type PersistedDaily } from "../../../src/services/storage/schemas";
+import {
+  defaultProfile,
+  parseDaily,
+  type PersistedDaily,
+} from "../../../src/services/storage/schemas";
 import { DailyProvider, useDaily } from "../../../src/state/DailyProvider";
 import { GameSessionProvider, useGameSession } from "../../../src/state/GameSessionProvider";
 import { ProfileProvider, useProfile } from "../../../src/state/ProfileProvider";
+import { SettingsProvider } from "../../../src/state/SettingsProvider";
 import { legalMoves } from "./dailyTestPlayer";
 
 export const HOUR = 3_600_000;
@@ -153,4 +159,75 @@ export function savedDaily(storage: MemoryStorageService): PersistedDaily {
 
 export function envelope(state: GameState): string {
   return JSON.stringify({ schemaVersion: 4, seq: 1, savedAt: state.lastUpdatedAt, state });
+}
+
+export type RouteRefs = {
+  session: ReturnType<typeof useGameSession> | null;
+  daily: ReturnType<typeof useDaily> | null;
+};
+
+function RouteProbe({ onUpdate }: { onUpdate: (next: RouteRefs) => void }) {
+  const session = useGameSession();
+  const daily = useDaily();
+  useEffect(() => {
+    onUpdate({ session, daily });
+  });
+  return null;
+}
+
+/** Mount the app's providers around a route screen, with a probe that keeps
+ *  the latest session and Daily context. `before` runs inside the providers
+ *  first, so a test can open a try before the screen mounts. */
+export async function mountRoute(
+  harness: Harness,
+  Screen: ComponentType,
+  options: { tutorialDone?: boolean } = {},
+) {
+  if (options.tutorialDone !== false) {
+    harness.storage.seed(
+      STORAGE_KEYS.profile,
+      JSON.stringify({ ...defaultProfile(harness.clock.reading.wallMs), tutorialCompleted: true }),
+    );
+  }
+  const refs: RouteRefs = { session: null, daily: null };
+  const keep = (next: RouteRefs) => Object.assign(refs, next);
+  const tree = (children: ReactNode) => (
+    <StorageServiceProvider service={harness.storage}>
+      <AnalyticsServiceProvider service={harness.analytics}>
+        <SettingsProvider>
+          <ProfileProvider now={() => harness.clock.reading.wallMs}>
+            <AdServiceProvider service={harness.ads}>
+              <AudioServiceProvider service={createNoOpAudioService()}>
+                <DailyProvider clock={harness.clock} reminders={harness.reminders}>
+                  <GameSessionProvider>{children}</GameSessionProvider>
+                </DailyProvider>
+              </AudioServiceProvider>
+            </AdServiceProvider>
+          </ProfileProvider>
+        </SettingsProvider>
+      </AnalyticsServiceProvider>
+    </StorageServiceProvider>
+  );
+  const Gate = ({ open }: { open: boolean }) => (open ? <Screen /> : null);
+  const view = await render(
+    tree(
+      <>
+        <Gate open={false} />
+        <RouteProbe onUpdate={keep} />
+      </>,
+    ),
+  );
+  await waitFor(() => expect(refs.session?.hydrated).toBe(true));
+  await waitFor(() => expect(refs.daily?.status).not.toBe("loading"));
+  const show = async () => {
+    await view.rerender(
+      tree(
+        <>
+          <Gate open />
+          <RouteProbe onUpdate={keep} />
+        </>,
+      ),
+    );
+  };
+  return { view, refs, show };
 }

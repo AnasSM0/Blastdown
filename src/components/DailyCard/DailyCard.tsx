@@ -4,11 +4,9 @@ import type { DailyDate } from "../../domain/daily/dailyDate";
 import type { DailyStatus } from "../../state/DailyProvider";
 import {
   LOCKED_LINE,
-  NO_AD_LINE,
   longDate,
   nextPuzzleLine,
   piecesLeftLine,
-  restoreOfferLine,
   shortDate,
   streakDays,
   type WeekDot,
@@ -16,6 +14,7 @@ import {
 import { HEAT_COLORS } from "../../ui/effects/candy/tiers";
 import { colors, radius, spacing, typography } from "../../ui/theme";
 import { PressableFeedback } from "../PressableFeedback";
+import { RestoreOffer } from "./RestoreOffer";
 
 export type DailyCardProps = {
   status: DailyStatus;
@@ -208,31 +207,16 @@ export function DailyCard({
       ) : null}
 
       {offer ? (
-        <View style={styles.offer} testID="daily-offer">
+        <>
           <View style={styles.divider} />
-          <Text style={styles.stateLine}>{restoreOfferLine(offer.count, offer.endsToday)}</Text>
-          {restoreFailed ? (
-            <Text style={styles.stateLine} testID="daily-no-ad">
-              {NO_AD_LINE}
-            </Text>
-          ) : null}
-          <PressableFeedback
-            reducedMotion={reducedMotion}
-            pressStyle="scale"
-            style={[styles.restore, styles.buttonAmber]}
-            onPress={onRestore}
+          <RestoreOffer
+            offer={offer}
+            restoreFailed={restoreFailed}
             disabled={disabled || restorePending}
-            accessibilityRole="button"
-            accessibilityLabel="Restore streak. Watch an ad."
-            accessibilityState={{ disabled: disabled || restorePending }}
-            testID="daily-restore"
-          >
-            <Text style={[styles.restoreText, { color: colors.onAccent }]}>RESTORE STREAK</Text>
-            <View style={styles.adTag}>
-              <Text style={styles.adText}>AD</Text>
-            </View>
-          </PressableFeedback>
-        </View>
+            onRestore={onRestore}
+            reducedMotion={reducedMotion}
+          />
+        </>
       ) : null}
     </View>
   );
@@ -316,22 +300,5 @@ const styles = StyleSheet.create({
     textAlign: "center",
     textTransform: "none",
   },
-  offer: { gap: spacing.xs },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.outlineVariant },
-  restore: {
-    alignSelf: "flex-start",
-    minHeight: 44,
-    borderRadius: radius.button,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-  },
-  restoreText: { ...typography.buttonText, fontSize: 14, lineHeight: 18, letterSpacing: 0.5 },
-  adTag: {
-    backgroundColor: colors.onAccent,
-    borderRadius: radius.cell * 2,
-    paddingHorizontal: 4,
-  },
-  adText: { ...typography.labelCaps, fontSize: 10, lineHeight: 13, color: colors.accent },
 });

@@ -46,6 +46,9 @@ export function resolvePraiseForTurn(
   );
   const saved = defuses.some((event) => event.remainingTurns === 1);
   // A last-second save is the rarer and tenser moment, so it goes first.
+  if (goal?.kind === "allPlaced") {
+    return result(identity, 4, "ALL PLACED!", "goal");
+  }
   if (goal && !saved) {
     const text =
       goal.kind === "best" ? "NEW BEST!" : goal.stars === 1 ? "1 STAR!" : `${goal.stars} STARS!`;

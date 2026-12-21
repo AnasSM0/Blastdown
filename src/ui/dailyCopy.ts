@@ -37,6 +37,19 @@ export function longDate(date: DailyDate): string {
 }
 
 /** The first letter of the date's weekday. */
+/** "22 Dec": the date in the game header and the shared line. */
+export function dayMonth(date: DailyDate): string {
+  const { day, month } = parts(date);
+  return `${day} ${MONTHS[month].slice(0, 3)}`;
+}
+
+/** The one line the phone's share sheet sends. No link, no picture. */
+export function shareLine(date: DailyDate, stars: number, score: number, streak: number): string {
+  return `BlastDown Daily, ${dayMonth(date)}: ${stars} of 3 stars, ${score.toLocaleString(
+    "en-US",
+  )}. Streak ${streak}.`;
+}
+
 export function weekdayLetter(date: DailyDate): string {
   return WEEKDAYS[parts(date).weekday][0];
 }

@@ -29,9 +29,12 @@ export type RewardedActionBarProps = {
   freeze: RewardedDockActionBase & {
     active: boolean;
     placementsRemaining: number;
+    /** A Daily's power-up: no advertisement, captioned FREE while usable. */
+    free?: boolean;
   };
   defuse: RewardedDockActionBase & {
     selected: boolean;
+    free?: boolean;
   };
   /** Take back the last move. `free` while the run's free undo is unspent. */
   undo?: RewardedDockActionBase & {
@@ -302,6 +305,7 @@ export function RewardedActionBar({ freeze, defuse, undo, reducedMotion }: Rewar
         label={freeze.active ? "FROZEN" : freeze.label}
         reducedMotion={reducedMotion}
         engaged={freeze.active ? "active" : null}
+        usableCaption={freeze.free ? "FREE" : undefined}
         accessibilityLabel={
           freeze.active
             ? `Fuses frozen, ${freeze.placementsRemaining} ${
@@ -324,6 +328,7 @@ export function RewardedActionBar({ freeze, defuse, undo, reducedMotion }: Rewar
         {...defuse}
         reducedMotion={reducedMotion}
         engaged={defuse.selected ? "selected" : null}
+        usableCaption={defuse.free ? "FREE" : undefined}
         accessibilityLabel={withUses("Defuse the lowest-timer piece", defuse.usesLeft)}
       />
       {undo ? (

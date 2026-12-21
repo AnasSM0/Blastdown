@@ -1,4 +1,4 @@
-import { StyleSheet, Switch, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { PersistedSettings } from "../../services/storage/schemas";
@@ -19,6 +19,8 @@ type SettingsViewProps = {
   onEffectHarness?: () => void;
   /** Effective OS + in-app reduced-motion value for decorative press feedback. */
   reducedMotion?: boolean;
+  /** The Daily's reminder switch; left out where there is no Daily. */
+  dailyReminder?: { on: boolean; onChange: (on: boolean) => void };
 };
 
 const ROWS: { key: ToggleKey; label: string }[] = [
@@ -38,6 +40,7 @@ export function SettingsView({
   onBack,
   onEffectHarness,
   reducedMotion,
+  dailyReminder,
 }: SettingsViewProps) {
   const valueFor = (key: ToggleKey): boolean =>
     key === "reducedMotion" ? settings.reducedMotionOverride === true : settings[key];
@@ -69,72 +72,97 @@ export function SettingsView({
           <View style={styles.backSpacer} />
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>AUDIO &amp; FEEDBACK</Text>
-          <View style={styles.card}>
-            {ROWS.map((row, index) => (
-              <View key={row.key}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          testID="settings-scroll"
+        >
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>AUDIO &amp; FEEDBACK</Text>
+            <View style={styles.card}>
+              {ROWS.map((row, index) => (
+                <View key={row.key}>
+                  <View style={styles.row}>
+                    <Text style={styles.label}>{row.label}</Text>
+                    <Switch
+                      value={valueFor(row.key)}
+                      onValueChange={(value) => onToggle(row.key, value)}
+                      accessibilityLabel={row.label}
+                      testID={`setting-${row.key}`}
+                      trackColor={{ false: colors.outlineVariant, true: `${colors.accent}80` }}
+                      thumbColor={valueFor(row.key) ? colors.accent : colors.onSurfaceVariant}
+                    />
+                  </View>
+                  {index < ROWS.length - 1 ? <View style={styles.divider} /> : null}
+                </View>
+              ))}
+            </View>
+          </View>
+
+          {dailyReminder ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionLabel}>DAILY PUZZLE</Text>
+              <View style={styles.card}>
                 <View style={styles.row}>
-                  <Text style={styles.label}>{row.label}</Text>
+                  <Text style={styles.label}>Daily reminder</Text>
                   <Switch
-                    value={valueFor(row.key)}
-                    onValueChange={(value) => onToggle(row.key, value)}
-                    accessibilityLabel={row.label}
-                    testID={`setting-${row.key}`}
+                    value={dailyReminder.on}
+                    onValueChange={dailyReminder.onChange}
+                    accessibilityLabel="Daily reminder"
+                    testID="setting-dailyReminder"
                     trackColor={{ false: colors.outlineVariant, true: `${colors.accent}80` }}
-                    thumbColor={valueFor(row.key) ? colors.accent : colors.onSurfaceVariant}
+                    thumbColor={dailyReminder.on ? colors.accent : colors.onSurfaceVariant}
                   />
                 </View>
-                {index < ROWS.length - 1 ? <View style={styles.divider} /> : null}
               </View>
-            ))}
-          </View>
-        </View>
+            </View>
+          ) : null}
 
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>GUIDANCE</Text>
-          <View style={styles.card}>
-            <PressableFeedback
-              style={styles.navRow}
-              reducedMotion={reducedMotion}
-              onPress={onReplayTutorial}
-              accessibilityRole="button"
-              accessibilityLabel="Replay tutorial"
-              accessibilityHint="Reopens the how-to-play walkthrough"
-              testID="settings-replay-tutorial-button"
-            >
-              <Text style={styles.label}>REPLAY TUTORIAL</Text>
-              <Text style={styles.chevron}>›</Text>
-            </PressableFeedback>
-            <View style={styles.divider} />
-            <PressableFeedback
-              style={styles.navRow}
-              reducedMotion={reducedMotion}
-              onPress={onPrivacy}
-              accessibilityRole="button"
-              accessibilityLabel="Privacy and ad choices"
-              accessibilityHint="Opens the privacy policy and advertising privacy choices"
-              testID="settings-privacy-button"
-            >
-              <Text style={styles.label}>PRIVACY &amp; AD CHOICES</Text>
-              <Text style={styles.chevron}>›</Text>
-            </PressableFeedback>
-            {__DEV__ && onEffectHarness ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>GUIDANCE</Text>
+            <View style={styles.card}>
               <PressableFeedback
                 style={styles.navRow}
                 reducedMotion={reducedMotion}
-                onPress={onEffectHarness}
+                onPress={onReplayTutorial}
                 accessibilityRole="button"
-                accessibilityLabel="Effect harness"
-                accessibilityHint="Opens the development-only effect delivery harness"
-                testID="settings-effect-harness-button"
+                accessibilityLabel="Replay tutorial"
+                accessibilityHint="Reopens the how-to-play walkthrough"
+                testID="settings-replay-tutorial-button"
               >
-                <Text style={styles.label}>EFFECT HARNESS (DEV)</Text>
+                <Text style={styles.label}>REPLAY TUTORIAL</Text>
                 <Text style={styles.chevron}>›</Text>
               </PressableFeedback>
-            ) : null}
+              <View style={styles.divider} />
+              <PressableFeedback
+                style={styles.navRow}
+                reducedMotion={reducedMotion}
+                onPress={onPrivacy}
+                accessibilityRole="button"
+                accessibilityLabel="Privacy and ad choices"
+                accessibilityHint="Opens the privacy policy and advertising privacy choices"
+                testID="settings-privacy-button"
+              >
+                <Text style={styles.label}>PRIVACY &amp; AD CHOICES</Text>
+                <Text style={styles.chevron}>›</Text>
+              </PressableFeedback>
+              {__DEV__ && onEffectHarness ? (
+                <PressableFeedback
+                  style={styles.navRow}
+                  reducedMotion={reducedMotion}
+                  onPress={onEffectHarness}
+                  accessibilityRole="button"
+                  accessibilityLabel="Effect harness"
+                  accessibilityHint="Opens the development-only effect delivery harness"
+                  testID="settings-effect-harness-button"
+                >
+                  <Text style={styles.label}>EFFECT HARNESS (DEV)</Text>
+                  <Text style={styles.chevron}>›</Text>
+                </PressableFeedback>
+              ) : null}
+            </View>
           </View>
-        </View>
+        </ScrollView>
       </SafeAreaView>
     </View>
   );
@@ -148,6 +176,12 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     padding: spacing.xl,
+    gap: spacing.lg,
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
     gap: spacing.lg,
   },
   header: {

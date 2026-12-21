@@ -1,9 +1,12 @@
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 
 import { createMemoryStorageService } from "../../src/services/storage/StorageService";
 import { StorageServiceProvider } from "../../src/services/storage/StorageServiceProvider";
 import { loadSettings } from "../../src/services/storage/settingsStorage";
 import { SettingsProvider } from "../../src/state/SettingsProvider";
+import { STORAGE_KEYS } from "../../src/services/storage/keys";
+import { defaultDaily } from "../../src/services/storage/schemas";
+import { makeHarness, mountRoute, savedDaily, type Harness } from "../fixtures/daily/dailyHarness";
 
 const mockBack = jest.fn();
 const mockPush = jest.fn();
@@ -59,5 +62,43 @@ describe("settings screen", () => {
     const { getByTestId } = await renderSettings();
     expect(getByTestId("reactor-background")).toBeTruthy();
     expect(getByTestId("settings-content")).toBeTruthy();
+  });
+});
+
+describe("settings screen: Daily reminder", () => {
+  async function renderWithDaily(harness: Harness) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const SettingsScreen = require("../../app/settings").default;
+    const mounted = await mountRoute(harness, SettingsScreen);
+    await mounted.show();
+    return mounted;
+  }
+
+  it("shows no Daily reminder row without the Daily", async () => {
+    const { queryByTestId } = await renderSettings();
+    expect(queryByTestId("setting-dailyReminder")).toBeNull();
+  });
+
+  it("reflects the stored choice", async () => {
+    const harness = makeHarness();
+    harness.storage.seed(STORAGE_KEYS.daily, JSON.stringify({ ...defaultDaily(), reminder: "on" }));
+    const { view } = await renderWithDaily(harness);
+    await waitFor(() => expect(view.getByTestId("setting-dailyReminder").props.value).toBe(true));
+  });
+
+  it("turning it on asks the phone and stores on; turning it off stores off", async () => {
+    const harness = makeHarness();
+    const { view } = await renderWithDaily(harness);
+    expect(view.getByTestId("setting-dailyReminder").props.value).toBe(false);
+    await act(async () => {
+      await fireEvent(view.getByTestId("setting-dailyReminder"), "valueChange", true);
+    });
+    await waitFor(() => expect(savedDaily(harness.storage).reminder).toBe("on"));
+    expect(harness.reminders.asked).toBe(1);
+    expect(view.getByTestId("setting-dailyReminder").props.value).toBe(true);
+    await act(async () => {
+      await fireEvent(view.getByTestId("setting-dailyReminder"), "valueChange", false);
+    });
+    await waitFor(() => expect(savedDaily(harness.storage).reminder).toBe("off"));
   });
 });

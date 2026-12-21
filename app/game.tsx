@@ -25,6 +25,8 @@ import {
   canActivateFreeze,
   canApplyRewardedDefuse,
   canUndo,
+  dailyPiecesLeft,
+  dailyStarTargets,
   getComboMovesLeft,
   getDefusesLeft,
   getFreezesLeft,
@@ -33,6 +35,7 @@ import {
   getTimerBadgePlacements,
   nextUndoIsFree,
   powerUpBlockReason,
+  powerUpsAreFree,
   presentationTurn,
   undoBlockReason,
   undosLeft,
@@ -71,12 +74,15 @@ import type { AdService } from "../src/services/ads";
 import { AnalyticsServiceProvider, rewardOutcome, useAnalytics } from "../src/services/analytics";
 import type { AnalyticsService } from "../src/services/analytics";
 import type { SemanticFeedbackCue } from "../src/services/feedback";
+import { useOptionalDaily } from "../src/state/DailyProvider";
 import { useGameSession } from "../src/state/GameSessionProvider";
 import { useProfile } from "../src/state/ProfileProvider";
 import { spacing, typography } from "../src/ui/theme";
 import { useTheme } from "../src/ui/ThemeProvider";
 import { cellSizeForBoard, fitBoardSide } from "../src/ui/boardGeometry";
 import { resolveDangerState } from "../src/ui/dangerState";
+import { dayMonth, longDate } from "../src/ui/dailyCopy";
+import type { GoalMoment } from "../src/ui/runGoal";
 import { resolveScoreImpactForTurn } from "../src/ui/scoreImpact";
 import { INVALID_PREVIEW_MS, dragBoardPreview, trayMetrics } from "../src/ui/pieceInteraction";
 import { hintText, markHintSeen, type PowerUpHintId, type SeenHints } from "../src/ui/powerUpHints";
@@ -191,6 +197,11 @@ export function GameView({
   // an undo takes `turn` back by one, and the move that follows would then
   // reuse the undone move's ids and lose its effect, sound and score count.
   const turn = presentationTurn(state);
+  const dailyRun = state.daily;
+  // A Daily's power-ups come free: no advertisement is offered or shown.
+  const free = powerUpsAreFree(state);
+  // Only a practice Daily may start over; a scored try counts once.
+  const restartable = !dailyRun || dailyRun.practice;
   const [paused, setPaused] = useState(false);
   const hint = usePowerUpHint({
     state,
@@ -229,12 +240,24 @@ export function GameView({
   });
   const { goal, moment: goalMoment } = useRunGoal({
     score: state.score,
-    best,
+    // A Daily is not measured against the normal best score, only its stars.
+    best: dailyRun ? 0 : best,
     classic: state.startedOnClassicRules === true,
     sessionGeneration: controller.sessionGeneration,
     turn,
     undone: controller.lastEvents.some((event) => event.type === "moveUndone"),
+    targets: dailyStarTargets(state),
   });
+  // A Daily with every piece placed ends on the biggest moment a turn has: the
+  // star sound and the full celebration. It outranks a star passed that turn.
+  const finishMoment = useMemo<GoalMoment | null>(
+    () =>
+      controller.lastEvents.some((event) => event.type === "dailyFinished" && event.allPlaced)
+        ? { kind: "allPlaced" }
+        : null,
+    [controller.lastEvents],
+  );
+  const moment = finishMoment ?? goalMoment;
   const scene = useCandyScene({
     enabled: onStage,
     sessionGeneration: controller.sessionGeneration,
@@ -244,7 +267,7 @@ export function GameView({
     timers: state.activeTimers,
     events: controller.lastEvents,
     combo: state.combo,
-    goal: goalMoment,
+    goal: moment,
   });
   const scoreTiming = useMemo(
     () =>
@@ -265,7 +288,7 @@ export function GameView({
   } = usePraiseCelebration({
     turn,
     events: onStage ? NO_EVENTS : controller.lastEvents,
-    goal: onStage ? null : goalMoment,
+    goal: onStage ? null : moment,
   });
   // Turn-scoped gameplay analytics (placed/line/defused/explosion/rubble),
   // logged once per turn from the domain event stream. It keeps the rules'
@@ -293,7 +316,7 @@ export function GameView({
     combo: state.combo,
     score: state.score,
     previousBest: best,
-    goal: goalMoment,
+    goal: moment,
     cueDelay,
   });
   const beforeReward = useCallback(async () => {
@@ -542,6 +565,12 @@ export function GameView({
     if (inputLocked || !canActivateFreeze(state)) {
       return;
     }
+    if (free) {
+      if (controller.activateFreeze()) {
+        feedback.emit("freezeApplied");
+      }
+      return;
+    }
     feedback.emit("uiTap");
     // Offer logged when the ad is actually requested; result logged from the
     // resolution (never inside onEarned, so a reward can't double-log).
@@ -562,7 +591,7 @@ export function GameView({
         track({ name: "freeze_result", result: rewardOutcome(result) });
         freezeOutcome.settle(result, applied);
       });
-  }, [controller, feedback, freezeOutcome, inputLocked, reward, state, track]);
+  }, [controller, feedback, free, freezeOutcome, inputLocked, reward, state, track]);
 
   const handleUndo = useCallback(() => {
     if (inputLocked || !canUndo(state)) {
@@ -613,6 +642,16 @@ export function GameView({
     if (reward.pending) {
       return;
     }
+    if (free) {
+      const target = getRewardedDefuseTarget(state);
+      const targetCells = target ? cellsOfPiece(state.grid, target.id) : [];
+      if (controller.defuse()) {
+        feedback.emit("defusePowerUpApplied");
+        animator.playCue("rewardedDefuse", targetCells);
+      }
+      setDefuseConfirmOpen(false);
+      return;
+    }
     feedback.emit("uiTap");
     track({ name: "defuse_offer" });
     defuseOutcome.begin();
@@ -641,7 +680,7 @@ export function GameView({
       .finally(() => {
         setDefuseConfirmOpen(false);
       });
-  }, [animator, controller, defuseOutcome, feedback, reward, state, track]);
+  }, [animator, controller, defuseOutcome, feedback, free, reward, state, track]);
 
   const handleEndRun = useCallback(() => {
     if (reward.pending || resultsTransitionRef.current) {
@@ -777,6 +816,16 @@ export function GameView({
           goal={goal}
           classic={state.startedOnClassicRules === true}
           timing={scoreTiming}
+          daily={
+            dailyRun
+              ? {
+                  label: dailyRun.practice ? "PRACTICE" : "DAILY",
+                  date: dayMonth(dailyRun.date),
+                  spokenDate: longDate(dailyRun.date),
+                  piecesLeft: dailyPiecesLeft(state),
+                }
+              : undefined
+          }
           onPause={handlePause}
           reducedMotion={reducedMotion}
         />
@@ -884,9 +933,11 @@ export function GameView({
                 // Rule-unavailable (no timers to freeze / uses spent) when idle,
                 // distinct from a temporary input lock.
                 unavailable: !freezeActive && !canActivateFreeze(state),
-                reason: powerUpBlockReason(freezesLeft, hasFuse),
+                reason:
+                  free && freezesLeft <= 0 ? "USED" : powerUpBlockReason(freezesLeft, hasFuse),
                 usesLeft: freezesLeft,
-                rewarded: true,
+                rewarded: !free,
+                free,
                 phase: freezeOutcome.phase,
                 active: freezeActive,
                 placementsRemaining: state.freezeTurnsRemaining,
@@ -898,9 +949,11 @@ export function GameView({
                 onPress: handleDefuseOpen,
                 disabled: inputLocked || (!defuseConfirmOpen && !canApplyRewardedDefuse(state)),
                 unavailable: !defuseConfirmOpen && !canApplyRewardedDefuse(state),
-                reason: powerUpBlockReason(defusesLeft, hasFuse),
+                reason:
+                  free && defusesLeft <= 0 ? "USED" : powerUpBlockReason(defusesLeft, hasFuse),
                 usesLeft: defusesLeft,
-                rewarded: true,
+                rewarded: !free,
+                free,
                 phase: defuseOutcome.phase,
                 selected: defuseConfirmOpen,
               }}
@@ -911,9 +964,9 @@ export function GameView({
                 onPress: handleUndo,
                 disabled: inputLocked || !canUndo(state),
                 unavailable: !canUndo(state),
-                reason: undoBlockReason(state),
+                reason: free && undosLeft(state) <= 0 ? "USED" : undoBlockReason(state),
                 usesLeft: undosLeft(state),
-                rewarded: !nextUndoIsFree(state),
+                rewarded: !free && !nextUndoIsFree(state),
                 free: nextUndoIsFree(state),
                 phase: undoOutcome.phase,
               }}
@@ -933,13 +986,14 @@ export function GameView({
             onConfirm={handleDefuseConfirm}
             onCancel={handleDefuseCancel}
             busy={reward.pending}
+            free={free}
             reducedMotion={reducedMotion}
           />
         ) : null}
         {paused ? (
           <PauseOverlay
             onResume={handleResume}
-            onRestart={handleRestart}
+            onRestart={restartable ? handleRestart : undefined}
             onHome={handleHome}
             settings={settings}
             onToggle={handleSettingToggle}
@@ -961,6 +1015,14 @@ export function GameView({
           <GameOverOverlay
             score={state.score}
             onEndRun={handleEndRun}
+            daily={
+              dailyRun
+                ? {
+                    title: state.hand.length === 0 ? "ALL PLACED!" : "NO MOVES LEFT",
+                    resultsOnly: !dailyRun.practice,
+                  }
+                : undefined
+            }
             reducedMotion={reducedMotion}
           />
         ) : null}
@@ -1049,10 +1111,19 @@ export function GameScreenContent({
 
 export default function GameScreen() {
   const router = useRouter();
-  const { controller, startNewRun, clearActiveRun, flushActiveRun } = useGameSession();
+  const {
+    controller,
+    loaded: loadedRun,
+    startNewRun,
+    clearActiveRun,
+    flushActiveRun,
+    openPractice,
+  } = useGameSession();
+  const daily = useOptionalDaily();
   // Single profile read path for the HUD best score; before load this is the
   // default profile (bestScore 0), which is a safe value to display.
   const { profile, loaded, updateProfile } = useProfile();
+  const held = controller.state.daily;
   const recordHint = useCallback(
     (hint: PowerUpHintId) => {
       void updateProfile((current) => ({
@@ -1063,23 +1134,64 @@ export default function GameScreen() {
     [updateProfile],
   );
   // No hint until the saved flags are in, so one already seen never flashes up.
+  // A Daily shows none: recording one would write the profile, which a Daily
+  // never does.
   const hints = useMemo(
-    () => (loaded ? { seen: profile.seenHints, onSeen: recordHint } : undefined),
-    [loaded, profile.seenHints, recordHint],
+    () => (loaded && !held ? { seen: profile.seenHints, onSeen: recordHint } : undefined),
+    [held, loaded, profile.seenHints, recordHint],
   );
   const handleExit = useCallback(() => {
     router.replace("/");
   }, [router]);
   const handleResults = useCallback(() => {
+    if (held) {
+      router.replace("/daily-results");
+      return;
+    }
     clearActiveRun();
     router.replace("/results");
-  }, [clearActiveRun, router]);
+  }, [clearActiveRun, held, router]);
+  // A practice try starts over as a fresh practice try, never a normal run.
+  const handleRestart = useCallback(() => {
+    if (held?.practice) {
+      void openPractice();
+      return;
+    }
+    startNewRun();
+  }, [held, openPractice, startNewRun]);
+
+  // A scored try closed by the Daily (its day ended while it sat here) no
+  // longer counts, so the screen gives way to Home. A try that ends by being
+  // played also clears its date; that one stays for its results.
+  const scoredDate = held && !held.practice ? held.date : null;
+  const tryDate = daily?.tryDate ?? null;
+  const playing = controller.state.status === "playing";
+  const seenOpenRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (scoredDate === null || !playing) {
+      return;
+    }
+    if (tryDate === scoredDate) {
+      seenOpenRef.current = scoredDate;
+      return;
+    }
+    if (seenOpenRef.current === scoredDate) {
+      seenOpenRef.current = null;
+      router.replace("/");
+    }
+  }, [playing, router, scoredDate, tryDate]);
+
+  // A Daily try gets its own screen state: nothing transient from another run
+  // or an earlier try carries over. A normal run keeps one key, as before.
+  const viewKey = held ? `${loadedRun}:${held.date}:${controller.state.startedAt}` : "normal";
+
   return (
     <GameView
+      key={viewKey}
       controller={controller}
       best={bestScoreFor(profile, controller.state)}
       flushActiveRun={flushActiveRun}
-      onRestart={startNewRun}
+      onRestart={handleRestart}
       onExit={handleExit}
       onResults={handleResults}
       hints={hints}

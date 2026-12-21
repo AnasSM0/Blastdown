@@ -272,6 +272,11 @@ export function dailyPiecesLeft(state: GameState): number {
   return Math.max(0, version.handCount * version.handSize - state.piecesPlaced);
 }
 
+/** A Daily's own star scores; undefined for a normal run. */
+export function dailyStarTargets(state: GameState): readonly [number, number, number] | undefined {
+  return state.daily ? dailyVersionById(state.daily.versionId)?.starScores : undefined;
+}
+
 /** True when the run's power-ups come free, with no advertisement: a Daily. */
 export function powerUpsAreFree(state: GameState): boolean {
   return isDaily(state);

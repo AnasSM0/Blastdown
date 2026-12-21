@@ -27,6 +27,9 @@ type ScoreHeaderProps = {
   /** The run began under the rules before V2, so it has no stars. */
   classic?: boolean;
   timing?: ScoreTiming;
+  /** A Daily shows its name and date where a run shows its best score, and
+   *  the pieces left where a run shows its next star score. */
+  daily?: { label: "DAILY" | "PRACTICE"; date: string; spokenDate: string; piecesLeft: number };
   onPause: () => void;
   /** Effective reduced-motion, for the pause control's press feedback, the
    *  score bump, and the combo emphasis. */
@@ -68,6 +71,7 @@ export function ScoreHeader({
   goal,
   classic = false,
   timing = NO_WAIT,
+  daily,
   onPause,
   reducedMotion,
 }: ScoreHeaderProps) {
@@ -132,18 +136,23 @@ export function ScoreHeader({
           style={[styles.sideLabel, { color: theme.onSurfaceVariant }]}
           numberOfLines={1}
           maxFontSizeMultiplier={LABEL_MAX_SCALE}
+          testID="hud-side-label"
         >
-          BEST
+          {daily ? daily.label : "BEST"}
         </Text>
         <Text
           style={[styles.bestValue, { color: theme.onSurfaceVariant }]}
           numberOfLines={1}
           adjustsFontSizeToFit
           maxFontSizeMultiplier={LABEL_MAX_SCALE}
-          accessibilityLabel={`Best score ${formatNumber(best)}`}
+          accessibilityLabel={
+            daily
+              ? `${daily.label === "DAILY" ? "Daily puzzle" : "Practice"}, ${daily.spokenDate}`
+              : `Best score ${formatNumber(best)}`
+          }
           testID="best-value"
         >
-          {formatNumber(best)}
+          {daily ? daily.date : formatNumber(best)}
         </Text>
         {/* A fixed slot: a combo starting or ending must never move the board. */}
         <View style={styles.comboSlot} testID="combo-slot">
@@ -178,6 +187,12 @@ export function ScoreHeader({
             classic={classic}
             reducedMotion={reducedMotion}
             holdMs={goalHoldMs}
+            targetLabel={daily ? `${daily.piecesLeft} LEFT` : undefined}
+            spokenTarget={
+              daily
+                ? `${daily.piecesLeft} ${daily.piecesLeft === 1 ? "piece" : "pieces"} left`
+                : undefined
+            }
           />
         ) : null}
       </View>

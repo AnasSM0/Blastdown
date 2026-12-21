@@ -11,8 +11,13 @@ export type RunGoal = {
   stars: Stars;
 };
 
-/** A target passed on this turn. */
-export type GoalMoment = { kind: "star"; stars: Exclude<Stars, 0> } | { kind: "best" };
+/** A target passed on this turn. `allPlaced` is a Daily whose every piece
+ *  went down; it plays as the biggest moment a turn can have. */
+export type GoalMoment =
+  { kind: "star"; stars: Exclude<Stars, 0> } | { kind: "best" } | { kind: "allPlaced" };
+
+/** The three star scores of a run: the normal ones, or a Daily's own. */
+export type StarTargets = readonly [number, number, number];
 
 type Standing = {
   score: number;
@@ -21,16 +26,23 @@ type Standing = {
   /** The run began under the rules before V2. Its score is not comparable, so
    *  it earns no stars. */
   classic: boolean;
+  /** Star scores for this run; the normal ones when left out. */
+  targets?: StarTargets;
 };
 
 export function starsFor(score: number): Stars {
-  return STAR_SCORES.filter((target) => score >= target).length as Stars;
+  return starsAgainst(score, STAR_SCORES);
 }
 
-export function resolveRunGoal({ score, best, classic }: Standing): RunGoal {
-  const stars = classic ? 0 : starsFor(score);
-  const from = stars === 0 ? 0 : STAR_SCORES[stars - 1];
-  const next = STAR_SCORES.find((target) => score < target);
+/** Stars a score earns against a run's own targets. */
+export function starsAgainst(score: number, targets: StarTargets = STAR_SCORES): Stars {
+  return targets.filter((target) => score >= target).length as Stars;
+}
+
+export function resolveRunGoal({ score, best, classic, targets = STAR_SCORES }: Standing): RunGoal {
+  const stars = classic ? 0 : starsAgainst(score, targets);
+  const from = stars === 0 ? 0 : targets[stars - 1];
+  const next = targets.find((target) => score < target);
   if (!classic && next !== undefined) {
     return { kind: "star", target: next, from, stars };
   }
@@ -55,11 +67,12 @@ export function startGoal({
   best,
   classic,
   turn,
+  targets,
 }: Standing & { turn: number }): GoalProgress {
   return {
     turn,
     score,
-    stars: classic ? 0 : starsFor(score),
+    stars: classic ? 0 : starsAgainst(score, targets),
     bestPassed: best > 0 && score > best,
     moment: null,
   };
@@ -73,6 +86,7 @@ export function advanceGoal(
     classic,
     turn,
     undone = false,
+    targets,
   }: Standing & {
     turn: number;
     /** The turn took a move back. What it gives back is held again without a
@@ -81,7 +95,7 @@ export function advanceGoal(
     undone?: boolean;
   },
 ): GoalProgress {
-  const stars = classic ? 0 : starsFor(score);
+  const stars = classic ? 0 : starsAgainst(score, targets);
   // The earlier score must be at or below the best: the best can finish loading
   // after a reopened run has already passed it.
   const passedBest = !progress.bestPassed && best > 0 && progress.score <= best && score > best;

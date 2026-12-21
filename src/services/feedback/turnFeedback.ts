@@ -70,6 +70,11 @@ export function resolveTurnFeedback(input: TurnFeedbackInput): ResolvedFeedback 
       case "gameOver":
         hasGameOver = true;
         break;
+      // A Daily that ends with every piece placed plays as a star reached (its
+      // goal moment); one that gets stuck ends like a run.
+      case "dailyFinished":
+        if (!event.allPlaced) hasGameOver = true;
+        break;
       default:
         break;
     }

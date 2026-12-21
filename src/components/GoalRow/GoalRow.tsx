@@ -16,6 +16,10 @@ type GoalRowProps = {
   reducedMotion?: boolean;
   /** An earned star is still flying to its slot for this long. */
   holdMs?: number;
+  /** Shown in place of the next target, as a Daily shows its pieces left. */
+  targetLabel?: string;
+  /** Read out after the stars in place of the next target. */
+  spokenTarget?: string;
 };
 
 /** Keeps the last target on screen until the star has landed. */
@@ -50,8 +54,11 @@ function starCount(stars: number): string {
   return `${stars} ${stars === 1 ? "star" : "stars"}`;
 }
 
-function spokenGoal(goal: RunGoal): string {
+function spokenGoal(goal: RunGoal, spokenTarget?: string): string {
   const held = goal.stars > 0 ? `${starCount(goal.stars)}. ` : "";
+  if (spokenTarget !== undefined) {
+    return `${goal.stars > 0 ? held : "No stars yet. "}${spokenTarget}`;
+  }
   if (goal.kind === "star") {
     return goal.stars === 0
       ? `No stars yet. First star at ${formatNumber(goal.target)}`
@@ -69,6 +76,8 @@ export function GoalRow({
   classic = false,
   reducedMotion = false,
   holdMs = 0,
+  targetLabel,
+  spokenTarget,
 }: GoalRowProps) {
   const theme = useTheme();
   const goal = useHeldGoal(current, holdMs);
@@ -99,7 +108,7 @@ export function GoalRow({
     <View
       style={styles.row}
       accessible
-      accessibilityLabel={spokenGoal(current)}
+      accessibilityLabel={spokenGoal(current, spokenTarget)}
       testID="goal-row"
       pointerEvents="none"
     >
@@ -142,11 +151,12 @@ export function GoalRow({
         maxFontSizeMultiplier={MAX_SCALE}
         testID="goal-target"
       >
-        {goal.kind === "star"
-          ? formatNumber(goal.target)
-          : goal.kind === "best"
-            ? "BEST"
-            : "NEW BEST"}
+        {targetLabel ??
+          (goal.kind === "star"
+            ? formatNumber(goal.target)
+            : goal.kind === "best"
+              ? "BEST"
+              : "NEW BEST")}
       </Text>
     </View>
   );

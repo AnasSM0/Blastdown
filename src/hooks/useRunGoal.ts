@@ -7,6 +7,7 @@ import {
   type GoalMoment,
   type GoalProgress,
   type RunGoal,
+  type StarTargets,
 } from "../ui/runGoal";
 
 type Args = {
@@ -17,6 +18,8 @@ type Args = {
   turn: number;
   /** The latest turn took a move back. */
   undone?: boolean;
+  /** A Daily's own star scores; the normal ones when left out. */
+  targets?: StarTargets;
 };
 
 type Tracked = { sessionGeneration: number; progress: GoalProgress };
@@ -31,11 +34,12 @@ export function useRunGoal({
   sessionGeneration,
   turn,
   undone = false,
+  targets,
 }: Args): {
   goal: RunGoal;
   moment: GoalMoment | null;
 } {
-  const now = { score, best, classic, turn };
+  const now = { score, best, classic, turn, targets };
   const [tracked, setTracked] = useState<Tracked>(() => ({
     sessionGeneration,
     progress: startGoal(now),
@@ -51,5 +55,8 @@ export function useRunGoal({
     setTracked(current);
   }
 
-  return { goal: resolveRunGoal({ score, best, classic }), moment: current.progress.moment };
+  return {
+    goal: resolveRunGoal({ score, best, classic, targets }),
+    moment: current.progress.moment,
+  };
 }
