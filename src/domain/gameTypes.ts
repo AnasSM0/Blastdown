@@ -1,3 +1,4 @@
+import type { DailyDate } from "./daily/dailyDate";
 import type { CellPosition } from "./placement";
 
 export type CellKind = "empty" | "timed" | "normal" | "rubble";
@@ -48,6 +49,15 @@ export type GameStatus =
   | "awaitingRevive"
   | "finished";
 
+/** Marks a run as a Daily try: the date it belongs to and what made its puzzle. */
+export type DailyRun = {
+  date: DailyDate;
+  versionId: number;
+  candidate: number;
+  /** A replay after the scored try. It changes no record. */
+  practice: boolean;
+};
+
 export type GameState = {
   version: number;
   seed: string;
@@ -83,6 +93,9 @@ export type GameState = {
   /** Set only on a run migrated from the rules before V2, so its score settles
    *  into the classic best instead of the current one. */
   startedOnClassicRules?: true;
+  /** Present only on a Daily try. Its hands come from the date's fixed deal
+   *  and `rngState` is used only for explosion rubble. */
+  daily?: DailyRun;
   status: GameStatus;
   startedAt: number;
   lastUpdatedAt: number;

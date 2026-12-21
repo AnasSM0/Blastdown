@@ -1,10 +1,6 @@
-import {
-  COMBO_WINDOW,
-  MAX_REWARDED_DEFUSES_PER_RUN,
-  MAX_REWARDED_FREEZES_PER_RUN,
-  MAX_REWARDED_UNDOS_PER_RUN,
-  FREE_UNDOS_PER_RUN,
-} from "../config/balance";
+import { COMBO_WINDOW } from "../config/balance";
+import { dailyVersionById } from "../config/daily";
+import { defuseLimit, freeUndoLimit, freezeLimit, undoLimit } from "./powerUpLimits";
 import type { ActiveTimedPiece, GameState } from "./gameTypes";
 import type { CellPosition } from "./placement";
 import { applyPlacement, isValidPlacement } from "./placement";
@@ -186,19 +182,19 @@ export function canActivateFreeze(state: GameState): boolean {
   return (
     state.status === "playing" &&
     state.freezeTurnsRemaining === 0 &&
-    state.rewardedFreezeUses < MAX_REWARDED_FREEZES_PER_RUN &&
+    state.rewardedFreezeUses < freezeLimit(state) &&
     Object.keys(state.activeTimers).length > 0
   );
 }
 
 /** Freezes the player can still use in this run. */
 export function getFreezesLeft(state: GameState): number {
-  return Math.max(0, MAX_REWARDED_FREEZES_PER_RUN - state.rewardedFreezeUses);
+  return Math.max(0, freezeLimit(state) - state.rewardedFreezeUses);
 }
 
 /** Defuses the player can still use in this run. */
 export function getDefusesLeft(state: GameState): number {
-  return Math.max(0, MAX_REWARDED_DEFUSES_PER_RUN - state.rewardedDefuseUses);
+  return Math.max(0, defuseLimit(state) - state.rewardedDefuseUses);
 }
 
 /** True when an undo may be applied now: the run is live, the last placement
@@ -209,7 +205,7 @@ export function canUndo(state: GameState): boolean {
 
 /** Undos the player can still use in this run, free and rewarded. */
 export function undosLeft(state: GameState): number {
-  return Math.max(0, FREE_UNDOS_PER_RUN + MAX_REWARDED_UNDOS_PER_RUN - state.undoUses);
+  return Math.max(0, undoLimit(state) - state.undoUses);
 }
 
 /** Why Undo cannot be used now, in the words its button shows, or null. */
@@ -222,7 +218,7 @@ export function undoBlockReason(state: GameState): string | null {
 
 /** True while the run's free undo is unspent; later ones need a reward. */
 export function nextUndoIsFree(state: GameState): boolean {
-  return state.undoUses < FREE_UNDOS_PER_RUN;
+  return state.undoUses < freeUndoLimit(state);
 }
 
 /**
@@ -250,7 +246,7 @@ export function powerUpBlockReason(usesLeft: number, hasFuse: boolean): string |
 export function canApplyRewardedDefuse(state: GameState): boolean {
   return (
     state.status === "playing" &&
-    state.rewardedDefuseUses < MAX_REWARDED_DEFUSES_PER_RUN &&
+    state.rewardedDefuseUses < defuseLimit(state) &&
     Object.keys(state.activeTimers).length > 0
   );
 }
@@ -259,5 +255,24 @@ export function canApplyRewardedDefuse(state: GameState): boolean {
  * True when the one-per-run rewarded revive is still available from the
  *  game-over state. Mirrors `applyRevive`'s precondition. */
 export function canRevive(state: GameState): boolean {
-  return state.status === "gameOver" && !state.reviveUsed;
+  return state.status === "gameOver" && !state.reviveUsed && !state.daily;
+}
+
+/** True for a Daily try, scored or practice. */
+export function isDaily(state: GameState): boolean {
+  return state.daily !== undefined;
+}
+
+/** Pieces of a Daily's deal not yet placed; 0 outside a Daily. Goes back up on an undo. */
+export function dailyPiecesLeft(state: GameState): number {
+  const version = state.daily ? dailyVersionById(state.daily.versionId) : undefined;
+  if (!version) {
+    return 0;
+  }
+  return Math.max(0, version.handCount * version.handSize - state.piecesPlaced);
+}
+
+/** True when the run's power-ups come free, with no advertisement: a Daily. */
+export function powerUpsAreFree(state: GameState): boolean {
+  return isDaily(state);
 }

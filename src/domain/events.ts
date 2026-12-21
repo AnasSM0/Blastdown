@@ -26,4 +26,7 @@ export type GameEvent =
   | { type: "reviveApplied" }
   /** The last placement and all it caused were taken back. */
   | { type: "moveUndone" }
-  | { type: "gameOver" };
+  | { type: "gameOver" }
+  /** A Daily try ended: every piece placed, or none of the hand fits. It
+   *  takes the place of `gameOver` in a Daily. */
+  | { type: "dailyFinished"; allPlaced: boolean };

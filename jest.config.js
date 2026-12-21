@@ -16,6 +16,8 @@ module.exports = {
     "/.expo/",
     "<rootDir>/.local/",
     "<rootDir>/blastdown/",
+    // Shared test helpers live beside the JSON fixtures and are not suites.
+    "<rootDir>/__tests__/fixtures/",
   ],
   modulePathIgnorePatterns: ["<rootDir>/.local/", "<rootDir>/blastdown/"],
   collectCoverageFrom: ["src/**/*.{ts,tsx}", "!src/**/*.d.ts"],

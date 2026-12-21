@@ -1,18 +1,17 @@
 import {
   COMBO_WINDOW,
-  FREE_UNDOS_PER_RUN,
   LONGEST_SAVED_FREEZE_PLACEMENTS,
   HAND_SIZE,
-  MAX_REWARDED_DEFUSES_PER_RUN,
-  MAX_REWARDED_FREEZES_PER_RUN,
-  MAX_REWARDED_UNDOS_PER_RUN,
   PIECE_COLOR_IDS,
   REVIVE_TIMER_CAP,
 } from "../../config/balance";
+import { dailyVersionById } from "../../config/daily";
 import { BOARD_SIZE } from "../../domain/board";
+import { isDailyDate } from "../../domain/daily/dailyDate";
 import { GAME_STATE_VERSION } from "../../domain/game";
-import type { GameState } from "../../domain/gameTypes";
+import type { DailyRun, GameState } from "../../domain/gameTypes";
 import type { CellPosition } from "../../domain/placement";
+import { defuseLimit, freezeLimit, undoLimit } from "../../domain/powerUpLimits";
 import { SHAPE_CATALOG } from "../../domain/shapes";
 import { DEFAULT_UNLOCKED_THEME_IDS, sanitizeUnlocked } from "../../economy/themeCatalog";
 import { NO_HINTS_SEEN, type SeenHints } from "../../ui/powerUpHints";
@@ -178,7 +177,7 @@ export function isValidGameState(value: unknown): value is GameState {
   if (!isValidRun(value)) {
     return false;
   }
-  if (!isIntegerInRange(value.undoUses, 0, FREE_UNDOS_PER_RUN + MAX_REWARDED_UNDOS_PER_RUN)) {
+  if (!isIntegerInRange(value.undoUses, 0, undoLimit(value))) {
     return false;
   }
   if (value.undo === null) {
@@ -192,9 +191,45 @@ export function isValidGameState(value: unknown): value is GameState {
     copy.undo === null &&
     copy.undoUses === value.undoUses &&
     copy.seed === value.seed &&
+    sameDailyRun(copy.daily, value.daily) &&
     copy.status === "playing" &&
     isValidRun(copy) &&
     copy.turn + 1 === value.turn
+  );
+}
+
+function isValidDailyRun(value: unknown): value is DailyRun {
+  return (
+    isRecord(value) &&
+    isDailyDate(value.date) &&
+    isNonNegativeInteger(value.versionId) &&
+    dailyVersionById(value.versionId) !== undefined &&
+    isNonNegativeInteger(value.candidate) &&
+    typeof value.practice === "boolean"
+  );
+}
+
+function sameDailyRun(a: unknown, b: unknown): boolean {
+  if (a === undefined || b === undefined) {
+    return a === b;
+  }
+  return (
+    isRecord(a) &&
+    isRecord(b) &&
+    a.date === b.date &&
+    a.versionId === b.versionId &&
+    a.candidate === b.candidate &&
+    a.practice === b.practice
+  );
+}
+
+/** A Daily that has dealt and placed every hand: the only run whose hand may be empty. */
+function isDailyWithEveryPiecePlaced(value: Record<string, unknown>): boolean {
+  const version = isValidDailyRun(value.daily)
+    ? dailyVersionById(value.daily.versionId)
+    : undefined;
+  return (
+    version !== undefined && value.status === "gameOver" && value.handRefills === version.handCount
   );
 }
 
@@ -203,6 +238,9 @@ function isValidRun(
   value: unknown,
 ): value is Omit<GameState, "undo" | "undoUses"> & Record<"undo" | "undoUses", unknown> {
   if (!isRecord(value)) {
+    return false;
+  }
+  if (value.daily !== undefined && !isValidDailyRun(value.daily)) {
     return false;
   }
   if (value.version !== GAME_STATE_VERSION) {
@@ -228,8 +266,12 @@ function isValidRun(
   if (
     !isIntegerInRange(value.rngState, -2_147_483_648, 2_147_483_647) ||
     !isIntegerInRange(value.freezeTurnsRemaining, 0, LONGEST_SAVED_FREEZE_PLACEMENTS) ||
-    !isIntegerInRange(value.rewardedFreezeUses, 0, MAX_REWARDED_FREEZES_PER_RUN) ||
-    !isIntegerInRange(value.rewardedDefuseUses, 0, MAX_REWARDED_DEFUSES_PER_RUN)
+    !isIntegerInRange(
+      value.rewardedFreezeUses,
+      0,
+      freezeLimit(value as Pick<GameState, "daily">),
+    ) ||
+    !isIntegerInRange(value.rewardedDefuseUses, 0, defuseLimit(value as Pick<GameState, "daily">))
   ) {
     return false;
   }
@@ -309,7 +351,12 @@ function isValidRun(
     }
   }
 
-  if (!Array.isArray(value.hand) || value.hand.length < 1 || value.hand.length > HAND_SIZE) {
+  const fewestInHand = isDailyWithEveryPiecePlaced(value) ? 0 : 1;
+  if (
+    !Array.isArray(value.hand) ||
+    value.hand.length < fewestInHand ||
+    value.hand.length > HAND_SIZE
+  ) {
     return false;
   }
   const handIds = new Set<string>();

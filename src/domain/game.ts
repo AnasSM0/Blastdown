@@ -1,4 +1,6 @@
 import type { ActiveTimedPiece, GameState, GridCell } from "./gameTypes";
+import { dailyDealFor, dailyRunSeed, type DailyPuzzle } from "./daily/dailyCandidate";
+import { defuseLimit, freezeLimit, undoLimit } from "./powerUpLimits";
 import type { GameEvent } from "./events";
 import { createEmptyBoard } from "./board";
 import { createInitialRngState } from "./seededRandom";
@@ -14,11 +16,7 @@ import {
   DEFUSE_BONUS_BASE,
   DEFUSE_BONUS_PER_REMAINING_TURN,
   EXPLOSION_SCORE_PENALTY,
-  FREE_UNDOS_PER_RUN,
   FREEZE_PLACEMENTS,
-  MAX_REWARDED_DEFUSES_PER_RUN,
-  MAX_REWARDED_FREEZES_PER_RUN,
-  MAX_REWARDED_UNDOS_PER_RUN,
   REVIVE_HAND_CATEGORIES,
   REVIVE_TIMER_BONUS,
   REVIVE_TIMER_CAP,
@@ -61,6 +59,49 @@ export function createInitialGameState(seed: string, now: number): GameState {
     undoUses: 0,
     reviveUsed: false,
     handRefills: 1,
+    status: "playing",
+    startedAt: now,
+    lastUpdatedAt: now,
+  };
+}
+
+/** A Daily try on `puzzle`: its starting board and first hand. The hands to
+ *  come are the puzzle's, and `rngState` starts the rubble source. */
+export function createDailyGameState(
+  puzzle: DailyPuzzle,
+  practice: boolean,
+  now: number,
+): GameState {
+  return {
+    version: GAME_STATE_VERSION,
+    seed: dailyRunSeed(puzzle.date, puzzle.versionId, puzzle.candidate),
+    rngState: puzzle.rubbleSeed,
+    turn: 0,
+    grid: puzzle.board.map((row) => row.map((cell) => ({ ...cell }))),
+    hand: puzzle.hands[0].map((piece) => ({ ...piece })),
+    activeTimers: {},
+    score: 0,
+    combo: 0,
+    bestCombo: 0,
+    placementsSinceClear: 0,
+    linesCleared: 0,
+    piecesPlaced: 0,
+    piecesDefused: 0,
+    explosions: 0,
+    rubbleCleared: 0,
+    freezeTurnsRemaining: 0,
+    rewardedFreezeUses: 0,
+    rewardedDefuseUses: 0,
+    undo: null,
+    undoUses: 0,
+    reviveUsed: false,
+    handRefills: 1,
+    daily: {
+      date: puzzle.date,
+      versionId: puzzle.versionId,
+      candidate: puzzle.candidate,
+      practice,
+    },
     status: "playing",
     startedAt: now,
     lastUpdatedAt: now,
@@ -238,7 +279,18 @@ export function placePiece(
   // Consume the used piece; refill if the hand is exhausted.
   let hand = state.hand.filter((piece) => piece.handId !== handId);
   let handRefills = state.handRefills;
-  if (hand.length === 0) {
+  if (hand.length === 0 && state.daily) {
+    // A Daily deals from its fixed list and never touches `rngState` here.
+    const deal = dailyDealFor(state.daily);
+    if (handRefills < deal.length) {
+      hand = deal[handRefills].map((piece) => ({ ...piece }));
+      handRefills += 1;
+      events.push({
+        type: "handRefilled",
+        handIds: hand.map((piece) => piece.handId),
+      });
+    }
+  } else if (hand.length === 0) {
     const refill = generateHand(rngState, {
       refillIndex: handRefills,
       turn: turnNumber + 1,
@@ -278,8 +330,14 @@ export function placePiece(
     lastUpdatedAt: now,
   };
 
-  // Check whether any current hand piece can fit.
-  if (isGameOver(nextState.grid, nextState.hand)) {
+  // Check whether any current hand piece can fit. A Daily also ends once
+  // every piece is placed, and says so with its own event.
+  if (state.daily) {
+    if (nextState.hand.length === 0 || isGameOver(nextState.grid, nextState.hand)) {
+      nextState.status = "gameOver";
+      events.push({ type: "dailyFinished", allPlaced: nextState.hand.length === 0 });
+    }
+  } else if (isGameOver(nextState.grid, nextState.hand)) {
     nextState.status = "gameOver";
     events.push({ type: "gameOver" });
   }
@@ -292,7 +350,7 @@ export function placePiece(
 export function activateFreeze(state: GameState, now: number): TurnResult {
   if (
     state.status !== "playing" ||
-    state.rewardedFreezeUses >= MAX_REWARDED_FREEZES_PER_RUN ||
+    state.rewardedFreezeUses >= freezeLimit(state) ||
     state.freezeTurnsRemaining > 0 ||
     Object.keys(state.activeTimers).length === 0
   ) {
@@ -320,7 +378,7 @@ export function applyRewardedDefuse(state: GameState, now: number): TurnResult {
   const timers = Object.values(state.activeTimers);
   if (
     state.status !== "playing" ||
-    state.rewardedDefuseUses >= MAX_REWARDED_DEFUSES_PER_RUN ||
+    state.rewardedDefuseUses >= defuseLimit(state) ||
     timers.length === 0
   ) {
     return reject(state);
@@ -360,11 +418,7 @@ export function applyRewardedDefuse(state: GameState, now: number): TurnResult {
  *  not live, there is nothing to undo, or no undos are left. A paid undo must
  *  only be applied after its reward is earned. */
 export function undoLastMove(state: GameState, now: number): TurnResult {
-  if (
-    state.status !== "playing" ||
-    state.undo === null ||
-    state.undoUses >= FREE_UNDOS_PER_RUN + MAX_REWARDED_UNDOS_PER_RUN
-  ) {
+  if (state.status !== "playing" || state.undo === null || state.undoUses >= undoLimit(state)) {
     return reject(state);
   }
   const nextState: GameState = {
@@ -384,7 +438,7 @@ export function undoLastMove(state: GameState, now: number): TurnResult {
  *  (BUILD_SPEC.md §6.15). A failed or cancelled reward must simply never
  *  call this — rejected calls return the input state untouched. */
 export function applyRevive(state: GameState, now: number): TurnResult {
-  if (state.status !== "gameOver" || state.reviveUsed) {
+  if (state.status !== "gameOver" || state.reviveUsed || state.daily) {
     return reject(state);
   }
 
