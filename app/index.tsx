@@ -31,9 +31,10 @@ export default function HomeScreen() {
   // A new run asked for while a Daily try is held starts once the normal run
   // is back in the session, so the run it replaces is settled as before.
   const [newRunPending, setNewRunPending] = useState(false);
+  const newRunStartedRef = useRef(false);
   useEffect(() => {
-    if (newRunPending && loadedRun === "normal") {
-      setNewRunPending(false);
+    if (newRunPending && loadedRun === "normal" && !newRunStartedRef.current) {
+      newRunStartedRef.current = true;
       startNewRun();
       router.replace("/game");
     }
