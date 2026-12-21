@@ -107,3 +107,24 @@ describe("the saved Daily record", () => {
     ]);
   });
 });
+
+describe("the saved date guard", () => {
+  it("round-trips", () => {
+    const guard = {
+      latestDate: "2026-12-22",
+      lastWallMs: 1_797_900_000_000,
+      lastUptimeMs: 3_600_000,
+      confirmed: { netMs: 1_797_900_000_000, uptimeMs: 3_600_000 },
+    };
+    expect(parseDaily(JSON.stringify({ ...defaultDaily(), guard })).guard).toEqual(guard);
+  });
+
+  it("starts again when damaged, keeping the rest", () => {
+    const parsed = parseDaily(
+      JSON.stringify({ ...defaultDaily(), reminder: "on", guard: { latestDate: "soon" } }),
+    );
+    expect(parsed.guard).toEqual(defaultDaily().guard);
+    expect(parsed.guard.latestDate).toBeNull();
+    expect(parsed.reminder).toBe("on");
+  });
+});

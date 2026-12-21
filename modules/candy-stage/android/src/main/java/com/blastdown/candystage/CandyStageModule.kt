@@ -1,5 +1,6 @@
 package com.blastdown.candystage
 
+import android.os.SystemClock
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
@@ -34,6 +35,11 @@ class CandyStageModule : Module() {
       Pictures.prepare(context)
       Pictures.state
     }
+
+    // Milliseconds since the phone was switched on, counting deep sleep. The
+    // clock setting does not change it, so the Daily can tell a changed clock
+    // from time that really passed.
+    Function("uptimeMs") { SystemClock.elapsedRealtime().toDouble() }
 
     View(CandyStageView::class) {
       Prop("session") { view: CandyStageView, session: Int -> view.keepOnly(session) }

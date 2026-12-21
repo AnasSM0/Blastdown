@@ -70,3 +70,19 @@ export const STREAK_MILESTONES = [7, 30, 100] as const;
 
 /** Daily results older than this many days before the newest are dropped. */
 export const DAILY_RESULT_KEEP_DAYS = 60;
+
+/** How far the phone's clock may run ahead of the time since it was switched
+ *  on, between two readings, before the date is in doubt. */
+export const DAILY_CLOCK_TOLERANCE_MS = 10 * 60_000;
+
+/** How long the time check may take before it is given up, silently. */
+export const DAILY_TIME_CHECK_TIMEOUT_MS = 4_000;
+
+/** The public time source: a HEAD request whose answer's Date header is read.
+ *  Google's connectivity check page, which Android phones already ask; it
+ *  answers with no body. Nothing about the player is sent. */
+export const DAILY_TIME_SOURCE_URL = "https://www.google.com/generate_204";
+
+/** After a successful time check, no other is made for this long while the
+ *  phone stays switched on: the time since then is counted on the phone. */
+export const DAILY_TIME_CHECK_INTERVAL_MS = 30 * 60_000;

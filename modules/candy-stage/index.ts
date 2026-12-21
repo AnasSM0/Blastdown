@@ -18,7 +18,9 @@ export type CandyStageNativeProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-const stage = requireOptionalNativeModule<{ state?: () => number }>("CandyStage");
+const stage = requireOptionalNativeModule<{ state?: () => number; uptimeMs?: () => number }>(
+  "CandyStage",
+);
 
 /** Our own Android view that draws effects on one canvas. Null where a build
  *  does not have it: iOS, web, tests and older development clients. */
@@ -39,4 +41,15 @@ export function candyStageState(): CandyStageState {
   }
   const state = stage.state();
   return state > 0 ? "ready" : state < 0 ? "failed" : "loading";
+}
+
+/** Milliseconds since the phone was switched on, which changing the clock does
+ *  not move. Null where the build does not have it: iOS, web, tests and older
+ *  development clients. */
+export function uptimeMs(): number | null {
+  if (!stage || typeof stage.uptimeMs !== "function") {
+    return null;
+  }
+  const value = stage.uptimeMs();
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }

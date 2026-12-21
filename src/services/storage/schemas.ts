@@ -8,6 +8,7 @@ import {
 import { DAILY_RESULT_KEEP_DAYS, dailyVersionById } from "../../config/daily";
 import { BOARD_SIZE } from "../../domain/board";
 import { daysBetween, isDailyDate, type DailyDate } from "../../domain/daily/dailyDate";
+import { EMPTY_GUARD, type GuardState } from "../../domain/daily/dateGuard";
 import { EMPTY_STREAK, type StreakState } from "../../domain/daily/streak";
 import { GAME_STATE_VERSION } from "../../domain/game";
 import type { DailyRun, GameState } from "../../domain/gameTypes";
@@ -649,8 +650,8 @@ export type PersistedDaily = {
   schemaVersion: 1;
   results: Record<DailyDate, DailyResult>;
   streak: StreakState;
-  /** What the date guard needs; given its shape by the guard itself. */
-  guard: Readonly<Record<string, unknown>>;
+  /** What the date guard needs. */
+  guard: GuardState;
   reminder: ReminderChoice;
 };
 
@@ -661,7 +662,7 @@ export function defaultDaily(): PersistedDaily {
     schemaVersion: DAILY_SCHEMA_VERSION,
     results: {},
     streak: EMPTY_STREAK,
-    guard: {},
+    guard: EMPTY_GUARD,
     reminder: "unasked",
   };
 }
@@ -719,6 +720,32 @@ function parseStreak(value: unknown): StreakState {
   };
 }
 
+function isFiniteOrNull(value: unknown): value is number | null {
+  return value === null || isFiniteNumber(value);
+}
+
+function parseGuard(value: unknown): GuardState {
+  if (
+    !isRecord(value) ||
+    !isDateOrNull(value.latestDate) ||
+    !isFiniteOrNull(value.lastWallMs) ||
+    !isFiniteOrNull(value.lastUptimeMs)
+  ) {
+    return EMPTY_GUARD;
+  }
+  const confirmed = value.confirmed;
+  const parsedConfirmed =
+    isRecord(confirmed) && isFiniteNumber(confirmed.netMs) && isFiniteNumber(confirmed.uptimeMs)
+      ? { netMs: confirmed.netMs, uptimeMs: confirmed.uptimeMs }
+      : null;
+  return {
+    latestDate: value.latestDate,
+    lastWallMs: value.lastWallMs,
+    lastUptimeMs: value.lastUptimeMs,
+    confirmed: parsedConfirmed,
+  };
+}
+
 /** Parse the Daily record. Anything missing or damaged falls back field by
  *  field: a damaged result is dropped alone, a damaged streak starts again,
  *  and an unreadable record is a fresh one. */
@@ -741,7 +768,7 @@ export function parseDaily(raw: string | null): PersistedDaily {
     schemaVersion: DAILY_SCHEMA_VERSION,
     results,
     streak: parseStreak(value.streak),
-    guard: isRecord(value.guard) ? value.guard : base.guard,
+    guard: parseGuard(value.guard),
     reminder:
       value.reminder === "on" || value.reminder === "off" || value.reminder === "unasked"
         ? value.reminder
