@@ -2567,3 +2567,61 @@ sideways while counting up (Lilita One's digits differ in width); paid Undo
 through an ad; Defuse; the first half second after an Undo tap; results and
 settings on a small screen; sounds after an undo and the damaged-copy save,
 which are proven by automated tests only; iOS.
+
+## 2026-12-21 — Owner asks for drag guidance after playing build 26
+
+The owner played build 26 and said the game plays well, with one problem: a
+dragged block "is constantly waving around and doesnt lock on to the grid", and
+asked for a haptic and a guide while hovering. What the code did then: the held
+block tilted with finger speed, over the grid too; the grid showed no landing
+mark during a drag; nothing ticked while hovering.
+
+The owner chose:
+
+- **Upright over the grid.** The held block may lean a little on its way from
+  the shelf and stands straight once it is over the grid.
+- **A landing shadow and a clear glow.** The grid shows a see-through copy of
+  the block in the exact cells it will land in, in the block's colour. Rows and
+  columns that would clear light up. A spot where the block does not fit shows
+  no landing; the held block fades and gets a dashed edge, as before.
+- **Smooth block, snapping shadow.** The held block follows the finger smoothly;
+  only the landing jumps from cell to cell.
+- **A light tick on each new spot where the block fits.** It obeys the Haptics
+  switch and makes no sound.
+
+No rule changed: where a block may land, and which cell a finger position maps
+to, are as before.
+
+**Decisions made while building**, which the owner can change:
+
+- The tick is the same strength as the pick-up tick, and ticks closer together
+  than 45 ms are dropped, so a fast sweep does not buzz without pause.
+- The tutorial ticks and shows the landing too.
+- The landing is a 45% fill of the block's colour with a full-colour edge. The
+  same look is now used when a block is placed by tapping.
+- Over the grid the held block is drawn slightly see-through (80%) and loses
+  its dark drop shadow, which read as a second, wrong landing.
+- The block lands in the cell under the point of release. If a very fast
+  release ends in a different cell from the last one shown, it lands in the
+  release cell.
+
+**What was checked, and how.** Automated tests: 177 suites, 1,496 tests pass;
+type check and lint clean. On the Android emulator with build 28: the held block
+is upright and smooth over the grid; the landing reads at a glance with the
+block half a cell off sideways and up, for amber, purple and blue pieces; a
+clearing spot shows the lane glow and the landing apart; a spot that does not
+fit shows no landing; the block drops into the shown cells; the tutorial shows
+the same. The tick was counted from the emulator's vibration record on build
+27: one per new fitting spot, none on a taken cell or on small moves inside a
+cell.
+
+The first version (build 27) drew the landing as a thin outline with a faint
+tint that the held block hid. That was caught in review of the screenshots and
+changed before the owner saw it.
+
+Not checked: how the tick feels, which an emulator cannot show; any of it on a
+real phone; the tick with Haptics off on a device (automated test only); a blue
+block on a clearing spot in build 28, where landing and lane glow are closest
+in colour; a drag interrupted by a call or the notification shade (automated
+test only). One automated test failed once during the build and passed in every
+run since; its cause is not known.
