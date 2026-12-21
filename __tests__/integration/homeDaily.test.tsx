@@ -134,6 +134,36 @@ describe("Home with the Daily card", () => {
     expect(harness.analytics.count("run_start")).toBe(1);
   });
 
+  it("NEW GAME over a saved normal run, with a Daily try held, settles the saved run first", async () => {
+    const harness = makeHarness();
+    const { view, ref } = await renderHome(harness);
+    await waitFor(() => expect(view.getByTestId("daily-play")).toBeTruthy());
+    await act(async () => {
+      ref.session!.startNewRun();
+    });
+    await act(async () => {
+      const move = firstFit(ref.session!);
+      ref.session!.controller.place(move.handId, move);
+    });
+    await act(async () => {
+      await ref.session!.flushActiveRun();
+    });
+    await act(async () => {
+      await ref.session!.openDaily();
+    });
+    await waitFor(() => expect(view.getByTestId("play-button")).toBeTruthy());
+    await act(async () => {
+      await fireEvent.press(view.getByTestId("play-button"));
+    });
+    await act(async () => {
+      await fireEvent.press(view.getByTestId("new-game-confirm-button"));
+    });
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/game"));
+    expect(harness.analytics.count("run_end")).toBe(1);
+    expect(ref.session?.loaded).toBe("normal");
+    expect(ref.session?.controller.state.piecesPlaced).toBe(0);
+  });
+
   it("the restore button shows the streak restore ad", async () => {
     const ads = createMockAdService({ rewarded: { rewarded_streak_restore: "earned" } });
     const harness = makeHarness({ ads });

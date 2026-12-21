@@ -12,8 +12,15 @@ import { useProfile } from "../src/state/ProfileProvider";
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { hydrated, canContinue, startNewRun, openNormal, openDaily, openPractice } =
-    useGameSession();
+  const {
+    hydrated,
+    canContinue,
+    loaded: loadedRun,
+    startNewRun,
+    openNormal,
+    openDaily,
+    openPractice,
+  } = useGameSession();
   const daily = useOptionalDaily();
   const { profile, loaded } = useProfile();
   const reducedMotion = useEffectiveReducedMotion();
@@ -21,6 +28,16 @@ export default function HomeScreen() {
   // Route replacement is asynchronous. This synchronous latch closes the gap
   // in which a second tap could start and persist a second session.
   const gameTransitionRef = useRef(false);
+  // A new run asked for while a Daily try is held starts once the normal run
+  // is back in the session, so the run it replaces is settled as before.
+  const [newRunPending, setNewRunPending] = useState(false);
+  useEffect(() => {
+    if (newRunPending && loadedRun === "normal") {
+      setNewRunPending(false);
+      startNewRun();
+      router.replace("/game");
+    }
+  }, [loadedRun, newRunPending, router, startNewRun]);
 
   // First run only: once the profile has loaded and shows the tutorial has
   // never been completed, send the player to it automatically. Guarded so it
@@ -39,16 +56,24 @@ export default function HomeScreen() {
         return;
       }
       gameTransitionRef.current = true;
-      void (async () => {
-        // A Daily try held in the game is saved to its own slot first.
-        await openNormal();
+      if (loadedRun === "normal") {
         if (mode === "new") {
           startNewRun();
         }
         router.replace("/game");
+        return;
+      }
+      void (async () => {
+        // A Daily try held in the game is saved to its own slot first.
+        await openNormal();
+        if (mode === "new") {
+          setNewRunPending(true);
+        } else {
+          router.replace("/game");
+        }
       })();
     },
-    [canContinue, hydrated, openNormal, router, startNewRun],
+    [canContinue, hydrated, loadedRun, openNormal, router, startNewRun],
   );
 
   const openDailyGame = useCallback(
