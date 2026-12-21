@@ -20,8 +20,8 @@ function eventTypes(events: GameEvent[]): string[] {
 
 function basicHand(): GameState["hand"] {
   return [
-    { handId: "h1", shapeId: "line3h", colorId: "cyan" },
-    { handId: "h2", shapeId: "single", colorId: "amber" },
+    { handId: "h1", shapeId: "line3h", colorId: "cyan", live: true },
+    { handId: "h2", shapeId: "single", colorId: "amber", live: true },
   ];
 }
 
@@ -91,6 +91,7 @@ describe("timer decrement", () => {
           remainingTurns: 5,
           placedOnTurn: 1,
           colorId: "purple",
+          core: { row: 7, column: 0 },
         },
       },
     });
@@ -120,6 +121,7 @@ describe("timer decrement", () => {
           remainingTurns: 5,
           placedOnTurn: 1,
           colorId: "purple",
+          core: { row: 7, column: 0 },
         },
       },
     });
@@ -147,6 +149,7 @@ describe("timer decrement", () => {
           remainingTurns: 5,
           placedOnTurn: 1,
           colorId: "purple",
+          core: { row: 7, column: 0 },
         },
       },
     });
@@ -171,6 +174,7 @@ describe("timer decrement", () => {
             remainingTurns: remaining,
             placedOnTurn: 1,
             colorId: "purple",
+            core: { row: 7, column: 0 },
           },
         },
       });
@@ -207,8 +211,8 @@ describe("partial clear and defuse", () => {
     return craftState({
       grid,
       hand: [
-        { handId: "filler", shapeId: "single", colorId: "amber" },
-        { handId: "spare", shapeId: "single", colorId: "amber" },
+        { handId: "filler", shapeId: "single", colorId: "amber", live: true },
+        { handId: "spare", shapeId: "single", colorId: "amber", live: true },
       ],
       activeTimers: {
         victim: {
@@ -217,6 +221,7 @@ describe("partial clear and defuse", () => {
           remainingTurns: remaining,
           placedOnTurn: 1,
           colorId: "purple",
+          core: { row: 6, column: 0 },
         },
       },
     });
@@ -250,8 +255,8 @@ describe("partial clear and defuse", () => {
     const state = craftState({
       grid,
       hand: [
-        { handId: "filler", shapeId: "single", colorId: "amber" },
-        { handId: "spare", shapeId: "single", colorId: "amber" },
+        { handId: "filler", shapeId: "single", colorId: "amber", live: true },
+        { handId: "spare", shapeId: "single", colorId: "amber", live: true },
       ],
       activeTimers: {
         victim: {
@@ -260,6 +265,7 @@ describe("partial clear and defuse", () => {
           remainingTurns: 5,
           placedOnTurn: 1,
           colorId: "purple",
+          core: { row: 7, column: 0 },
         },
       },
     });
@@ -297,8 +303,8 @@ describe("partial clear and defuse", () => {
     const state = craftState({
       grid,
       hand: [
-        { handId: "filler", shapeId: "single", colorId: "amber" },
-        { handId: "spare", shapeId: "single", colorId: "amber" },
+        { handId: "filler", shapeId: "single", colorId: "amber", live: true },
+        { handId: "spare", shapeId: "single", colorId: "amber", live: true },
       ],
       activeTimers: {
         victim: {
@@ -307,6 +313,7 @@ describe("partial clear and defuse", () => {
           remainingTurns: 1,
           placedOnTurn: 1,
           colorId: "purple",
+          core: { row: 7, column: 0 },
         },
       },
     });
@@ -336,8 +343,8 @@ describe("partial clear and defuse", () => {
     const state = craftState({
       grid,
       hand: [
-        { handId: "filler", shapeId: "single", colorId: "amber" },
-        { handId: "spare", shapeId: "single", colorId: "amber" },
+        { handId: "filler", shapeId: "single", colorId: "amber", live: true },
+        { handId: "spare", shapeId: "single", colorId: "amber", live: true },
       ],
     });
 

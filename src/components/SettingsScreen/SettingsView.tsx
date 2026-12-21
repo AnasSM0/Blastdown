@@ -65,7 +65,6 @@ export function SettingsView({
           </PressableFeedback>
           <View style={styles.titleGroup}>
             <Text style={styles.title}>SETTINGS</Text>
-            <View style={styles.titleRail} />
           </View>
           <View style={styles.backSpacer} />
         </View>
@@ -82,8 +81,8 @@ export function SettingsView({
                     onValueChange={(value) => onToggle(row.key, value)}
                     accessibilityLabel={row.label}
                     testID={`setting-${row.key}`}
-                    trackColor={{ false: colors.outlineVariant, true: `${colors.cyanBlock}80` }}
-                    thumbColor={valueFor(row.key) ? colors.cyanBlock : colors.onSurfaceVariant}
+                    trackColor={{ false: colors.outlineVariant, true: `${colors.accent}80` }}
+                    thumbColor={valueFor(row.key) ? colors.accent : colors.onSurfaceVariant}
                   />
                 </View>
                 {index < ROWS.length - 1 ? <View style={styles.divider} /> : null}
@@ -162,7 +161,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
-    backgroundColor: `${colors.surfaceBg}CC`,
+    backgroundColor: colors.surfaceBg,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -180,15 +179,10 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   title: {
-    ...typography.labelCaps,
-    fontSize: 18,
-    letterSpacing: 3,
+    ...typography.title,
+    fontSize: 26,
+    lineHeight: 32,
     color: colors.onSurface,
-  },
-  titleRail: {
-    width: 36,
-    height: 1,
-    backgroundColor: colors.cyanBlock,
   },
   section: {
     gap: spacing.sm,
@@ -196,12 +190,11 @@ const styles = StyleSheet.create({
   sectionLabel: {
     ...typography.labelCaps,
     paddingHorizontal: spacing.xs,
-    fontSize: 9,
-    letterSpacing: 1.8,
+    letterSpacing: 1,
     color: colors.onSurfaceVariant,
   },
   card: {
-    backgroundColor: `${colors.surfaceBg}E6`,
+    backgroundColor: colors.surfaceBg,
     borderColor: colors.outlineVariant,
     borderWidth: 1,
     borderRadius: radius.panel,

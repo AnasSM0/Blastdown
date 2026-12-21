@@ -77,6 +77,9 @@ export type DefuseEffect = {
    *  actually defused instead of on the cleared lines' midpoint. Empty when no
    *  pre-turn grid was supplied (the caller then falls back to the clear). */
   cells: CellPosition[];
+  /** A clear saved the piece on the last turn of its fuse. Never set for the
+   *  rewarded Defuse button. */
+  save: boolean;
 };
 
 /** Effects that are NOT produced by a placement turn. The rewarded defuse and
@@ -98,6 +101,19 @@ export type ClearTiming = Readonly<{
   recoveryEndMs: number;
 }>;
 
+/** One piece of a broken block, flying out of a cleared cell. */
+export type ClearShard = Readonly<{
+  key: string;
+  cell: CellPosition;
+  angle: number;
+  distanceCells: number;
+  /** Edge length as a part of one cell. */
+  sizeRatio: number;
+  delayMs: number;
+  /** Colour of the block it came from; null for rubble. */
+  colorId: string | null;
+}>;
+
 /** Renderer-independent line-clear presentation derived only from the
  * committed `linesCleared` event. Identity and session generation wrap this
  * contract in `LiveEffect`; renderers never invent either value. */
@@ -112,6 +128,8 @@ export type ClearPresentation = Readonly<{
   tier: ClearTier;
   bloomIntensity: number;
   timing: ClearTiming;
+  /** Empty under reduced motion. */
+  shards: readonly ClearShard[];
 }>;
 
 export type BoardImpulse = Readonly<{
@@ -302,10 +320,18 @@ export function sweepDelaysFor(
 const REDUCED_MS = 120;
 const REDUCED_CLEAR_MS = 180;
 const DEFUSE_MS = 340;
+export const SAVE_MS = 500;
 const CUE_MS = 400;
 const CUE_REDUCED_MS = 140;
 
+/** How far behind the first cell each next cell along a line breaks. */
+export const CLEAR_STEP_MS = 8;
+export const CLEAR_STEP_CAP_MS = 56;
+
 type ClearProfile = Readonly<{
+  shardCount: number;
+  shardTravelCells: number;
+  shardSizeRatio: number;
   bloomIntensity: number;
   impulsePx: number;
   impulseDurationMs: number;
@@ -316,32 +342,45 @@ type ClearProfile = Readonly<{
 
 const CLEAR_PROFILES: Record<ClearTier, ClearProfile> = {
   1: {
+    shardCount: 24,
+    shardTravelCells: 0.9,
+    shardSizeRatio: 0.22,
     bloomIntensity: 0.46,
-    impulsePx: 0,
-    impulseDurationMs: 0,
+    impulsePx: 1.5,
+    impulseDurationMs: 120,
     sweepEndMs: 280,
     releaseEndMs: 440,
     recoveryEndMs: 450,
   },
   2: {
+    shardCount: 32,
+    shardTravelCells: 1.2,
+    shardSizeRatio: 0.26,
     bloomIntensity: 0.64,
-    impulsePx: 2,
-    impulseDurationMs: 150,
+    impulsePx: 3,
+    impulseDurationMs: 170,
     sweepEndMs: 310,
     releaseEndMs: 500,
     recoveryEndMs: 560,
   },
   3: {
+    shardCount: MAX_BOARD_PARTICLES,
+    shardTravelCells: 1.5,
+    shardSizeRatio: 0.3,
     bloomIntensity: 0.82,
-    impulsePx: 4,
+    impulsePx: 5,
     impulseDurationMs: 250,
     sweepEndMs: 340,
     releaseEndMs: 580,
     recoveryEndMs: 680,
   },
   4: {
+    shardCount: MAX_BOARD_PARTICLES,
+    shardTravelCells: 1.8,
+    shardSizeRatio: 0.34,
     bloomIntensity: 1,
-    impulsePx: 6,
+    // Stays below the weakest explosion (8 px).
+    impulsePx: 7,
     impulseDurationMs: 350,
     sweepEndMs: 400,
     releaseEndMs: 720,
@@ -477,10 +516,69 @@ function clearTier(lineCount: number): ClearTier {
   return 1;
 }
 
+/** `count` items spread evenly over the whole list, repeating when the list is
+ *  shorter. A smaller particle budget thins an effect out instead of cutting
+ *  off its end. */
+export function spreadPick<T>(items: readonly T[], count: number): T[] {
+  if (items.length === 0) {
+    return [];
+  }
+  return Array.from(
+    { length: count },
+    (_, index) => items[spreadIndex(index, items.length, count)],
+  );
+}
+
+function spreadIndex(index: number, length: number, count: number): number {
+  return Math.floor((index * length) / count);
+}
+
+function shardsFor(
+  rows: readonly number[],
+  columns: readonly number[],
+  cells: readonly CellPosition[],
+  profile: ClearProfile,
+  { previousGrid, placedColorId }: EffectPlanContext,
+): ClearShard[] {
+  const delays = sweepDelaysFor(rows, columns, CLEAR_STEP_MS, CLEAR_STEP_CAP_MS);
+  const perCell = new Map<string, number>();
+  const picked = spreadPick(cells, profile.shardCount);
+  for (const cell of picked) {
+    perCell.set(cellKey(cell), (perCell.get(cellKey(cell)) ?? 0) + 1);
+  }
+  const made = new Map<string, number>();
+  return picked.map((cell) => {
+    const id = cellKey(cell);
+    const index = made.get(id) ?? 0;
+    made.set(id, index + 1);
+    const seed = presentationSeed(`shard:${id}:${index}`);
+    const before = previousGrid?.[cell.row]?.[cell.column];
+    // Shards of one cell share the circle between them, so they never fly off
+    // as one clump; the seed only loosens the pattern.
+    const slice = (Math.PI * 2) / (perCell.get(id) ?? 1);
+    return {
+      key: `${id}:${index}`,
+      cell,
+      angle: slice * (index + unitFromSeed(seed, "angle")),
+      distanceCells: profile.shardTravelCells * (0.6 + 0.4 * unitFromSeed(seed, "distance")),
+      sizeRatio: profile.shardSizeRatio,
+      delayMs: delays.get(id) ?? 0,
+      // Empty before the turn means the block just placed filled it.
+      colorId:
+        before === undefined || before.kind === "empty"
+          ? (placedColorId ?? null)
+          : before.kind === "rubble"
+            ? null
+            : before.colorId,
+    };
+  });
+}
+
 function clearPresentation(
   rows: number[],
   columns: number[],
   reducedMotion: boolean,
+  context: EffectPlanContext,
 ): ClearPresentation | null {
   const lineCount = rows.length + columns.length;
   if (lineCount === 0) {
@@ -507,15 +605,17 @@ function clearPresentation(
         releaseEndMs: profile.releaseEndMs,
         recoveryEndMs: profile.recoveryEndMs,
       };
+  const cells = clearedCellsFor(rows, columns, BOARD_SIZE);
   return {
     rows: [...rows],
     columns: [...columns],
-    cells: clearedCellsFor(rows, columns, BOARD_SIZE),
+    cells,
     intersections: intersectionsFor(rows, columns),
     lineCount,
     tier,
     bloomIntensity: profile.bloomIntensity,
     timing,
+    shards: reducedMotion ? [] : shardsFor(rows, columns, cells, profile, context),
   };
 }
 
@@ -524,6 +624,9 @@ export type EffectPlanContext = {
   /** The grid as it stood BEFORE this turn resolved, used to locate a defused
    *  piece's cells (the `pieceDefused` event carries no footprint). */
   previousGrid?: Grid;
+  /** Colour of the piece just placed. It is in neither the event nor the
+   *  previous grid, and its cells can break on the turn it lands. */
+  placedColorId?: string;
 };
 
 function emptyPlan(): EffectPlan {
@@ -566,6 +669,8 @@ export function buildEffectPlan(
   let score = 0;
   let combo: number | null = null;
 
+  const placed = events.find((event) => event.type === "piecePlaced");
+
   for (const event of events) {
     switch (event.type) {
       case "linesCleared":
@@ -579,7 +684,15 @@ export function buildEffectPlan(
           // The piece is already gone from the post-turn grid, so its footprint
           // is read from the pre-turn one. Without it the effect has no target
           // and the layer falls back to the cleared lines.
-          cells: context.previousGrid ? cellsOfPiece(context.previousGrid, event.pieceId) : [],
+          // A piece defused on the turn it was placed is not there yet, so its
+          // own placement says where it is.
+          cells:
+            event.pieceId === placed?.pieceId
+              ? uniqueCells(placed.cells)
+              : context.previousGrid
+                ? cellsOfPiece(context.previousGrid, event.pieceId)
+                : [],
+          save: event.remainingTurns === 1,
         });
         break;
       case "explosionStarted": {
@@ -613,7 +726,7 @@ export function buildEffectPlan(
     }
   }
 
-  const clear = clearPresentation(rows, columns, reducedMotion);
+  const clear = clearPresentation(rows, columns, reducedMotion, context);
   const explosion = buildExplosionPresentation(explosions, reducedMotion);
   const clearedCells = clear ? [...clear.cells] : [];
 
@@ -641,7 +754,11 @@ export function buildEffectPlan(
       );
     } else {
       durationMs = clear?.timing.recoveryEndMs ?? (defuses.length > 0 ? DEFUSE_MS : 0);
-      durationMs = Math.max(durationMs, explosion?.timing.recoveryEndMs ?? 0);
+      durationMs = Math.max(
+        durationMs,
+        explosion?.timing.recoveryEndMs ?? 0,
+        defuses.some((defuse) => defuse.save) ? SAVE_MS : 0,
+      );
     }
   }
 
@@ -659,13 +776,11 @@ export function buildEffectPlan(
     };
   } else if (clear && !reducedMotion) {
     const profile = CLEAR_PROFILES[clear.tier];
-    if (profile.impulsePx > 0) {
-      boardImpulse = {
-        source: "clear",
-        amplitudePx: profile.impulsePx,
-        durationMs: profile.impulseDurationMs,
-      };
-    }
+    boardImpulse = {
+      source: "clear",
+      amplitudePx: profile.impulsePx,
+      durationMs: profile.impulseDurationMs,
+    };
   }
 
   return {
@@ -704,7 +819,7 @@ export function buildCuePlan(
   if (kind === "revive") {
     plan.reviveCells = [...cells].slice(0, MAX_REVIVE_CELLS);
   } else {
-    plan.defuses = [{ pieceId: "", bonus: 0, cells: [...cells] }];
+    plan.defuses = [{ pieceId: "", bonus: 0, cells: [...cells], save: false }];
   }
   return plan;
 }

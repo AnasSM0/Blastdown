@@ -17,7 +17,7 @@ function playingRun(): GameState {
     ...createInitialGameState("cues-seed", NOW),
     status: "playing",
     grid,
-    hand: [{ handId: "h-square", shapeId: "square2x2", colorId: "purple" }],
+    hand: [{ handId: "h-square", shapeId: "square2x2", colorId: "purple", live: true }],
   };
 }
 

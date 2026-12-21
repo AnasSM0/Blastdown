@@ -121,9 +121,25 @@ const config: ExpoConfig = {
         enableBackgroundPlayback: false,
       },
     ],
-    "expo-font",
+    [
+      "expo-font",
+      // Built in, not loaded at start: the first screen is measured before a
+      // loaded font arrives, and its labels then lose their last word.
+      {
+        fonts: [
+          "./node_modules/@expo-google-fonts/lilita-one/400Regular/LilitaOne_400Regular.ttf",
+          "./node_modules/@expo-google-fonts/nunito/700Bold/Nunito_700Bold.ttf",
+          "./node_modules/@expo-google-fonts/nunito/800ExtraBold/Nunito_800ExtraBold.ttf",
+        ],
+      },
+    ],
     "expo-status-bar",
-    "expo-splash-screen",
+    [
+      "expo-splash-screen",
+      // The plugin removes its default picture once it is configured, and the
+      // Android build then fails without one, so colour and picture go together.
+      { backgroundColor: "#2B3BB5", image: "./assets/blocks/amber.png", imageWidth: 56 },
+    ],
     ["react-native-google-mobile-ads", adMobPluginConfig],
   ],
   extra: {

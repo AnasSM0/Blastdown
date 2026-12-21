@@ -1,6 +1,6 @@
 import { Animated, StyleSheet, Text, View } from "react-native";
 
-import { colors, neonGlow, radius, spacing, typography } from "../../ui/theme";
+import { colors, radius, spacing, typography } from "../../ui/theme";
 import { useAppearAnimation } from "../../hooks/useAppearAnimation";
 import { PressableFeedback } from "../PressableFeedback";
 
@@ -30,10 +30,8 @@ export function GameOverOverlay({
       accessible
     >
       <Animated.View key={appear.key} style={[styles.panel, appear.style]}>
-        <Text style={typography.labelCaps}>RUN OVER</Text>
-        <Text style={[styles.score, neonGlow(colors.scoreOrange, "low")]}>
-          {score.toLocaleString("en-US")}
-        </Text>
+        <Text style={styles.title}>RUN OVER</Text>
+        <Text style={styles.score}>{score.toLocaleString("en-US")}</Text>
         {best !== undefined ? (
           <Text style={styles.best} testID="game-over-best">
             BEST: {best.toLocaleString("en-US")}
@@ -56,13 +54,19 @@ export function GameOverOverlay({
 }
 
 const styles = StyleSheet.create({
+  title: {
+    ...typography.title,
+    fontSize: 24,
+    lineHeight: 30,
+    textAlign: "center",
+  },
   scrim: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: "rgba(5, 5, 5, 0.85)",
+    backgroundColor: colors.scrim,
     alignItems: "center",
     justifyContent: "center",
     zIndex: 10,
@@ -89,13 +93,16 @@ const styles = StyleSheet.create({
   },
   endRun: {
     marginTop: spacing.lg,
-    minHeight: 44,
+    minHeight: 52,
+    alignSelf: "stretch",
     paddingHorizontal: spacing.xl,
+    borderRadius: radius.button,
+    backgroundColor: colors.accent,
     alignItems: "center",
     justifyContent: "center",
   },
   endRunText: {
-    ...typography.labelCaps,
-    color: colors.onSurface,
+    ...typography.buttonText,
+    color: colors.onAccent,
   },
 });

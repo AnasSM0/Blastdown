@@ -24,7 +24,7 @@ export default function TutorialScreen() {
   }, [track]);
 
   const persistCompletion = useCallback(() => {
-    updateProfile((profile) =>
+    void updateProfile((profile) =>
       profile.tutorialCompleted ? profile : { ...profile, tutorialCompleted: true },
     );
     if (router.canGoBack()) {

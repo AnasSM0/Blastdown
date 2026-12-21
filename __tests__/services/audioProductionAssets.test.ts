@@ -78,9 +78,38 @@ function inspectWav(filePath: string): WavInfo {
   };
 }
 
+const AUDIO_DIR = path.resolve(__dirname, "../../assets/audio");
+/** The longest sound the builders may make (`MAX_SECONDS` in art/audio/build_sounds.py). */
+const LONGEST_EFFECT_SECONDS = 1.6;
+
+function packagedFiles(): string[] {
+  return fs.readdirSync(AUDIO_DIR).filter((name) => name !== ".gitkeep");
+}
+
+/** What a player hears: the clip's own level, turned down by its place in the mix. */
+function playedLevelDb(asset: keyof typeof SFX_AUDIO_MANIFEST): number {
+  const definition = SFX_AUDIO_MANIFEST[asset];
+  const info = inspectWav(path.join(AUDIO_DIR, definition.fileName));
+  return info.rmsDb + 20 * Math.log10(definition.defaultVolume);
+}
+
+function licenceRows(): string[][] {
+  return fs
+    .readFileSync(path.resolve(__dirname, "../../assets/licenses/AUDIO_LICENSES.md"), "utf8")
+    .split("\n")
+    .filter((line) => line.startsWith("| `"))
+    .map((line) =>
+      line
+        .split("|")
+        .slice(1, -1)
+        .map((cell) => cell.trim()),
+    );
+}
+
 const expectedCueAssets: Record<SemanticFeedbackCue, keyof typeof SFX_AUDIO_MANIFEST> = {
   uiTap: "button",
   piecePickup: "selection",
+  undoApplied: "selection",
   validPlacement: "placement",
   invalidPlacement: "invalid",
   clearSingle: "lineClear",
@@ -97,6 +126,8 @@ const expectedCueAssets: Record<SemanticFeedbackCue, keyof typeof SFX_AUDIO_MANI
   rubbleCleared: "rubbleClear",
   gameOver: "gameOver",
   newBest: "newBest",
+  bestPassed: "newBest",
+  starReached: "star",
   rewardFailure: "invalid",
 };
 
@@ -112,66 +143,78 @@ describe("production audio manifest", () => {
 
   it("references present, trimmed, phone-appropriate PCM SFX", () => {
     for (const definition of Object.values(SFX_AUDIO_MANIFEST)) {
-      const filePath = path.resolve(__dirname, "../../assets/audio", definition.fileName);
+      const filePath = path.join(AUDIO_DIR, definition.fileName);
       expect(fs.existsSync(filePath)).toBe(true);
       const info = inspectWav(filePath);
       expect(definition.status).toBe("production-candidate");
       expect(info.channels).toBe(1);
       expect(info.sampleRate).toBe(44_100);
       expect(info.durationSeconds).toBeGreaterThanOrEqual(0.045);
-      expect(info.durationSeconds).toBeLessThanOrEqual(0.9);
+      expect(info.durationSeconds).toBeLessThanOrEqual(LONGEST_EFFECT_SECONDS);
+      expect(Math.abs(info.durationSeconds * 1000 - definition.lengthMs)).toBeLessThan(1);
       expect(info.leadingSilenceMs).toBeLessThan(8);
-      expect(info.trailingSilenceMs).toBeLessThan(25);
+      // A soft ending fades below hearing a little before the file stops.
+      expect(info.trailingSilenceMs).toBeLessThan(70);
       expect(info.peakDb).toBeGreaterThanOrEqual(-8);
       expect(info.peakDb).toBeLessThanOrEqual(-1);
     }
   });
 
-  it("ships one bounded seamless 100 BPM gameplay loop", () => {
-    const filePath = path.resolve(
-      __dirname,
-      "../../assets/audio",
-      GAMEPLAY_MUSIC_MANIFEST.fileName,
+  it("makes a bigger clear louder, from one line to four", () => {
+    const levels = (["lineClear", "clearDouble", "clearTriple", "clearOverload"] as const).map(
+      playedLevelDb,
     );
-    const info = inspectWav(filePath);
+    for (let lines = 1; lines < levels.length; lines += 1) {
+      expect(levels[lines]).toBeGreaterThan(levels[lines - 1]);
+    }
+  });
 
-    expect(GAMEPLAY_MUSIC_MANIFEST.bpm).toBe(100);
+  it("makes the fuse at 1 more urgent than the fuse at 2", () => {
+    expect(playedLevelDb("timer1")).toBeGreaterThan(playedLevelDb("timer2"));
+  });
+
+  it("ships the owner's music as one small compressed file", () => {
+    const filePath = path.join(AUDIO_DIR, GAMEPLAY_MUSIC_MANIFEST.fileName);
+    const bytes = fs.readFileSync(filePath);
+
+    expect(GAMEPLAY_MUSIC_MANIFEST.fileName).toBe("music-loop.m4a");
     expect(GAMEPLAY_MUSIC_MANIFEST.status).toBe("production-candidate");
-    expect(info.channels).toBe(2);
-    expect(info.sampleRate).toBe(32_000);
-    expect(info.durationSeconds).toBeCloseTo(19.2, 4);
-    expect(info.peakDb).toBeGreaterThanOrEqual(-12);
-    expect(info.peakDb).toBeLessThanOrEqual(-5);
-    expect(info.rmsDb).toBeLessThan(-14);
-    info.firstSamples.forEach((sample, index) => {
-      expect(Math.abs(sample - info.lastSamples[index])).toBeLessThan(0.025);
-    });
+    expect(bytes.toString("ascii", 4, 8)).toBe("ftyp");
+    expect(bytes.length).toBeLessThan(1_700_000);
   });
 
   it("keeps the complete audio package below four MiB", () => {
-    const totalBytes = fs
-      .readdirSync(path.resolve(__dirname, "../../assets/audio"))
-      .filter((name) => name.endsWith(".wav"))
-      .reduce(
-        (total, name) =>
-          total + fs.statSync(path.resolve(__dirname, "../../assets/audio", name)).size,
-        0,
-      );
+    const totalBytes = packagedFiles().reduce(
+      (total, name) => total + fs.statSync(path.join(AUDIO_DIR, name)).size,
+      0,
+    );
     expect(totalBytes).toBeLessThan(4 * 1024 * 1024);
   });
 
-  it("licenses every packaged asset and keeps legacy Revive out of the production manifest", () => {
-    const licenses = fs.readFileSync(
-      path.resolve(__dirname, "../../assets/licenses/AUDIO_LICENSES.md"),
-      "utf8",
-    );
-    const filenames = [
+  it("packages exactly the files the app plays", () => {
+    const played = [
       ...Object.values(SFX_AUDIO_MANIFEST).map(({ fileName }) => fileName),
       GAMEPLAY_MUSIC_MANIFEST.fileName,
     ];
-    filenames.forEach((fileName) => expect(licenses).toContain(`\`${fileName}\``));
+    expect(packagedFiles().sort()).toEqual([...played].sort());
+  });
+
+  it("records one licence row, with source, creator and licence, for every packaged file", () => {
+    const rows = licenceRows();
+    for (const fileName of packagedFiles()) {
+      const matching = rows.filter(([file]) => file === `\`${fileName}\``);
+      expect(matching).toHaveLength(1);
+      const [, source, creator, licence] = matching[0];
+      expect(source).not.toBe("");
+      expect(creator).not.toBe("");
+      expect(licence).toMatch(/CC0/);
+    }
+    expect(rows).toHaveLength(packagedFiles().length);
+  });
+
+  it("keeps legacy Revive out of the production manifest", () => {
     expect(Object.keys(SFX_AUDIO_MANIFEST)).not.toContain("revive");
-    expect(fs.existsSync(path.resolve(__dirname, "../../assets/audio/revive.wav"))).toBe(false);
+    expect(fs.existsSync(path.join(AUDIO_DIR, "revive.wav"))).toBe(false);
     expect(Object.values(expectedCueAssets)).not.toContain("revive");
     expect(Object.keys(SFX_AUDIO_MANIFEST).some((name) => /bolt/i.test(name))).toBe(false);
   });

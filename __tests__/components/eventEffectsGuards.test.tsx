@@ -91,37 +91,33 @@ describe("PulseRing Android guard", () => {
 
 describe("ComboIndicator", () => {
   it("shows nothing at combo 0 and the multiplier above it", async () => {
-    const none = await render(<ComboIndicator combo={0} />);
+    const none = await render(<ComboIndicator combo={0} movesLeft={2} />);
     expect(none.queryByTestId("combo-indicator")).toBeNull();
 
-    const three = await render(<ComboIndicator combo={3} />);
+    const three = await render(<ComboIndicator combo={3} movesLeft={2} />);
     expect(three.getByText("x3")).toBeTruthy();
-    expect(three.getByLabelText("Combo x3")).toBeTruthy();
+    expect(three.getByLabelText("Combo x3, survives 2 moves without a clear")).toBeTruthy();
   });
 
   it("binds an emphasis transform with motion and none under reduced motion", async () => {
-    const moving = await render(<ComboIndicator combo={2} />);
+    const moving = await render(<ComboIndicator combo={2} movesLeft={2} />);
     expect(flat(moving.getByTestId("combo-indicator")).transform).toBeDefined();
 
-    const reduced = await render(<ComboIndicator combo={2} reducedMotion />);
+    const reduced = await render(<ComboIndicator combo={2} movesLeft={2} reducedMotion />);
     expect(flat(reduced.getByTestId("combo-indicator")).transform).toBeUndefined();
   });
 });
 
 describe("RubbleSurface Android guard", () => {
-  it("never clips the rounded tile — the clip lives on an inner square view", async () => {
-    const result = await render(<RubbleSurface size={40} row={0} column={0} testID="rub" />);
+  it("never clips the rounded tile", async () => {
+    const result = await render(<RubbleSurface size={40} testID="rub" />);
 
-    // The rounded tile carries the corner radius but must not be clipped: rubble
-    // appears on the same turns the board plays its shake transform, and a
-    // rounded clipped view on a hardware layer renders black on Android.
+    // Rubble appears on the same turns the board shakes, and a rounded clipped
+    // view on a hardware layer renders black on Android. The picture brings its
+    // own rounded corners instead.
     const tile = flat(result.getByTestId("rub"));
     expect(tile.borderRadius).toBeGreaterThan(0);
     expect(tile.overflow).not.toBe("hidden");
-
-    // The cracks are still clipped — by a square view inset inside that radius.
-    const clip = flat(result.getByTestId("rub-clip"));
-    expect(clip.overflow).toBe("hidden");
-    expect(clip.borderRadius).toBeUndefined();
+    expect(flat(result.getByTestId("rub-picture")).borderRadius).toBeUndefined();
   });
 });

@@ -22,6 +22,8 @@ export type GameBoardProps = {
   /** Optional fixed content size (mostly for tests); defaults to measuring. */
   boardSize?: number;
   preview?: PlacementPreview | null;
+  /** Colour of the piece `preview` belongs to. */
+  previewColorId?: string;
   onCellPress?: (position: CellPosition) => void;
   /** Reports the currently pressed logical anchor. Null means the press ended
    *  or was cancelled. This is presentation-only; placement remains on press. */
@@ -37,7 +39,7 @@ export type GameBoardProps = {
    *  accent highlight while the confirm card is open. */
   highlightPieceId?: string | null;
   /** Effective reduced-motion (OS combined with the persisted override). When
-   *  omitted, falls back to the OS setting alone. */
+   *  omitted, falls back to the player's own setting. */
   reducedMotion?: boolean;
   /** True while the run's rewarded freeze is active — pauses the countdown and
    *  puts every timer badge into its frozen (icy, static) cue. */

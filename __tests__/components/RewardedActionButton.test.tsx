@@ -35,6 +35,71 @@ function defuseAction(
   };
 }
 
+function undoAction(
+  overrides: Partial<NonNullable<RewardedActionBarProps["undo"]>> = {},
+): NonNullable<RewardedActionBarProps["undo"]> {
+  return {
+    label: "UNDO",
+    glyph: "↶",
+    onPress: jest.fn(),
+    disabled: false,
+    free: true,
+    usesLeft: 3,
+    testID: "undo-button",
+    ...overrides,
+  };
+}
+
+describe("RewardedActionBar with Undo", () => {
+  it("shows Undo as a third equal button, free the first time", async () => {
+    const result = await render(
+      <RewardedActionBar freeze={freezeAction()} defuse={defuseAction()} undo={undoAction()} />,
+    );
+    expect(result.getByText("UNDO")).toBeTruthy();
+    expect(result.getByTestId("undo-button-caption")).toHaveTextContent("FREE");
+    expect(result.queryByTestId("undo-button-reward")).toBeNull();
+    expect(StyleSheet.flatten(result.getByTestId("undo-button").props.style).flex).toBe(1);
+    expect(result.getByLabelText(/undo the last move.*free/i)).toBeTruthy();
+  });
+
+  it("shows the uses left and the ad mark once Undo is no longer free", async () => {
+    const result = await render(
+      <RewardedActionBar
+        freeze={freezeAction()}
+        defuse={defuseAction()}
+        undo={undoAction({ free: false, rewarded: true, usesLeft: 2 })}
+      />,
+    );
+    expect(result.getByTestId("undo-button-caption")).toHaveTextContent("2 LEFT");
+    expect(result.getByTestId("undo-button-reward")).toBeTruthy();
+  });
+
+  it("says plainly why Undo cannot be used", async () => {
+    const result = await render(
+      <RewardedActionBar
+        freeze={freezeAction()}
+        defuse={defuseAction()}
+        undo={undoAction({ disabled: true, unavailable: true, reason: "NO MOVE" })}
+      />,
+    );
+    expect(result.getByTestId("undo-button-caption")).toHaveTextContent("NO MOVE");
+    expect(result.getByTestId("undo-button").props.accessibilityState.disabled).toBe(true);
+  });
+
+  it("calls its handler when pressed", async () => {
+    const onPress = jest.fn();
+    const result = await render(
+      <RewardedActionBar
+        freeze={freezeAction()}
+        defuse={defuseAction()}
+        undo={undoAction({ onPress })}
+      />,
+    );
+    await fireEvent.press(result.getByTestId("undo-button"));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("RewardedActionBar", () => {
   it("renders one dock with both equal-width, accessible action cells", async () => {
     const result = await render(
@@ -42,7 +107,6 @@ describe("RewardedActionBar", () => {
     );
 
     expect(result.getByTestId("rewarded-action-bar")).toBeTruthy();
-    expect(result.getByTestId("power-dock-spine")).toBeTruthy();
     expect(result.getByText("FREEZE")).toBeTruthy();
     expect(result.getByText("DEFUSE")).toBeTruthy();
     expect(result.getByTestId("freeze-button").props.accessibilityRole).toBe("button");
@@ -67,6 +131,48 @@ describe("RewardedActionBar", () => {
     );
     expect(result.getByTestId("freeze-button-caption")).toHaveTextContent("LOCKED");
     expect(result.getByTestId("freeze-button").props.accessibilityState.disabled).toBe(true);
+  });
+
+  it("says why an action cannot be used, in plain words", async () => {
+    const result = await render(
+      <RewardedActionBar
+        freeze={freezeAction({ disabled: true, unavailable: true, reason: "NO FUSE", usesLeft: 3 })}
+        defuse={defuseAction({
+          disabled: true,
+          unavailable: true,
+          reason: "NONE LEFT",
+          usesLeft: 0,
+        })}
+      />,
+    );
+    expect(result.getByTestId("freeze-button-caption")).toHaveTextContent("NO FUSE");
+    expect(result.getByTestId("defuse-button-caption")).toHaveTextContent("NONE LEFT");
+  });
+
+  it("shows how many uses are left while an action can be used", async () => {
+    const result = await render(
+      <RewardedActionBar
+        freeze={freezeAction({ usesLeft: 3 })}
+        defuse={defuseAction({ usesLeft: 1 })}
+      />,
+    );
+    expect(result.getByTestId("freeze-button-caption")).toHaveTextContent("3 LEFT");
+    expect(result.getByTestId("defuse-button-caption")).toHaveTextContent("1 LEFT");
+    expect(result.getByTestId("freeze-button").props.accessibilityLabel).toBe(
+      "Freeze fuses for one move, 3 left",
+    );
+  });
+
+  it("reads FROZEN with the moves left while a freeze is holding", async () => {
+    const result = await render(
+      <RewardedActionBar
+        freeze={freezeAction({ active: true, placementsRemaining: 1, usesLeft: 2 })}
+        defuse={defuseAction()}
+      />,
+    );
+    expect(result.getByText("FROZEN")).toBeTruthy();
+    expect(result.queryByText("FREEZE")).toBeNull();
+    expect(result.getByTestId("freeze-moves-label")).toHaveTextContent("1 MOVE");
   });
 
   it("fires both callbacks while the actions are available", async () => {
@@ -114,7 +220,7 @@ describe("RewardedActionBar", () => {
       />,
     );
     expect(active.getByTestId("freeze-moves-label").props.children).toEqual([2, " ", "MOVES"]);
-    expect(active.getByLabelText("Freeze active, 2 placements left")).toBeTruthy();
+    expect(active.getByLabelText("Fuses frozen, 2 moves left")).toBeTruthy();
 
     const idle = await render(
       <RewardedActionBar freeze={freezeAction()} defuse={defuseAction()} />,

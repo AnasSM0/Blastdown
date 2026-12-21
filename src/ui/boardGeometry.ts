@@ -1,3 +1,4 @@
+import { BOARD_SIZE } from "../domain/board";
 import type { CellPosition } from "../domain/placement";
 import { DRAG_HYSTERESIS_RATIO } from "./pieceInteraction";
 import { spacing } from "./theme";
@@ -10,6 +11,39 @@ export const FRAME_WIDTH = 2;
  *  effects overlay can share it without importing the GameBoard barrel (which
  *  would form a require cycle). Must stay in sync with the board's box model. */
 export const BOARD_CONTENT_INSET = FRAME_WIDTH + spacing.gridGutter;
+
+/** Cell size a board of this outer size has, as `GameBoard` works it out. */
+export function cellSizeForBoard(outerSize: number): number {
+  const contentSize = outerSize - 2 * BOARD_CONTENT_INSET;
+  return (contentSize - (BOARD_SIZE - 1) * spacing.gridGutter) / BOARD_SIZE;
+}
+
+/**
+ * The largest square board that fits `width`, `maxSide` and the height left
+ * after `roomBelow(side)`, the room the controls under a board of that size
+ * need. That room grows with the board (the piece shelf is sized from the
+ * board's cells), so the answer is found by a few passes. Each pass corrects
+ * the last by under a third; an odd number of passes ends on a side that fits.
+ * Returns 0 when nothing fits.
+ */
+export function fitBoardSide(
+  content: { width: number; height: number },
+  roomBelow: (side: number) => number,
+  maxSide: number,
+): number {
+  if (content.width <= 0 || content.height <= 0) {
+    return 0;
+  }
+  const widest = Math.min(content.width, maxSide);
+  let side = widest;
+  for (let pass = 0; pass < 5; pass++) {
+    side = Math.min(widest, content.height - roomBelow(side));
+    if (side <= 0) {
+      return 0;
+    }
+  }
+  return side;
+}
 
 /** Absolute (window-space) geometry of the rendered board's playable content
  *  area, measured at runtime — never hardcoded device pixels. Produced by the

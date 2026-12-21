@@ -30,9 +30,12 @@ describe("game screen vertical slice", () => {
 
     const trayPieces = result.getAllByTestId(/^tray-piece-/);
     expect(trayPieces).toHaveLength(3);
-    const firstHandId = trayPieces[0].props.testID.replace("tray-piece-", "");
+    // Only a fuse piece shows a countdown once it is on the board.
+    const { hand } = createInitialGameState(fixedOptions().seed!, NOW);
+    const fuse = trayPieces[hand.findIndex((piece) => piece.live)];
+    const firstHandId = fuse.props.testID.replace("tray-piece-", "");
 
-    await user.press(trayPieces[0]);
+    await user.press(fuse);
     await user.press(result.getByTestId("cell-0-0"));
 
     // The placed piece consumed a tray slot and the placed cells render.
@@ -49,8 +52,8 @@ describe("game screen vertical slice", () => {
       ...createInitialGameState("crafted", NOW),
       grid,
       hand: [
-        { handId: "h-square", shapeId: "square2x2", colorId: "purple" },
-        { handId: "h-spare", shapeId: "single", colorId: "amber" },
+        { handId: "h-square", shapeId: "square2x2", colorId: "purple", live: true },
+        { handId: "h-spare", shapeId: "single", colorId: "amber", live: true },
       ],
     };
     const user = userEvent.setup();
@@ -83,8 +86,8 @@ describe("game screen vertical slice", () => {
       ...createInitialGameState("crafted-over", NOW),
       grid,
       hand: [
-        { handId: "h-single", shapeId: "single", colorId: "amber" },
-        { handId: "h-square", shapeId: "square2x2", colorId: "purple" },
+        { handId: "h-single", shapeId: "single", colorId: "amber", live: true },
+        { handId: "h-square", shapeId: "square2x2", colorId: "purple", live: true },
       ],
     };
     const user = userEvent.setup();

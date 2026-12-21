@@ -1,49 +1,51 @@
 import { Animated, StyleSheet, Switch, Text, View } from "react-native";
 
-import { colors, neonGlow, radius, spacing, typography } from "../../ui/theme";
+import type { PersistedSettings } from "../../services/storage/schemas";
+import { colors, radius, spacing, typography } from "../../ui/theme";
 import { useAppearAnimation } from "../../hooks/useAppearAnimation";
 import { PressableFeedback } from "../PressableFeedback";
+
+export type PauseSettingKey = "soundEnabled" | "musicEnabled" | "hapticsEnabled";
 
 type PauseOverlayProps = {
   onResume: () => void;
   onRestart: () => void;
   onHome: () => void;
-  /** Read-only reflection of the OS reduced-motion setting for its toggle row. */
+  /** The player's saved choices, the same ones the Settings screen shows. */
+  settings: Pick<PersistedSettings, PauseSettingKey>;
+  onToggle: (key: PauseSettingKey | "reducedMotion", value: boolean) => void;
+  /** Whether the player has asked for less motion. */
   reducedMotion?: boolean;
 };
 
-/** Settings placeholder rows (Stitch 12). Sound, music, and haptics toggles
- *  are non-functional until the audio/settings phase wires a persisted
- *  settings store; reduced motion mirrors the OS setting read-only. Kept here
- *  so the paused screen matches the approved reference without introducing a
- *  settings store this phase (see docs/DECISIONS.md). */
-const PLACEHOLDER_ROWS: { key: string; label: string; on: boolean }[] = [
-  { key: "sound", label: "SOUND EFFECTS", on: true },
-  { key: "music", label: "MUSIC", on: true },
-  { key: "haptics", label: "HAPTICS", on: true },
+const SETTING_ROWS: { key: PauseSettingKey; id: string; label: string }[] = [
+  { key: "soundEnabled", id: "sound", label: "SOUND EFFECTS" },
+  { key: "musicEnabled", id: "music", label: "MUSIC" },
+  { key: "hapticsEnabled", id: "haptics", label: "HAPTICS" },
 ];
 
-/** Pause menu (Stitch 12). Resume, Restart, and Home are functional; the
- *  sound/music/haptics toggles are documented placeholders and reduced motion
- *  is a read-only mirror of the OS setting. Holds no gameplay rules. */
+/** Pause menu (Stitch 12). Resume, Restart and Home act on the run; sound,
+ *  music, haptics and reduced motion change the saved settings at once. Holds
+ *  no gameplay rules. */
 export function PauseOverlay({
   onResume,
   onRestart,
   onHome,
+  settings,
+  onToggle,
   reducedMotion = false,
 }: PauseOverlayProps) {
   const appear = useAppearAnimation(reducedMotion);
   return (
     <View style={styles.scrim} testID="pause-overlay" accessibilityLabel="Paused" accessible>
       <Animated.View key={appear.key} style={[styles.panel, appear.style]}>
-        <View style={styles.panelRail} />
         <Text style={styles.title}>PAUSED</Text>
-        <Text style={styles.status}>RUN STATE HELD</Text>
+        <Text style={styles.status}>YOUR GAME IS WAITING</Text>
 
         <PressableFeedback
           onPress={onResume}
           reducedMotion={reducedMotion}
-          style={[styles.resume, neonGlow(colors.cyanBlock, "low")]}
+          style={styles.resume}
           accessibilityRole="button"
           accessibilityLabel="Resume game"
           testID="resume-button"
@@ -52,15 +54,29 @@ export function PauseOverlay({
         </PressableFeedback>
 
         <View style={styles.toggles}>
-          {PLACEHOLDER_ROWS.map((row) => (
+          {SETTING_ROWS.map((row) => (
             <View key={row.key} style={styles.toggleRow}>
               <Text style={styles.toggleLabel}>{row.label}</Text>
-              <Switch value={row.on} disabled testID={`toggle-${row.key}`} />
+              <Switch
+                value={settings[row.key]}
+                onValueChange={(value) => onToggle(row.key, value)}
+                accessibilityLabel={row.label}
+                testID={`toggle-${row.id}`}
+                trackColor={{ false: colors.outlineVariant, true: `${colors.accent}80` }}
+                thumbColor={settings[row.key] ? colors.accent : colors.onSurfaceVariant}
+              />
             </View>
           ))}
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>REDUCED MOTION</Text>
-            <Switch value={reducedMotion} disabled testID="toggle-reduced-motion" />
+            <Switch
+              value={reducedMotion}
+              onValueChange={(value) => onToggle("reducedMotion", value)}
+              accessibilityLabel="REDUCED MOTION"
+              testID="toggle-reduced-motion"
+              trackColor={{ false: colors.outlineVariant, true: `${colors.accent}80` }}
+              thumbColor={reducedMotion ? colors.accent : colors.onSurfaceVariant}
+            />
           </View>
         </View>
 
@@ -98,7 +114,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: "rgba(5, 5, 5, 0.85)",
+    backgroundColor: colors.scrim,
     alignItems: "center",
     justifyContent: "center",
     zIndex: 15,
@@ -107,48 +123,37 @@ const styles = StyleSheet.create({
     position: "relative",
     minWidth: 300,
     maxWidth: "90%",
-    backgroundColor: `${colors.surfaceBg}F5`,
+    backgroundColor: colors.surfaceBg,
     borderColor: colors.outlineVariant,
     borderWidth: 1,
     borderRadius: radius.panel,
     padding: spacing.xl,
     gap: spacing.lg,
   },
-  panelRail: {
-    position: "absolute",
-    top: 0,
-    alignSelf: "center",
-    width: 48,
-    height: 2,
-    backgroundColor: colors.cyanBlock,
-  },
   title: {
-    ...typography.labelCaps,
-    fontSize: 24,
-    letterSpacing: 4,
-    color: colors.cyanBlock,
+    ...typography.title,
+    fontSize: 30,
+    lineHeight: 36,
+    color: colors.onSurface,
     textAlign: "center",
   },
   status: {
     ...typography.labelCaps,
     marginTop: -spacing.md,
-    fontSize: 9,
-    letterSpacing: 1.8,
+    letterSpacing: 1,
     color: colors.onSurfaceVariant,
     textAlign: "center",
   },
   resume: {
     minHeight: 52,
-    borderRadius: radius.panel,
-    borderWidth: 1,
-    borderColor: colors.cyanBlock,
-    backgroundColor: `${colors.cyanBlock}12`,
+    borderRadius: radius.button,
+    backgroundColor: colors.accent,
     alignItems: "center",
     justifyContent: "center",
   },
   resumeText: {
     ...typography.buttonText,
-    color: colors.cyanBlock,
+    color: colors.onAccent,
   },
   toggles: {
     gap: spacing.sm,

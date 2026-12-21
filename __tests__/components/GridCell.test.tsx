@@ -3,8 +3,10 @@ import { StyleSheet, type ViewStyle } from "react-native";
 
 import { GridCell, contourMaskOf } from "../../src/components/GridCell";
 import type { GridCell as DomainGridCell } from "../../src/domain/gameTypes";
+import { spacing } from "../../src/ui/theme";
 import { blockColor, resolveTheme } from "../../src/ui/themes";
-import { blockSurface } from "../../src/ui/blockSurface";
+import { blockSprite, RUBBLE_SPRITE } from "../../src/ui/blockSprites";
+import { PIECE_COLOR_IDS } from "../../src/config/balance";
 
 const reactor = resolveTheme(undefined);
 
@@ -38,6 +40,40 @@ describe("GridCell empty presentation (P1-3)", () => {
     expect(fillOf(result.getByTestId("cell-0-0"))).toBe(reactor.emptyCell);
   });
 
+  it("tints a landing cell in the piece's own colour", async () => {
+    const result = await render(
+      <GridCell
+        cell={{ kind: "empty" }}
+        row={0}
+        column={0}
+        size={40}
+        previewState="valid"
+        previewColorId="green"
+      />,
+    );
+    const preview = styleOf(result.getByTestId("preview-valid-0-0"));
+    expect(preview.borderColor).toBe(blockColor(reactor, "green"));
+    expect(preview.borderStyle).toBe("solid");
+  });
+
+  it("shows a bad landing with a dashed edge and without red", async () => {
+    for (const previewState of ["invalid", "conflict"] as const) {
+      const result = await render(
+        <GridCell
+          cell={{ kind: "empty" }}
+          row={0}
+          column={0}
+          size={40}
+          previewState={previewState}
+          previewColorId="green"
+        />,
+      );
+      const preview = styleOf(result.getByTestId(`preview-${previewState}-0-0`));
+      expect(preview.borderStyle).toBe("dashed");
+      expect(preview.borderColor).toBe(reactor.onSurfaceVariant);
+    }
+  });
+
   it("preserves the empty-cell accessibility label", async () => {
     const result = await render(<GridCell cell={{ kind: "empty" }} row={2} column={3} size={40} />);
     expect(result.getByLabelText(/empty cell.*row 3.*column 4/i)).toBeTruthy();
@@ -46,12 +82,16 @@ describe("GridCell empty presentation (P1-3)", () => {
 
 describe("GridCell premium block surfaces (P1-4)", () => {
   it("renders the shared block material for every block color", async () => {
-    for (const colorId of ["cyan", "purple", "amber"] as const) {
+    for (const colorId of PIECE_COLOR_IDS) {
       const result = await render(
         <GridCell cell={{ kind: "normal", colorId }} row={0} column={0} size={40} />,
       );
       const tile = result.getByTestId("block-0-0");
-      expect(fillOf(tile)).toBe(blockSurface(reactor, blockColor(reactor, colorId), "normal").fill);
+      // The solid colour underneath shows until the picture has loaded.
+      expect(fillOf(tile)).toBe(blockColor(reactor, colorId));
+      const picture = result.getByTestId("block-0-0-picture");
+      expect(picture.props.source).toEqual(blockSprite(colorId));
+      expect(picture.props.fadeDuration).toBe(0);
     }
   });
 
@@ -67,12 +107,14 @@ describe("GridCell premium block surfaces (P1-4)", () => {
     const filled = fillOf(filledResult.getByTestId("block-0-0"));
     // Rubble uses its own graphite base, distinct from the empty cell and blocks.
     expect(rubble).toBe(reactor.rubbleFill);
+    expect(rubbleResult.getByTestId("rubble-0-0-picture").props.source).toEqual(RUBBLE_SPRITE);
+    expect(rubbleResult.getByTestId("rubble-0-0-picture").props.fadeDuration).toBe(0);
     expect(empty).not.toBe(filled);
     expect(empty).not.toBe(rubble);
     expect(filled).not.toBe(rubble);
   });
 
-  it("renders the cracked rubble surface (no placeholder X) as a non-interactive tile", async () => {
+  it("renders rubble as a non-interactive tile", async () => {
     const result = await render(
       <GridCell cell={{ kind: "rubble", explosionId: "e1" }} row={2} column={3} size={40} />,
     );
@@ -85,52 +127,37 @@ describe("GridCell premium block surfaces (P1-4)", () => {
     expect(result.getByLabelText(/rubble.*row 3.*column 4/i)).toBeTruthy();
   });
 
-  it("intensifies a critical timed block without losing its color", async () => {
-    const accent = blockColor(reactor, "cyan");
-    const normalResult = await render(
-      <GridCell
-        cell={{ kind: "timed", colorId: "cyan", pieceInstanceId: "p1" }}
-        row={0}
-        column={0}
-        size={40}
-      />,
-    );
-    const criticalResult = await render(
-      <GridCell
-        cell={{ kind: "timed", colorId: "cyan", pieceInstanceId: "p1" }}
-        row={0}
-        column={0}
-        size={40}
-        critical
-      />,
-    );
-    const normalFill = fillOf(normalResult.getByTestId("block-0-0"));
-    const criticalFill = fillOf(criticalResult.getByTestId("block-0-0"));
-    // Distinct material…
-    expect(criticalFill).not.toBe(normalFill);
-    // …matching the shared material's normal/critical bodies (same cyan family,
-    // color preserved — the edge, not the body, carries the raw accent).
-    expect(normalFill).toBe(blockSurface(reactor, accent, "normal").fill);
-    expect(criticalFill).toBe(blockSurface(reactor, accent, "critical").fill);
+  it("marks a fuse at 1 with a heavier red rim and keeps the block's own picture", async () => {
+    const cell = { kind: "timed", colorId: "cyan", pieceInstanceId: "p1" } as const;
+    const contourMask = contourMaskOf({ top: true, right: true, bottom: true, left: true });
+    const shared = { cell, row: 0, column: 0, size: 40, contourMask };
+    const calm = await render(<GridCell {...shared} />);
+    const urgent = await render(<GridCell {...shared} critical />);
+    const calmRim = styleOf(calm.getByTestId("contour-0-0"));
+    const urgentRim = styleOf(urgent.getByTestId("contour-0-0"));
+    expect(calmRim.borderColor).toBe(reactor.timerNormal);
+    expect(urgentRim.borderColor).toBe(reactor.timerCritical);
+    // Weight, not colour alone.
+    expect(Number(urgentRim.borderTopWidth)).toBeGreaterThan(Number(calmRim.borderTopWidth));
+    expect(urgent.getByTestId("block-0-0-picture").props.source).toEqual(blockSprite("cyan"));
   });
 
   it("renders every placed color with a solid body distinct from the empty cell (regression)", async () => {
     // Guards the placed-block visibility regression: a normal placed block must
     // use the visible normal material, never a translucent/disabled/preview fill.
-    for (const colorId of ["cyan", "purple", "amber"] as const) {
+    for (const colorId of PIECE_COLOR_IDS) {
       const result = await render(
         <GridCell cell={{ kind: "normal", colorId }} row={0} column={0} size={40} />,
       );
       const fill = fillOf(result.getByTestId("block-0-0"));
-      expect(fill).toBe(blockSurface(reactor, blockColor(reactor, colorId), "normal").fill);
+      expect(fill).toBe(blockColor(reactor, colorId));
       // Opaque body (7-char hex, no alpha) that is not the empty-cell surface.
       expect(String(fill)).toMatch(/^#[0-9a-fA-F]{6}$/);
       expect(fill).not.toBe(reactor.emptyCell);
     }
   });
 
-  it("strokes the piece contour in the block accent on boundary sides only (P1-5)", async () => {
-    const accent = blockColor(reactor, "cyan");
+  it("draws the rim on outer sides only and carries it across the gap inside a piece", async () => {
     const result = await render(
       <GridCell
         cell={{ kind: "timed", colorId: "cyan", pieceInstanceId: "p1" }}
@@ -140,17 +167,14 @@ describe("GridCell premium block surfaces (P1-4)", () => {
         contourMask={contourMaskOf({ top: true, right: false, bottom: true, left: true })}
       />,
     );
-    const contour = StyleSheet.flatten(
-      result.getByTestId("contour-0-0").props.style as ViewStyle,
-    ) as ViewStyle;
-    // Contour carries the piece's own accent, preserving color identity.
-    expect(contour.borderColor).toBe(accent);
-    // Boundary sides are stroked; the internal (right) side is not.
+    const contour = styleOf(result.getByTestId("contour-0-0"));
     expect(contour.borderTopWidth).toBeGreaterThan(0);
     expect(contour.borderLeftWidth).toBeGreaterThan(0);
     expect(contour.borderBottomWidth).toBeGreaterThan(0);
     expect(contour.borderRightWidth).toBe(0);
-    // The contour never intercepts touches.
+    // The joined side reaches the next cell, so the rim has no break.
+    expect(contour.right).toBe(-spacing.gridGutter);
+    expect(contour.bottom).toBe(0);
     expect(result.getByTestId("contour-0-0").props.pointerEvents).toBe("none");
   });
 
@@ -176,9 +200,7 @@ describe("GridCell premium block surfaces (P1-4)", () => {
     expect(tile.overflow).not.toBe("hidden");
     // Body is fully opaque and uses the normal (not disabled/preview) material.
     expect(tile.opacity).toBe(1);
-    expect(tile.backgroundColor).toBe(
-      blockSurface(reactor, blockColor(reactor, "cyan"), "normal").fill,
-    );
+    expect(tile.backgroundColor).toBe(blockColor(reactor, "cyan"));
   });
 
   it("does not paint empty-cell chrome or clip an occupied cell (device regression)", async () => {
@@ -237,9 +259,7 @@ describe("GridCell premium block surfaces (P1-4)", () => {
     );
     const tile = styleOf(result.getByTestId("block-0-0"));
     expect(tile.opacity).toBe(1);
-    expect(tile.backgroundColor).toBe(
-      blockSurface(reactor, blockColor(reactor, "amber"), "normal").fill,
-    );
+    expect(tile.backgroundColor).toBe(blockColor(reactor, "amber"));
   });
 
   it("does not render a block tile for empty or rubble cells", async () => {

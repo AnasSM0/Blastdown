@@ -156,7 +156,7 @@ describe("expiry bursts stay within budget", () => {
     expect(once.bursts.map((b) => b.angle)).toEqual(twice.bursts.map((b) => b.angle));
   });
 
-  it("shakes the board once for an explosion turn and never otherwise", () => {
+  it("pushes the board far harder for an explosion than for a one-line clear", () => {
     expect(
       buildEffectScene(
         plan({
@@ -174,8 +174,8 @@ describe("expiry bursts stay within budget", () => {
         palette,
         false,
       ).shake,
-    ).toBeGreaterThan(0);
-    expect(buildEffectScene(plan({ rows: [0] }), geometry, palette, false).shake).toBe(0);
+    ).toBeGreaterThanOrEqual(8);
+    expect(buildEffectScene(plan({ rows: [0] }), geometry, palette, false).shake).toBe(1.5);
   });
 });
 
@@ -251,6 +251,7 @@ describe("defuse is contained to its own piece", () => {
           {
             pieceId: "p1",
             bonus: 45,
+            save: false,
             cells: [
               { row: 2, column: 2 },
               { row: 2, column: 3 },
@@ -274,7 +275,9 @@ describe("defuse is contained to its own piece", () => {
 
   it("never sweeps the board for a defuse", () => {
     const scene = buildEffectScene(
-      plan({ defuses: [{ pieceId: "p1", bonus: 25, cells: [{ row: 0, column: 0 }] }] }),
+      plan({
+        defuses: [{ pieceId: "p1", bonus: 25, save: false, cells: [{ row: 0, column: 0 }] }],
+      }),
       geometry,
       palette,
       false,
@@ -299,7 +302,7 @@ describe("reduced motion removes movement, not meaning", () => {
     ],
     reviveCells: cells(2, 6),
     scoreDelta: 150,
-    defuses: [{ pieceId: "p1", bonus: 25, cells: [{ row: 1, column: 1 }] }],
+    defuses: [{ pieceId: "p1", bonus: 25, save: false, cells: [{ row: 1, column: 1 }] }],
   };
   const busy = plan(busyOverrides);
 

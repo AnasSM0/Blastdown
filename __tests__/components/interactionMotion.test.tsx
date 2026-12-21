@@ -158,7 +158,9 @@ describe("dock press feedback reduced-motion", () => {
 
 describe("selection and timer motion", () => {
   it("lifts the selected tray piece with motion and omits the lift under reduced motion", async () => {
-    const hand: HandPiece[] = [{ handId: "hand-0-0", shapeId: "single", colorId: "cyan" }];
+    const hand: HandPiece[] = [
+      { handId: "hand-0-0", shapeId: "single", colorId: "cyan", live: true },
+    ];
     const moving = await render(
       <PieceTray
         hand={hand}

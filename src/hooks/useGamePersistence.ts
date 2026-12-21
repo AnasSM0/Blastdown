@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 
+import type { GameState } from "../domain/gameTypes";
 import type { GameController } from "./useGameController";
 import { reportCaught } from "../services/diagnostics/reportError";
 import {
@@ -49,12 +50,19 @@ export type GamePersistence = {
 
 /** Wires a game controller to persistent active-run storage: restores a valid
  *  unfinished run on launch, saves after every state change once hydrated,
- *  clears on game over / End Run, and flushes on app background. All writes go
+ *  and flushes on app background. A finished run stays saved until Results or a
+ *  new run replaces it, so a run whose app was closed on the game-over screen is
+ *  handed to `onFinishedRunFound` at the next launch. All writes go
  *  through a serialized coalescing persister, so a stale async write can never
  *  overwrite a newer save. */
 export function useGamePersistence(
   controller: GameController,
-  options: { now?: () => number } = {},
+  options: {
+    now?: () => number;
+    /** Settle a finished run found at launch. Resolves to whether its score was
+     *  saved; the run is kept for the next launch when it was not. */
+    onFinishedRunFound?: (state: GameState) => Promise<boolean>;
+  } = {},
 ): GamePersistence {
   const storage = useStorageService();
   const { state, hydrate, restart } = controller;
@@ -75,7 +83,9 @@ export function useGamePersistence(
   // re-subscribing on every change.
   const stateRef = useRef(state);
   const activeRef = useRef(hasActiveRun);
+  const onFinishedRunFoundRef = useRef(options.onFinishedRunFound);
   useEffect(() => {
+    onFinishedRunFoundRef.current = options.onFinishedRunFound;
     stateRef.current = state;
     activeRef.current = hasActiveRun;
   });
@@ -108,9 +118,18 @@ export function useGamePersistence(
           hydrate(saved.state);
           setHasActiveRun(true);
         } else if (saved) {
-          // A structurally valid but completed/non-resumable run is stale
-          // active-run data. Remove only that record and continue to Home.
-          ignoreReportedFailure(persister.clear());
+          // The app closed after the run ended. Settling is safe to repeat, so
+          // the run is removed only once its score is saved, and never after a
+          // new run has taken its place. This does not hold up the launch.
+          const settled =
+            saved.state.status === "gameOver"
+              ? onFinishedRunFoundRef.current?.(saved.state)
+              : undefined;
+          void (settled ?? Promise.resolve(true)).then((scoreSaved) => {
+            if (scoreSaved && !activeRef.current) {
+              ignoreReportedFailure(persister.clear());
+            }
+          });
         }
       } catch (error) {
         if (isCurrent()) {
@@ -129,17 +148,11 @@ export function useGamePersistence(
     };
   }, [completeHydration, hydrate, persister, storage]);
 
-  // Persist on every state change once hydrated and a run is active. An
-  // unfinished run is saved; reaching game over clears it (settlement, which
-  // also depends on game over, is layered on separately).
+  // Persist on every state change once hydrated and a run is active, including
+  // the final one, so a finished run survives the app closing before Results.
   useEffect(() => {
-    if (!hydrated || !hasActiveRun) {
-      return;
-    }
-    if (isUnfinished(state.status)) {
+    if (hydrated && hasActiveRun) {
       ignoreReportedFailure(persister.save(state));
-    } else {
-      ignoreReportedFailure(persister.clear());
     }
   }, [hydrated, hasActiveRun, state, persister]);
 
@@ -147,13 +160,10 @@ export function useGamePersistence(
   useEffect(() => {
     const onChange = (next: AppStateStatus) => {
       if ((next === "background" || next === "inactive") && activeRef.current) {
-        const current = stateRef.current;
-        if (isUnfinished(current.status)) {
-          // AppState cannot keep Android alive, but this starts an explicit
-          // authoritative flush and observes its failure. Device process-kill
-          // durability still requires physical QA.
-          ignoreReportedFailure(persister.save(current).then(() => persister.flush()));
-        }
+        // AppState cannot keep Android alive, but this starts an explicit
+        // authoritative flush and observes its failure. Device process-kill
+        // durability still requires physical QA.
+        ignoreReportedFailure(persister.save(stateRef.current).then(() => persister.flush()));
       }
     };
     const subscription = AppState.addEventListener("change", onChange);
@@ -179,7 +189,7 @@ export function useGamePersistence(
 
   const flushActiveRun = useCallback(async (): Promise<void> => {
     try {
-      if (hasActiveRun && isUnfinished(state.status)) {
+      if (hasActiveRun) {
         // Enqueue the state from this committed render, then await the whole
         // drain. A newer operation queued before the drain finishes is included.
         await persister.save(state);

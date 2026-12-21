@@ -108,7 +108,7 @@ describe("reduced-motion Android transform guards (P1-10)", () => {
         valid
       />,
     );
-    expect(flat(valid.getByTestId("drag-ghost-cell-0-0")).borderStyle).toBe("solid");
+    expect(valid.queryByTestId("drag-ghost-bad-0-0")).toBeNull();
 
     const invalid = await render(
       <DragGhost
@@ -120,11 +120,15 @@ describe("reduced-motion Android transform guards (P1-10)", () => {
         valid={false}
       />,
     );
-    expect(flat(invalid.getByTestId("drag-ghost-cell-0-0")).borderStyle).toBe("dashed");
+    const edge = flat(invalid.getByTestId("drag-ghost-bad-0-0"));
+    expect(edge.borderStyle).toBe("dashed");
+    expect(edge.borderWidth).toBeGreaterThan(0);
   });
 
   it("PieceTray honors the effective reduced-motion prop (no lift transform)", async () => {
-    const hand: HandPiece[] = [{ handId: "hand-0-0", shapeId: "single", colorId: "cyan" }];
+    const hand: HandPiece[] = [
+      { handId: "hand-0-0", shapeId: "single", colorId: "cyan", live: true },
+    ];
     const tray = await render(
       <PieceTray hand={hand} selectedHandId="hand-0-0" onSelect={jest.fn()} reducedMotion />,
     );
@@ -241,12 +245,14 @@ describe("accessibility labels and hints (P1-10)", () => {
   });
 
   it("gives the pause control a hint describing what it does", async () => {
-    const header = await render(<ScoreHeader score={0} best={0} combo={0} onPause={jest.fn()} />);
+    const header = await render(
+      <ScoreHeader score={0} best={0} combo={0} comboMovesLeft={2} onPause={jest.fn()} />,
+    );
     expect(header.getByTestId("pause-button").props.accessibilityHint).toMatch(/pause/i);
   });
 
   it("caps combo text scaling so it can't grow the HUD unbounded", async () => {
-    const combo = await render(<ComboIndicator combo={5} />);
+    const combo = await render(<ComboIndicator combo={5} movesLeft={2} />);
     const text = combo.getByText("x5");
     expect(text.props.numberOfLines).toBe(1);
     expect(text.props.maxFontSizeMultiplier).toBeLessThanOrEqual(1.4);

@@ -22,7 +22,14 @@ function playingState(): GameState {
     status: "playing",
     grid,
     activeTimers: {
-      t1: { id: "t1", shapeId: "single", remainingTurns: 2, placedOnTurn: 1, colorId: "cyan" },
+      t1: {
+        id: "t1",
+        shapeId: "single",
+        remainingTurns: 2,
+        placedOnTurn: 1,
+        colorId: "cyan",
+        core: { row: 0, column: 0 },
+      },
     },
   };
 }
@@ -61,6 +68,20 @@ describe("pause flow", () => {
       expect(hardwareBack?.({ type: "hardwareBackPress", timeStamp: Date.now() })).toBe(true);
     });
   }
+
+  it("turns music off from the pause menu and still shows it off after resuming", async () => {
+    const result = await renderGame();
+    await fireEvent.press(result.getByTestId("pause-button"));
+    expect(result.getByTestId("toggle-music").props.value).toBe(true);
+
+    await fireEvent(result.getByTestId("toggle-music"), "valueChange", false);
+    expect(result.getByTestId("toggle-music").props.value).toBe(false);
+    expect(result.getByTestId("toggle-sound").props.value).toBe(true);
+
+    await fireEvent.press(result.getByTestId("resume-button"));
+    await fireEvent.press(result.getByTestId("pause-button"));
+    expect(result.getByTestId("toggle-music").props.value).toBe(false);
+  });
 
   it("opens the pause menu and resumes", async () => {
     const result = await renderGame();

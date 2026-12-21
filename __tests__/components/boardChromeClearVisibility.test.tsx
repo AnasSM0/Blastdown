@@ -34,24 +34,12 @@ function playableRect(): Rect {
   };
 }
 
-function rectFromStyle(style: ViewStyle): Rect {
-  const width = style.width as number;
-  const height = style.height as number;
-  const x =
-    typeof style.left === "number" ? style.left : BOARD_SIDE - (style.right as number) - width;
-  const y =
-    typeof style.top === "number" ? style.top : BOARD_SIDE - (style.bottom as number) - height;
-  return { x, y, width, height };
-}
-
 describe("board chrome clear-lane safety", () => {
-  it("keeps the board chrome and measurement contract intact", async () => {
+  it("keeps the frame and measurement contract intact", async () => {
     const view = await render(<GameBoard grid={emptyGrid()} badges={[]} boardSize={BOARD_SIDE} />);
     const board = StyleSheet.flatten(view.getByTestId("game-board").props.style) as ViewStyle;
     const geometry = sceneGeometry(BOARD_SIDE, 8);
 
-    expect(view.getByTestId("board-frame-inner")).toBeTruthy();
-    expect(view.getByTestId("board-frame-corners")).toBeTruthy();
     expect(board).toMatchObject({
       width: "100%",
       maxWidth: 420,
@@ -64,20 +52,6 @@ describe("board chrome clear-lane safety", () => {
       frameWidth: FRAME_WIDTH,
       contentInset: BOARD_CONTENT_INSET,
     });
-  });
-
-  it("keeps fallback corner accents out of every edge clear lane", async () => {
-    const view = await render(<GameBoard grid={emptyGrid()} badges={[]} boardSize={BOARD_SIDE} />);
-    const cornerLayer = view.getByTestId("board-frame-corners");
-    const corners = cornerLayer.children.map((child) =>
-      rectFromStyle(
-        StyleSheet.flatten((child as unknown as { props: { style: ViewStyle } }).props.style),
-      ),
-    );
-
-    expect(corners).toHaveLength(8);
-    expect(corners).toEqual(boardCornerAccentRects(BOARD_SIDE));
-    expect(corners.every((corner) => !overlaps(corner, playableRect()))).toBe(true);
   });
 
   it("keeps cinematic corner accents out of every edge clear lane", () => {

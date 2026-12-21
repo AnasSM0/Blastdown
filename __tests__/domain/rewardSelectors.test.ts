@@ -1,6 +1,9 @@
 import { createInitialGameState } from "../../src/domain/game";
 import {
   canActivateFreeze,
+  getDefusesLeft,
+  getFreezesLeft,
+  powerUpBlockReason,
   canApplyRewardedDefuse,
   canRevive,
   getRewardedDefuseTarget,
@@ -10,7 +13,14 @@ import type { ActiveTimedPiece, GameState } from "../../src/domain/gameTypes";
 const NOW = 1_752_800_000_000;
 
 function timer(id: string, remainingTurns: number, placedOnTurn: number): ActiveTimedPiece {
-  return { id, shapeId: "single", remainingTurns, placedOnTurn, colorId: "cyan" };
+  return {
+    id,
+    shapeId: "single",
+    remainingTurns,
+    placedOnTurn,
+    colorId: "cyan",
+    core: { row: 0, column: 0 },
+  };
 }
 
 function withTimers(...timers: ActiveTimedPiece[]): GameState {
@@ -45,8 +55,23 @@ describe("reward capability predicates", () => {
       false,
     );
     expect(canActivateFreeze({ ...withTimers(timer("a", 3, 1)), rewardedFreezeUses: 2 })).toBe(
+      true,
+    );
+    expect(canActivateFreeze({ ...withTimers(timer("a", 3, 1)), rewardedFreezeUses: 3 })).toBe(
       false,
     );
+  });
+
+  it("counts the uses left and says why a power-up cannot be used", () => {
+    const fused = withTimers(timer("a", 3, 1));
+    expect(getFreezesLeft(fused)).toBe(3);
+    expect(getFreezesLeft({ ...fused, rewardedFreezeUses: 2 })).toBe(1);
+    expect(getDefusesLeft({ ...fused, rewardedDefuseUses: 2 })).toBe(0);
+    expect(powerUpBlockReason(3, true)).toBeNull();
+    expect(powerUpBlockReason(3, false)).toBe("NO FUSE");
+    expect(powerUpBlockReason(0, true)).toBe("NONE LEFT");
+    // Nothing left is the lasting reason, so it wins.
+    expect(powerUpBlockReason(0, false)).toBe("NONE LEFT");
   });
 
   it("canApplyRewardedDefuse needs a timer and available uses", () => {

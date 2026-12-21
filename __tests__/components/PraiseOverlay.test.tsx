@@ -24,6 +24,20 @@ describe("PraiseOverlay", () => {
     expect(style.opacity).toBeDefined();
   });
 
+  it("shrinks long words to the board instead of cutting them off", async () => {
+    const result = await render(
+      <PraiseOverlay
+        praise={{ ...praise, text: "DOUBLE DEFUSE" }}
+        reducedMotion
+        onComplete={jest.fn()}
+      />,
+    );
+    expect(result.getByTestId("praise-text").props).toMatchObject({
+      numberOfLines: 1,
+      adjustsFontSizeToFit: true,
+    });
+  });
+
   it("uses stronger motion and longer readable timing for higher tiers", () => {
     expect(praiseMotionForTier(1).totalMs).toBeGreaterThanOrEqual(600);
     expect(praiseMotionForTier(1).totalMs).toBeLessThanOrEqual(750);

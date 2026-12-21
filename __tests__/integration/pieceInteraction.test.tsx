@@ -6,6 +6,7 @@ import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-han
 import { GameScreenContent } from "../../app/game";
 import { createInitialGameState } from "../../src/domain/game";
 import type { GameState } from "../../src/domain/gameTypes";
+import { RETURN_TOTAL_MS } from "../../src/ui/pieceInteraction";
 
 const NOW = 1_752_800_000_000;
 
@@ -13,9 +14,9 @@ function interactionState(handCount = 2): GameState {
   return {
     ...createInitialGameState("b07-interaction", NOW),
     hand: [
-      { handId: "hand-0-0", shapeId: "single", colorId: "cyan" },
-      { handId: "hand-0-1", shapeId: "single", colorId: "purple" },
-      { handId: "hand-0-2", shapeId: "single", colorId: "amber" },
+      { handId: "hand-0-0", shapeId: "single", colorId: "cyan", live: true },
+      { handId: "hand-0-1", shapeId: "single", colorId: "purple", live: true },
+      { handId: "hand-0-2", shapeId: "single", colorId: "amber", live: true },
     ].slice(0, handCount),
   };
 }
@@ -58,7 +59,7 @@ describe("piece drag interaction lifecycle", () => {
     await fireEvent.press(view.getByTestId("tray-piece-hand-0-1"));
     expect(view.getByTestId("tray-piece-hand-0-1").props.accessibilityState?.selected).toBe(true);
 
-    await act(() => jest.advanceTimersByTime(180));
+    await act(() => jest.advanceTimersByTime(RETURN_TOTAL_MS + 40));
     expect(view.queryByTestId("drag-ghost")).toBeNull();
   });
 
@@ -120,12 +121,18 @@ describe("piece drag interaction lifecycle", () => {
       DeviceEventEmitter.emit("onGestureHandlerEvent", { ...base, state: State.ACTIVE });
     });
     expect(view.getByTestId("drag-ghost")).toBeTruthy();
-    expect(view.queryAllByTestId(/^preview-/)).toHaveLength(0);
+    // The board shows where the piece would land (owner, 2026-12-21).
+    expect(view.queryAllByTestId(/^preview-/).map((node) => node.props.testID)).toEqual([
+      "preview-valid-0-0",
+    ]);
+    // Not over the board yet, so the held piece must not look rejected.
+    expect(view.queryAllByTestId(/^drag-ghost-bad-/)).toHaveLength(0);
 
     await fireEvent.press(view.getByTestId("pause-button"));
 
     expect(view.getByTestId("pause-overlay")).toBeTruthy();
     expect(view.queryByTestId("drag-ghost")).toBeNull();
+    expect(view.queryAllByTestId(/^preview-/)).toHaveLength(0);
     expect(view.getByTestId("tray-piece-hand-0-0").props.accessibilityState?.selected).toBe(false);
   });
 

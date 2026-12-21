@@ -110,7 +110,7 @@ describe("gameplay event analytics", () => {
     const initialState: GameState = {
       ...createInitialGameState("analytics-reject", NOW),
       grid,
-      hand: [{ handId: "h-square", shapeId: "square2x2", colorId: "purple" }],
+      hand: [{ handId: "h-square", shapeId: "square2x2", colorId: "purple", live: true }],
     };
     const analytics = createMemoryAnalyticsService();
     const user = userEvent.setup();
@@ -156,9 +156,16 @@ describe("reward instrumentation analytics", () => {
       status: "playing",
       grid,
       activeTimers: {
-        t1: { id: "t1", shapeId: "domino", remainingTurns: 2, placedOnTurn: 1, colorId: "cyan" },
+        t1: {
+          id: "t1",
+          shapeId: "domino",
+          remainingTurns: 2,
+          placedOnTurn: 1,
+          colorId: "cyan",
+          core: { row: 0, column: 0 },
+        },
       },
-      hand: [{ handId: "h-spare", shapeId: "single", colorId: "amber" }],
+      hand: [{ handId: "h-spare", shapeId: "single", colorId: "amber", live: true }],
     };
   }
 

@@ -343,7 +343,9 @@ describe("priority is derived from what actually happened", () => {
 
   it("treats a clear and a defuse as high", () => {
     expect(priorityFor(clearPlan)).toBe("high");
-    expect(priorityFor(plan({ defuses: [{ pieceId: "p", bonus: 25, cells: [] }] }))).toBe("high");
+    expect(
+      priorityFor(plan({ defuses: [{ pieceId: "p", bonus: 25, save: false, cells: [] }] })),
+    ).toBe("high");
   });
 
   it("treats bare score commentary as standard", () => {

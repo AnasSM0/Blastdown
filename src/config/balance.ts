@@ -8,9 +8,43 @@ export const HAND_CATEGORY_WEIGHTS: Record<ShapeCategory, number> = {
 
 export const HAND_SIZE = 3;
 
-export const PIECE_COLOR_IDS = ["cyan", "purple", "amber"] as const;
+/** Draws allowed per slot to avoid repeating a shape already in the hand. */
+export const HAND_UNIQUE_SHAPE_TRIES = 10;
+
+/** Extra whole-hand draws allowed when nothing in a refill fits the board. */
+export const HAND_FIT_REDRAWS = 20;
+
+/** The first hands of a run use only the gentle categories. */
+export const GENTLE_OPENING_HANDS = 2;
+
+export const GENTLE_HAND_CATEGORIES: readonly ShapeCategory[] = ["small", "medium"];
+
+/** Fuse pieces per hand by the turn the hand starts on. Scanned for the
+ *  highest minTurn <= turn, so keep entries sorted descending. */
+export const FUSE_RAMP: readonly {
+  minTurn: number;
+  fuses: number;
+  /** Chance of one more fuse piece. */
+  extraChance: number;
+}[] = [
+  { minTurn: 81, fuses: 2, extraChance: 0 },
+  { minTurn: 31, fuses: 1, extraChance: 0.35 },
+  { minTurn: 1, fuses: 1, extraChance: 0 },
+];
+
+/** Shapes with fewer cells never carry a fuse. */
+export const FUSE_MIN_CELLS = 3;
+
+/** Block colours. They never change play: a piece uses one random draw for its
+ *  colour however many there are, so a seed always deals the same shapes. */
+export const PIECE_COLOR_IDS = ["cyan", "purple", "amber", "green", "pink"] as const;
+export type PieceColorId = (typeof PIECE_COLOR_IDS)[number];
 
 export const PLACEMENT_SCORE_PER_CELL = 1;
+
+/** Scores for one, two and three stars in a run. Display only: they change no
+ *  rule and no score. Provisional, set from simulated players (2026-12-17). */
+export const STAR_SCORES = [1_000, 3_000, 7_000] as const;
 
 export const LINE_CLEAR_SCORE = 100;
 
@@ -27,6 +61,9 @@ export const MULTI_LINE_MULTIPLIERS: readonly {
 export const COMBO_MULTIPLIER_STEP = 0.25;
 
 export const COMBO_MULTIPLIER_CAP = 3;
+
+/** The combo ends on this many placements in a row without a clear. */
+export const COMBO_WINDOW = 3;
 
 /** Starting countdown by run turn (BUILD_SPEC.md §6.9). Scanned for the
  *  highest minTurn <= turn, so keep entries sorted descending. */
@@ -55,12 +92,23 @@ export const EXPLOSION_ADJACENT_RUBBLE_MAX_PER_PIECE = 4;
 /** Max adjacent rubble added across all expirations in one turn. */
 export const EXPLOSION_ADJACENT_RUBBLE_MAX_PER_TURN = 6;
 
-/** Successful placements a freeze lasts for (BUILD_SPEC.md §6.16). */
-export const FREEZE_PLACEMENTS = 2;
+/** Successful placements a freeze lasts for (BUILD_SPEC.md §6.16). One, so a
+ *  use is spent and over in a single move (owner, 2026-12-20). */
+export const FREEZE_PLACEMENTS = 1;
 
-export const MAX_REWARDED_FREEZES_PER_RUN = 2;
+/** The most a freeze has ever held. A run saved before 2026-12-20 can still be
+ *  holding this many moves, and it finishes them as it started. */
+export const LONGEST_SAVED_FREEZE_PLACEMENTS = 2;
+
+export const MAX_REWARDED_FREEZES_PER_RUN = 3;
 
 export const MAX_REWARDED_DEFUSES_PER_RUN = 2;
+
+/** Undos a run gives for free, before any by reward (owner, 2026-12-20). */
+export const FREE_UNDOS_PER_RUN = 1;
+
+/** Further undos a run allows, each by rewarded ad. */
+export const MAX_REWARDED_UNDOS_PER_RUN = 2;
 
 export const REVIVE_TIMER_BONUS = 2;
 

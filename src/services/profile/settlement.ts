@@ -14,7 +14,15 @@ export type SettlementResult = {
   profile: PersistedProfile;
 };
 
-/** Fold a finished run into the V1 profile statistics. Deprecated progression
+/** The best score a run competes with. A run that began under the rules before
+ *  V2 is compared with the classic best, because the scores are not comparable. */
+export function bestScoreFor(profile: PersistedProfile, state: GameState): number {
+  return state.startedOnClassicRules ? profile.classicBestScore : profile.bestScore;
+}
+
+/** Fold an ended run into the profile statistics. Settling the run that was
+ *  settled last never counts twice; only its records (best score and combo) can
+ *  still rise, for a run that went on after it was counted. Deprecated progression
  *  fields are preserved byte-for-byte for backward compatibility but are not
  *  earned, consumed, or required by current product behavior. */
 export function settleRun(
@@ -22,10 +30,21 @@ export function settleRun(
   state: GameState,
   now: number,
 ): SettlementResult {
+  const id = runId(state);
+  const best = Math.max(bestScoreFor(profile, state), state.score);
+  const bestCombo = Math.max(profile.bestCombo, state.bestCombo);
+  const records = {
+    ...(state.startedOnClassicRules ? { classicBestScore: best } : { bestScore: best }),
+    bestCombo,
+  };
+  if (profile.lastSettledRunId === id) {
+    const unchanged = best === bestScoreFor(profile, state) && bestCombo === profile.bestCombo;
+    return { profile: unchanged ? profile : { ...profile, ...records, updatedAt: now } };
+  }
   const nextProfile: PersistedProfile = {
     ...profile,
-    bestScore: Math.max(profile.bestScore, state.score),
-    bestCombo: Math.max(profile.bestCombo, state.bestCombo),
+    ...records,
+    lastSettledRunId: id,
     totalRuns: profile.totalRuns + 1,
     piecesPlaced: profile.piecesPlaced + state.piecesPlaced,
     linesCleared: profile.linesCleared + state.linesCleared,

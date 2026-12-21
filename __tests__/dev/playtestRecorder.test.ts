@@ -102,9 +102,9 @@ describe("human playtest recorder", () => {
     const { value } = await configuredRecorder();
     const base = createInitialGameState("hands", 100);
     const hand = [
-      { handId: "a", shapeId: "square-2", colorId: "cyan" },
-      { handId: "b", shapeId: "square-2", colorId: "amber" },
-      { handId: "c", shapeId: "square-2", colorId: "cyan" },
+      { handId: "a", shapeId: "square-2", colorId: "cyan", live: true },
+      { handId: "b", shapeId: "square-2", colorId: "amber", live: true },
+      { handId: "c", shapeId: "square-2", colorId: "cyan", live: true },
     ];
     observe(value, { ...base, hand });
     const evidence = value.getCurrentSession()?.runs[0].hands[0];
@@ -189,7 +189,14 @@ describe("human playtest recorder", () => {
     const { value } = await configuredRecorder();
     const base = createInitialGameState("powers", 100);
     const activeTimers = {
-      p: { id: "p", shapeId: "single", remainingTurns: 3, placedOnTurn: 1, colorId: "cyan" },
+      p: {
+        id: "p",
+        shapeId: "single",
+        remainingTurns: 3,
+        placedOnTurn: 1,
+        colorId: "cyan",
+        core: { row: 0, column: 0 },
+      },
     };
     observe(value, stateAt(base, 1, { activeTimers }));
     value.recordAnalytics({ name: "freeze_offer" });

@@ -17,6 +17,7 @@ import { FloatingText } from "./FloatingText";
 import { PulseRing } from "./PulseRing";
 import { ClearPresentationLayer } from "./ClearPresentationLayer";
 import { ExplosionPresentationLayer } from "./ExplosionPresentationLayer";
+import { SavePresentationLayer } from "./SavePresentationLayer";
 
 const GUTTER = spacing.gridGutter;
 
@@ -37,6 +38,7 @@ type EffectsLayerProps = {
   onStarted?: (id: string, now: number) => void;
   explosion?: IdentifiedExplosionPresentation | null;
   explosionFragmentLimit?: number;
+  clearShardLimit?: number;
 };
 
 function centroid(cells: readonly CellPosition[]): { row: number; column: number } | null {
@@ -74,6 +76,7 @@ export function EffectsLayer({
   onStarted,
   explosion: identifiedExplosion,
   explosionFragmentLimit = MAX_BOARD_PARTICLES,
+  clearShardLimit = MAX_BOARD_PARTICLES,
 }: EffectsLayerProps) {
   const theme = useTheme();
 
@@ -130,6 +133,7 @@ export function EffectsLayer({
           cellSize={cellSize}
           color={theme.accent}
           reducedMotion={reducedMotion}
+          shardLimit={clearShardLimit}
         />
       ) : null}
 
@@ -140,6 +144,18 @@ export function EffectsLayer({
         const anchor = defuseAnchor(defuse, clearCentroid);
         if (!anchor) {
           return null;
+        }
+        if (defuse.save && !reducedMotion) {
+          return (
+            <SavePresentationLayer
+              key={`save-${defuse.pieceId}`}
+              cells={defuse.cells.map((cell) => ({ left: left(cell.column), top: top(cell.row) }))}
+              cellSize={cellSize}
+              centerX={centerX(anchor.column)}
+              centerY={centerY(anchor.row)}
+              color={theme.accent}
+            />
+          );
         }
         return (
           <View key={`defuse-${defuse.pieceId}-${index}`}>
@@ -197,7 +213,7 @@ export function EffectsLayer({
           explosion={explosion}
           cellSize={cellSize}
           criticalColor={theme.timerCritical}
-          hotColor={theme.score}
+          hotColor={theme.accent}
           reducedMotion={reducedMotion}
           fragmentLimit={explosionFragmentLimit}
         />

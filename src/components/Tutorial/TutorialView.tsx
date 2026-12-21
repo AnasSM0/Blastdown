@@ -1,14 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { BoardGlow } from "../BoardGlow";
+import { DragGhost } from "../DragGhost";
 import { GameBoard } from "../GameBoard";
 import { PieceTray } from "../PieceTray";
 import { createInitialGameState } from "../../domain/game";
 import type { GameState } from "../../domain/gameTypes";
 import type { CellPosition } from "../../domain/placement";
 import { getTimerBadgePlacements, type PlacementPreview } from "../../domain/selectors";
+import { useEffectiveReducedMotion } from "../../hooks/useEffectiveReducedMotion";
 import { useGameController } from "../../hooks/useGameController";
+import { useHoverTick } from "../../hooks/useHaptics";
+import { usePieceDrag } from "../../hooks/usePieceDrag";
+import { cellSizeForBoard, fitBoardSide } from "../../ui/boardGeometry";
+import { dragBoardPreview, trayMetrics } from "../../ui/pieceInteraction";
 import { tutorialSteps, TUTORIAL_STEP_COUNT } from "../../features/tutorial/tutorialContent";
 import { colors, radius, spacing, typography } from "../../ui/theme";
 import { ReactorBackground } from "../ReactorBackground";
@@ -25,6 +32,15 @@ type TutorialViewProps = {
   /** Test seam: fixed board size, since onLayout doesn't fire in tests. */
   boardSize?: number;
 };
+
+/** Same limit as the game screen, so the board does not balloon on tablets. */
+const MAX_BOARD_SIZE = 420;
+/** Room kept under a board of this size for the piece shelf, on every step, so
+ *  the board keeps one size through the whole tutorial. The shelf is sized from
+ *  the board's cells, as on the game screen. */
+function trayRoom(boardSide: number, width: number): number {
+  return trayMetrics(cellSizeForBoard(boardSide), width).shelfHeight + spacing.lg;
+}
 
 /** Highlight is drawn by reusing the board's valid-preview treatment. */
 function highlightPreview(cells: readonly CellPosition[]): PlacementPreview | null {
@@ -47,6 +63,19 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
   const steps = useMemo(() => tutorialSteps(), []);
   const [index, setIndex] = useState(0);
   const [placed, setPlaced] = useState(false);
+  // The board takes what the text and buttons leave free, so NEXT stays on the
+  // screen of a short phone with large text. It only ever gets smaller: the text
+  // changes from step to step and the board must not jump with it.
+  const [fittedSize, setFittedSize] = useState<number | undefined>(undefined);
+  const [playWidth, setPlayWidth] = useState<number | undefined>(undefined);
+  const handlePlayAreaLayout = useCallback((event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setPlayWidth(width);
+    const next = fitBoardSide({ width, height }, (side) => trayRoom(side, width), MAX_BOARD_SIZE);
+    if (next > 0) {
+      setFittedSize((current) => (current === undefined ? next : Math.min(current, next)));
+    }
+  }, []);
 
   const step = steps[index];
 
@@ -77,6 +106,41 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
     [steps],
   );
   const controller = useGameController({ initialState: interactiveInitial, now: () => 0 });
+
+  const reducedMotion = useEffectiveReducedMotion();
+  const size = boardSize ?? fittedSize;
+  const [cellSize, setCellSize] = useState(boardSize ? cellSizeForBoard(boardSize) : 0);
+  const controllerRef = useRef(controller);
+  useEffect(() => {
+    controllerRef.current = controller;
+  });
+  // The same drag as the game screen, so the first thing a player learns is the
+  // real gesture. Tapping the block and then the board still works.
+  const hoverTick = useHoverTick();
+  const {
+    boardRef,
+    ghostRef,
+    drag,
+    dragOrigin,
+    returning,
+    clearDrag,
+    noteCellSize,
+    onDragStart,
+    onDragMove,
+    onDragEnd,
+    onDragCancel,
+  } = usePieceDrag({ controllerRef, locked: false, cellSize, boardSize, onLock: hoverTick });
+  const handleCellSizeChange = useCallback(
+    (next: number) => {
+      noteCellSize(next);
+      setCellSize(next);
+    },
+    [noteCellSize],
+  );
+  const dragPreview = useMemo(
+    () => (drag && dragOrigin ? controller.previewFor(drag.intent, dragOrigin) : null),
+    [controller, drag, dragOrigin],
+  );
 
   const interactivePlaced = controller.state.turn > 0;
   const canAdvance = !isInteractive || placed || interactivePlaced;
@@ -123,7 +187,9 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
 
   const boardGrid = isInteractive ? controller.state.grid : step.grid;
   const boardBadges = isInteractive ? interactiveBadges : step.badges;
-  const boardPreview = isInteractive ? null : highlightPreview(step.highlightCells);
+  const boardPreview = isInteractive
+    ? dragPreview && dragBoardPreview(dragPreview)
+    : highlightPreview(step.highlightCells);
 
   return (
     <View style={styles.screen} testID="tutorial-screen">
@@ -152,26 +218,44 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
           )}
         </View>
 
-        <View style={styles.boardWrap}>
-          <GameBoard
-            grid={boardGrid}
-            badges={boardBadges}
-            preview={boardPreview}
-            boardSize={boardSize}
-            onCellPress={isInteractive ? handleCellPress : undefined}
-          />
+        <View style={styles.playArea} onLayout={handlePlayAreaLayout} testID="tutorial-play-area">
+          <View
+            ref={boardRef}
+            collapsable={false}
+            style={[styles.boardWrap, { width: size }]}
+            testID="tutorial-board"
+          >
+            <BoardGlow />
+            <GameBoard
+              grid={boardGrid}
+              badges={boardBadges}
+              preview={boardPreview}
+              previewColorId={isInteractive ? drag?.colorId : undefined}
+              boardSize={size}
+              onCellPress={isInteractive ? handleCellPress : undefined}
+              onCellSizeChange={handleCellSizeChange}
+              reducedMotion={reducedMotion}
+            />
+          </View>
+
+          {isInteractive ? (
+            <PieceTray
+              hand={controller.state.hand}
+              selectedHandId={controller.selectedHandId}
+              onSelect={handleSelect}
+              onDragStart={onDragStart}
+              onDragMove={onDragMove}
+              onDragEnd={onDragEnd}
+              onDragCancel={onDragCancel}
+              draggingHandId={drag?.handId ?? null}
+              reducedMotion={reducedMotion}
+              boardCellSize={cellSize || undefined}
+              availableWidth={playWidth}
+            />
+          ) : null}
         </View>
 
-        {isInteractive ? (
-          <PieceTray
-            hand={controller.state.hand}
-            selectedHandId={controller.selectedHandId}
-            onSelect={handleSelect}
-          />
-        ) : null}
-
         <View style={styles.panel}>
-          <View style={styles.panelAccent} />
           <Text
             style={styles.message}
             accessibilityHint={step.accessibilityHint}
@@ -181,7 +265,7 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
           </Text>
           {isInteractive && !canAdvance ? (
             <Text style={styles.action} testID="tutorial-action-hint">
-              Select the block, then tap the board to place it.
+              Drag the block onto the board. Tapping it, then a cell, works too.
             </Text>
           ) : null}
 
@@ -213,6 +297,24 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
           </View>
         </View>
       </SafeAreaView>
+      {drag && cellSize > 0 ? (
+        <DragGhost
+          key={drag.id}
+          ref={ghostRef}
+          shapeId={drag.shapeId}
+          colorId={drag.colorId}
+          cellSize={cellSize}
+          initialX={drag.startX}
+          initialY={drag.startY}
+          valid={dragPreview?.valid ?? true}
+          overBoard={dragPreview !== null}
+          visualLift={drag.visualLift}
+          returning={returning}
+          home={drag.home}
+          reducedMotion={reducedMotion}
+          onReturnComplete={() => clearDrag(drag.id)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -252,8 +354,13 @@ const styles = StyleSheet.create({
     ...typography.buttonText,
     color: colors.onSurfaceVariant,
   },
+  playArea: {
+    flex: 1,
+    gap: spacing.lg,
+  },
   boardWrap: {
     alignItems: "center",
+    alignSelf: "center",
   },
   panel: {
     position: "relative",
@@ -263,16 +370,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.panel,
     padding: spacing.lg,
     gap: spacing.md,
-    marginTop: "auto",
     marginBottom: spacing.lg,
-  },
-  panelAccent: {
-    position: "absolute",
-    top: 0,
-    alignSelf: "center",
-    width: 42,
-    height: 1,
-    backgroundColor: colors.cyanBlock,
   },
   message: {
     ...typography.body,
@@ -282,7 +380,7 @@ const styles = StyleSheet.create({
   },
   action: {
     ...typography.labelCaps,
-    color: colors.cyanBlock,
+    color: colors.accent,
     textAlign: "center",
     textTransform: "none",
   },
@@ -293,15 +391,15 @@ const styles = StyleSheet.create({
   navButton: {
     flex: 1,
     minHeight: 48,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
     alignItems: "center",
     justifyContent: "center",
   },
   navPrimary: {
-    borderColor: colors.cyanBlock,
-    backgroundColor: `${colors.cyanBlock}14`,
+    borderColor: colors.accent,
+    backgroundColor: colors.accent,
   },
   navDisabled: {
     opacity: 0.4,
@@ -311,6 +409,6 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   navPrimaryText: {
-    color: colors.cyanBlock,
+    color: colors.onAccent,
   },
 });

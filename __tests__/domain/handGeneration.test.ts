@@ -79,7 +79,7 @@ describe("handGeneration", () => {
     const draws = 3000;
 
     for (let i = 0; i < draws; i++) {
-      const result = generateHand(state, { handSize: 1 });
+      const result = generateHand(state, { handSize: 1, refillIndex: 2 });
       const shape = getShapeById(result.hand[0].shapeId)!;
       counts[shape.category] += 1;
       state = result.nextRngState;

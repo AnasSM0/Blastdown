@@ -33,9 +33,9 @@ describe("BlastDown engine integration", () => {
     let state = craftState({
       grid,
       hand: [
-        { handId: "t1", shapeId: "single", colorId: "amber" },
-        { handId: "t2", shapeId: "single", colorId: "amber" },
-        { handId: "t3", shapeId: "single", colorId: "amber" },
+        { handId: "t1", shapeId: "single", colorId: "amber", live: true },
+        { handId: "t2", shapeId: "single", colorId: "amber", live: true },
+        { handId: "t3", shapeId: "single", colorId: "amber", live: true },
       ],
       activeTimers: {
         doomed: {
@@ -44,6 +44,7 @@ describe("BlastDown engine integration", () => {
           remainingTurns: 1,
           placedOnTurn: 1,
           colorId: "purple",
+          core: { row: 7, column: 0 },
         },
       },
     });
@@ -79,16 +80,16 @@ describe("BlastDown engine integration", () => {
     expect(state.rubbleCleared).toBeGreaterThan(0);
   });
 
-  it("freeze lasts exactly two successful placements, then timers resume", () => {
+  it("freeze lasts exactly one successful placement, then timers resume", () => {
     const grid = makeEmptyGrid(8);
     grid[7][7] = { kind: "timed", pieceInstanceId: "watched", colorId: "purple" };
     let state = craftState({
       grid,
       hand: [
-        { handId: "p1", shapeId: "single", colorId: "amber" },
-        { handId: "p2", shapeId: "single", colorId: "amber" },
-        { handId: "p3", shapeId: "single", colorId: "amber" },
-        { handId: "p4", shapeId: "single", colorId: "amber" },
+        { handId: "p1", shapeId: "single", colorId: "amber", live: true },
+        { handId: "p2", shapeId: "single", colorId: "amber", live: true },
+        { handId: "p3", shapeId: "single", colorId: "amber", live: true },
+        { handId: "p4", shapeId: "single", colorId: "amber", live: true },
       ],
       activeTimers: {
         watched: {
@@ -97,6 +98,7 @@ describe("BlastDown engine integration", () => {
           remainingTurns: 6,
           placedOnTurn: 1,
           colorId: "purple",
+          core: { row: 7, column: 7 },
         },
       },
     });
@@ -109,15 +111,13 @@ describe("BlastDown engine integration", () => {
     // Invalid placement first: must not consume the freeze.
     const invalid = placePiece(state, "p1", { row: 7, column: 7 }, NOW);
     expect(invalid.ok).toBe(false);
-    expect(invalid.state.freezeTurnsRemaining).toBe(2);
+    expect(invalid.state.freezeTurnsRemaining).toBe(1);
 
     state = placePiece(state, "p1", { row: 0, column: 0 }, NOW).state;
     expect(state.activeTimers.watched.remainingTurns).toBe(6);
-    state = placePiece(state, "p2", { row: 0, column: 2 }, NOW).state;
-    expect(state.activeTimers.watched.remainingTurns).toBe(6);
     expect(state.freezeTurnsRemaining).toBe(0);
 
-    state = placePiece(state, "p3", { row: 0, column: 4 }, NOW).state;
+    state = placePiece(state, "p2", { row: 0, column: 2 }, NOW).state;
     expect(state.activeTimers.watched.remainingTurns).toBe(5);
   });
 
@@ -131,8 +131,8 @@ describe("BlastDown engine integration", () => {
     let state = craftState({
       grid,
       hand: [
-        { handId: "p1", shapeId: "single", colorId: "amber" },
-        { handId: "p2", shapeId: "single", colorId: "amber" },
+        { handId: "p1", shapeId: "single", colorId: "amber", live: true },
+        { handId: "p2", shapeId: "single", colorId: "amber", live: true },
       ],
       activeTimers: {
         low: {
@@ -141,6 +141,7 @@ describe("BlastDown engine integration", () => {
           remainingTurns: 2,
           placedOnTurn: 3,
           colorId: "purple",
+          core: { row: 7, column: 6 },
         },
         high: {
           id: "high",
@@ -148,6 +149,7 @@ describe("BlastDown engine integration", () => {
           remainingTurns: 7,
           placedOnTurn: 5,
           colorId: "cyan",
+          core: { row: 0, column: 0 },
         },
       },
     });
@@ -186,9 +188,10 @@ describe("BlastDown engine integration", () => {
           remainingTurns: 4,
           placedOnTurn: 9,
           colorId: "purple",
+          core: { row: 5, column: 5 },
         },
       },
-      hand: [{ handId: "stuck", shapeId: "line4v", colorId: "amber" }],
+      hand: [{ handId: "stuck", shapeId: "line4v", colorId: "amber", live: true }],
     });
 
     const reviveResult = applyRevive(state, NOW);
@@ -220,9 +223,9 @@ describe("BlastDown engine integration", () => {
         {
           grid,
           hand: [
-            { handId: "s1", shapeId: "single", colorId: "amber" },
-            { handId: "s2", shapeId: "single", colorId: "amber" },
-            { handId: "s3", shapeId: "single", colorId: "amber" },
+            { handId: "s1", shapeId: "single", colorId: "amber", live: true },
+            { handId: "s2", shapeId: "single", colorId: "amber", live: true },
+            { handId: "s3", shapeId: "single", colorId: "amber", live: true },
           ],
           activeTimers: {
             bomb: {
@@ -231,6 +234,7 @@ describe("BlastDown engine integration", () => {
               remainingTurns: 2,
               placedOnTurn: 1,
               colorId: "purple",
+              core: { row: 6, column: 6 },
             },
           },
         },

@@ -30,7 +30,7 @@ describe("cinematic premium clear presentation", () => {
     expect(double.blooms[0].peak).toBeGreaterThan(single.blooms[0].peak);
     expect(triple.blooms[0].peak).toBeGreaterThan(double.blooms[0].peak);
     expect(overload.blooms[0].peak).toBeGreaterThan(triple.blooms[0].peak);
-    expect([single.shake, double.shake, triple.shake, overload.shake]).toEqual([0, 2, 4, 6]);
+    expect([single.shake, double.shake, triple.shake, overload.shake]).toEqual([1.5, 3, 5, 7]);
   });
 
   it("uses one release flash per participating cell and strengthens intersections", () => {

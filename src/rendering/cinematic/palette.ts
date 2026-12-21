@@ -92,7 +92,7 @@ export function cinematicPalette(theme: ThemePalette): CinematicPalette {
     timerWarning: theme.timerWarning,
     timerCritical: theme.timerCritical,
     timerFrozen: theme.timerFrozen,
-    badgeBg: theme.appBackground,
+    badgeBg: theme.badgeFill,
     onSurface: theme.onSurface,
     glow: theme.glow,
   };

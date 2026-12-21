@@ -6,6 +6,8 @@ import {
   glowFor,
   type ThemePalette,
 } from "../../src/ui/themes";
+import { PIECE_COLOR_IDS } from "../../src/config/balance";
+import looks from "../../art/blocks/looks.json";
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -23,6 +25,8 @@ const REQUIRED_COLOR_FIELDS: (keyof ThemePalette)[] = [
   "timerWarning",
   "timerCritical",
   "timerFrozen",
+  "timerCriticalFill",
+  "onAccent",
   "rubbleFill",
   "rubbleEdge",
   "rubbleFacet",
@@ -40,26 +44,71 @@ describe("theme palettes", () => {
     expect(ids).toEqual(["neon-reactor", "arctic", "magma", "void", "solar"]);
   });
 
+  it("gives the default theme the Gloss values the owner approved", () => {
+    const gloss = looks.gloss;
+    const theme = resolveTheme(undefined);
+    expect(theme.block).toEqual(gloss.blocks);
+    expect(theme).toMatchObject({
+      appBackground: gloss.background[0],
+      surfaceBg: gloss.panel,
+      boardBg: gloss.board,
+      boardFrame: gloss.boardFrame,
+      emptyCell: gloss.emptyCell,
+      emptyCellBorder: gloss.emptyCellEdge,
+      onSurface: gloss.text,
+      onSurfaceVariant: gloss.textMuted,
+      accent: gloss.accent,
+      onAccent: gloss.accentText,
+      timerCritical: gloss.danger,
+      rubbleFill: gloss.rubble,
+    });
+    expect([theme.background.base, theme.background.middle, theme.background.glow]).toEqual(
+      gloss.background,
+    );
+  });
+
+  it("paints the Bright dusk colours the owner picked (2026-12-20)", () => {
+    const theme = resolveTheme(undefined);
+    expect(theme).toMatchObject({
+      appBackground: "#2B3BB5",
+      surfaceBg: "#2A3BB0",
+      outlineVariant: "#7D8CFF",
+      boardBg: "#141C58",
+      boardFrame: "#8FA0FF",
+      emptyCell: "#1D287A",
+      onSurface: "#FFFFFF",
+      onSurfaceVariant: "#D6DCFF",
+      track: "#2A3AA0",
+      accent: "#FFC24B",
+      onAccent: "#2A1620",
+      timerCritical: "#FF3B30",
+      shelf: { top: "#4C5EE0", bottom: "#3A4AC2", lip: "#24318F", border: "#7D8CFF" },
+    });
+    expect(theme.boardGlow.toUpperCase()).toMatch(/^#9FB0FF[0-9A-F]{2}$/);
+    expect(theme.background).toMatchObject({ base: "#2B3BB5", middle: "#4A5DE8", glow: "#2F3FC0" });
+  });
+
   it("includes the Reactor default palette", () => {
     expect(THEMES.some((theme) => theme.id === DEFAULT_THEME_ID)).toBe(true);
   });
 
-  it("defines every required color and all three block hues per theme", () => {
+  it("defines every required color and every block hue per theme", () => {
     for (const theme of THEMES) {
       for (const field of REQUIRED_COLOR_FIELDS) {
         expect(String(theme[field])).toMatch(HEX);
       }
-      expect(theme.block.cyan).toMatch(HEX);
-      expect(theme.block.purple).toMatch(HEX);
-      expect(theme.block.amber).toMatch(HEX);
-      expect(theme.glow).toBeGreaterThan(0);
+      for (const colorId of PIECE_COLOR_IDS) {
+        expect(theme.block[colorId]).toMatch(HEX);
+      }
+      expect(new Set(Object.values(theme.block)).size).toBe(PIECE_COLOR_IDS.length);
+      expect(theme.glow).toBeGreaterThanOrEqual(0);
     }
   });
 
   it("defines a valid reactor-background token set for every theme (P1-2)", () => {
     for (const theme of THEMES) {
       const bg = theme.background;
-      for (const field of ["base", "glow", "seam", "grid", "corner"] as const) {
+      for (const field of ["base", "middle", "glow", "seam", "grid", "corner"] as const) {
         expect(bg[field]).toMatch(HEX);
       }
     }
@@ -73,6 +122,9 @@ describe("theme palettes", () => {
         "boardFrameCorner",
         "emptyCell",
         "emptyCellBorder",
+        "emptyCellEdge",
+        "track",
+        "badgeFill",
       ] as const) {
         expect(theme[field]).toMatch(HEX);
       }
@@ -110,12 +162,10 @@ describe("theme palettes", () => {
       expect(theme.rubbleEdge).not.toBe(theme.rubbleFill);
       expect(theme.rubbleCrack).not.toBe(theme.rubbleFill);
       expect(theme.rubbleFacet).not.toBe(theme.rubbleFill);
-      // …and stays distinct from empty cells and the three block hues so rubble
+      // …and stays distinct from empty cells and the block hues so rubble
       // never reads as a normal block.
       expect(theme.rubbleFill).not.toBe(theme.emptyCell);
-      expect(theme.rubbleFill).not.toBe(theme.block.cyan);
-      expect(theme.rubbleFill).not.toBe(theme.block.purple);
-      expect(theme.rubbleFill).not.toBe(theme.block.amber);
+      expect(Object.values(theme.block)).not.toContain(theme.rubbleFill);
     }
   });
 });
@@ -131,9 +181,9 @@ describe("resolveTheme", () => {
 describe("blockColor and glowFor", () => {
   it("maps the domain colorIds to the theme's block hues", () => {
     const arctic = resolveTheme("arctic");
-    expect(blockColor(arctic, "cyan")).toBe(arctic.block.cyan);
-    expect(blockColor(arctic, "purple")).toBe(arctic.block.purple);
-    expect(blockColor(arctic, "amber")).toBe(arctic.block.amber);
+    for (const colorId of PIECE_COLOR_IDS) {
+      expect(blockColor(arctic, colorId)).toBe(arctic.block[colorId]);
+    }
     expect(blockColor(arctic, "unknown")).toBe(arctic.outline);
   });
 

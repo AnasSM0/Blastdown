@@ -1,14 +1,18 @@
 import {
+  DRAG_GHOST_INVALID_OPACITY,
   DRAG_GHOST_OPACITY,
-  INVALID_RETURN_MS,
+  INVALID_PREVIEW_MS,
+  RETURN_TOTAL_MS,
   PICKUP_LIFT_PX,
   PICKUP_MS,
   PICKUP_SCALE,
   PLACEMENT_SETTLE_MS,
-  REFILL_TOTAL_MS,
+  REFILL_POP_MS,
+  REFILL_POP_SIZES,
   dragLiftForCell,
   placementSettlePlan,
   refillPlanForSlot,
+  TRAY_MAX_SHELF_HEIGHT,
   trayMetrics,
 } from "../../src/ui/pieceInteraction";
 import {
@@ -31,12 +35,14 @@ describe("piece interaction presentation contract", () => {
     expect(PICKUP_LIFT_PX).toBe(4);
     expect(PICKUP_SCALE).toBe(1.06);
     expect(PICKUP_MS).toBe(120);
-    expect(DRAG_GHOST_OPACITY).toBeCloseTo(0.35);
-    expect(INVALID_RETURN_MS).toBe(180);
+    expect(DRAG_GHOST_OPACITY).toBeCloseTo(0.85);
+    expect(DRAG_GHOST_INVALID_OPACITY).toBeCloseTo(0.4);
+    expect(INVALID_PREVIEW_MS).toBe(180);
+    expect(RETURN_TOTAL_MS).toBeLessThanOrEqual(400);
     expect(PLACEMENT_SETTLE_MS).toBeGreaterThanOrEqual(180);
     expect(PLACEMENT_SETTLE_MS).toBeLessThanOrEqual(220);
-    expect(REFILL_TOTAL_MS).toBeGreaterThanOrEqual(200);
-    expect(REFILL_TOTAL_MS).toBeLessThanOrEqual(300);
+    expect(REFILL_POP_MS).toBeGreaterThanOrEqual(200);
+    expect(REFILL_POP_MS).toBeLessThanOrEqual(300);
   });
 
   it.each([
@@ -45,12 +51,43 @@ describe("piece interaction presentation contract", () => {
     [412, 45],
   ])("keeps three adaptive tray slots usable at %ipx", (availableWidth, boardCellSize) => {
     const metrics = trayMetrics(boardCellSize, availableWidth);
-    expect(metrics.slotSize * 3 + metrics.gap * 2).toBeLessThanOrEqual(availableWidth);
+    // Three slots, their gaps and the shelf's own edges all fit the width.
+    expect(metrics.slotSize * 3 + metrics.gap * 2 + metrics.shelfPadding * 2).toBeLessThanOrEqual(
+      availableWidth,
+    );
     expect(metrics.singleCellSize / boardCellSize).toBeGreaterThanOrEqual(0.65);
     expect(metrics.singleCellSize / boardCellSize).toBeLessThanOrEqual(0.8);
     expect(metrics.shapeCellSize({ maxRow: 2, maxColumn: 2 })).toBeLessThanOrEqual(
       metrics.singleCellSize,
     );
+  });
+
+  it.each([
+    [320, 34],
+    [360, 39],
+    [412, 45],
+  ])("draws tray pieces large enough to read at %ipx", (availableWidth, boardCellSize) => {
+    const metrics = trayMetrics(boardCellSize, availableWidth);
+    // The owner mistook board blocks for the pieces to play (2026-12-20): the
+    // tray drew a three-long piece at about a third of board scale.
+    expect(
+      metrics.shapeCellSize({ maxRow: 0, maxColumn: 2 }) / boardCellSize,
+    ).toBeGreaterThanOrEqual(0.58);
+    expect(
+      metrics.shapeCellSize({ maxRow: 1, maxColumn: 1 }) / boardCellSize,
+    ).toBeGreaterThanOrEqual(0.65);
+    // The longest piece still shows five separate blocks.
+    expect(metrics.shapeCellSize({ maxRow: 0, maxColumn: 4 })).toBeGreaterThanOrEqual(12);
+    // A piece never draws larger than on the board, whatever the slot allows.
+    expect(metrics.shapeCellSize({ maxRow: 0, maxColumn: 0 })).toBeLessThan(boardCellSize);
+  });
+
+  it("gives the shelf room for its slots, its edges and its raised lip", () => {
+    const metrics = trayMetrics(39, 360);
+    expect(metrics.shelfHeight).toBeGreaterThan(metrics.slotSize);
+    expect(metrics.shelfHeight).toBeLessThanOrEqual(TRAY_MAX_SHELF_HEIGHT);
+    // A small board (short screen) gets a smaller shelf, so the board keeps its room.
+    expect(trayMetrics(26, 360).shelfHeight).toBeLessThan(metrics.shelfHeight);
   });
 
   it("derives the visual drag lift from cell geometry and clamps extreme layouts", () => {
@@ -73,13 +110,14 @@ describe("piece interaction presentation contract", () => {
     expect(placementSettlePlan(cells, true).every((step) => step.delayMs === 0)).toBe(true);
   });
 
-  it("uses a restrained nonblocking refill stagger and removes it for reduced motion", () => {
+  it("pops new pieces in one after another and shows them at once under reduced motion", () => {
     expect([0, 1, 2].map((slot) => refillPlanForSlot(slot, false))).toEqual([
-      { delayMs: 0, durationMs: REFILL_TOTAL_MS },
-      { delayMs: 36, durationMs: REFILL_TOTAL_MS - 36 },
-      { delayMs: 72, durationMs: REFILL_TOTAL_MS - 72 },
+      { delayMs: 0, durationMs: REFILL_POP_MS },
+      { delayMs: 55, durationMs: REFILL_POP_MS },
+      { delayMs: 110, durationMs: REFILL_POP_MS },
     ]);
     expect(refillPlanForSlot(2, true)).toEqual({ delayMs: 0, durationMs: 0 });
+    expect(REFILL_POP_SIZES.map(([, size]) => size)).toEqual([0, 1.16, 0.95, 1]);
   });
 });
 

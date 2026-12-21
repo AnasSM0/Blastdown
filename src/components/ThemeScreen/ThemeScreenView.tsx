@@ -223,12 +223,12 @@ const styles = StyleSheet.create({
   },
   boltsText: {
     ...typography.numericValue,
-    color: colors.cyanBlock,
+    color: colors.accent,
   },
   title: {
-    ...typography.labelCaps,
-    fontSize: 18,
-    letterSpacing: 3,
+    ...typography.title,
+    fontSize: 26,
+    lineHeight: 32,
     color: colors.onSurface,
   },
   list: {
@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
     textTransform: "none",
   },
   tileStateWarn: {
-    color: colors.amberBlock,
+    color: colors.accent,
   },
   selectedMark: {
     ...typography.numericValue,
@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
   },
   insufficient: {
     ...typography.buttonText,
-    color: colors.error,
+    color: colors.onSurface,
   },
   panelButtons: {
     flexDirection: "row",
@@ -345,8 +345,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   panelBuy: {
-    borderColor: colors.cyanBlock,
-    backgroundColor: `${colors.cyanBlock}14`,
+    borderColor: colors.accent,
+    backgroundColor: `${colors.accent}14`,
   },
   panelBuyDisabled: {
     opacity: 0.4,
@@ -356,6 +356,6 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   panelBuyText: {
-    color: colors.cyanBlock,
+    color: colors.accent,
   },
 });

@@ -18,6 +18,43 @@ note on reconciling this with `BUILD_SPEC.md` §8.3's five named themes
 (Default/Neon/Ice/Lava/Midnight) — this snapshot maps most directly to
 **Neon**.
 
+## Current look: Gloss (2026-12-17)
+
+The owner chose this look from three built samples. It replaces the "Neon
+Reactor" colours, glow, corner brackets and background grid described in the
+older sections below; where they disagree, this section wins. The approved
+values live in `art/blocks/looks.json` ("gloss") and reach the app through
+`src/ui/theme.ts`, `src/ui/themes.ts` and the pictures in `assets/blocks/`.
+
+| Part       | Value                                                                                         |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| Background | `#1A1014` at the top to `#341A2A` at the bottom, one plain gradient                           |
+| Panel      | `#30192A`, edge `#5A3548`, corner 14                                                          |
+| Board      | `#241420`, plain 2 px frame `#5A3548`, corner 10                                              |
+| Empty cell | `#33202D`, 1 px edge `#402838`                                                                |
+| Blocks     | blue `#2FA8FF`, purple `#A45CFF`, amber `#FFB21F`, green `#35CC6B`, pink `#FF6FB1`            |
+| Rubble     | `#63505A`: the same block with its light gone                                                 |
+| Text       | `#FFF3E8`, quieter `#D3B5BD`, quietest `#A98894`                                              |
+| Highlight  | `#FFC24B`: main buttons (text on them `#2A1620`), stars, goal bar, combo, praise              |
+| Danger     | `#FF3B30`, only for a fuse at 1 and its blast; `#D8281E` inside the badge so its number reads |
+
+Rules:
+
+- A block is its picture over its own solid colour, so it shows before the
+  picture loads. The corner is 0.18 of the cell. Pictures never fade in.
+- A fuse piece has a 2 px light rim round the whole piece, joined across the
+  gaps, and its number in the middle of the cell that has to be cleared. At 1
+  the rim turns red and 3 px, and the badge fills with red and grows.
+- A good landing is solid and in the piece's colour. A bad landing is dashed,
+  colourless and faded. Neither uses red.
+- Nothing glows. Text that flies over the board has a dark shadow.
+- Every text has at least 4.5:1 contrast with what is behind it
+  (`__tests__/ui/lookContrast.test.ts`, `__tests__/components/screenLook.test.tsx`).
+- The five colours are stored as `cyan`, `purple`, `amber`, `green` and `pink`.
+  They never change which pieces are dealt.
+- The optional Skia board shares the colours but does not draw the pictures. It
+  stays off.
+
 ## Colors
 
 Confirmed identical across all 16 screens (a genuine strength of this
@@ -62,20 +99,30 @@ snapshot — no per-screen color drift):
 
 ## Typography
 
-| Token                  | Font           | Size / Line-height | Weight | Letter-spacing | Usage                                            |
-| ---------------------- | -------------- | ------------------ | ------ | -------------- | ------------------------------------------------ |
-| `body-standard`        | Geist          | 16 / 24px          | 400    | —              | Body text                                        |
-| `button-text`          | Geist          | 14 / 20px          | 600    | 0.02em         | Button labels                                    |
-| `label-caps`           | Geist          | 12 / 16px          | 600    | 0.1em          | Uppercase small labels (BEST, COMBO, stat names) |
-| `timer-mono`           | JetBrains Mono | 24 / 32px          | 500    | —              | Timer badge digits, in-cell countdown numbers    |
-| `score-display`        | JetBrains Mono | 48 / 48px          | 700    | −0.05em        | Large score (results screen, logo digit)         |
-| `score-display-mobile` | JetBrains Mono | 36 / 36px          | 700    | —              | In-game current-score header (mobile)            |
+"Candy" lettering, picked by the owner on 2026-12-20: **Lilita One** for
+everything that shouts, **Nunito** for everything that explains. The big
+effect words on the candy stage already use Lilita One, so the game speaks in
+one voice. Tokens live in `src/ui/theme.ts` (`fonts`, `typography`).
 
-Two font families total: **Geist** (UI text/labels/buttons) and
-**JetBrains Mono** (all numeric displays — score, timer, stat values). This
-split is consistent across every screen — carry it into the RN
-implementation as two loaded font families via `expo-font`, not a system
-default.
+| Token (`typography.`) | Face       | Size / line | Weight | Spacing | Usage                                                    |
+| --------------------- | ---------- | ----------- | ------ | ------- | -------------------------------------------------------- |
+| `scoreMobile`         | Lilita One | 44 / 48     | 400    | —       | Big numbers (results score); in-game header uses 40 / 41 |
+| `title`               | Lilita One | 30 / 36     | 400    | 0.5     | Screen and panel titles (PAUSED, NEW BEST!, RUN OVER)    |
+| `buttonText`          | Lilita One | 15 / 20     | 400    | 0.6     | Button labels, power-up names                            |
+| `numericValue`        | Lilita One | 18 / 24     | 400    | —       | Best, goal target, stat values                           |
+| `timerMono`           | Lilita One | 24 / 32     | 400    | —       | Large countdown digits                                   |
+| `labelCaps`           | Nunito 800 | 13 / 17     | 400    | 1       | Small capital labels (BEST, "3 LEFT", captions)          |
+| `body`                | Nunito 700 | 16 / 24     | 400    | —       | Body text, hints, dialog messages                        |
+
+- Score and titles carry a solid drop shadow: `#1A2270`, offset 0 / 3,
+  radius 1 (Android draws no text shadow with radius 0). Small text has none.
+- Each family is loaded as one file that already carries its weight
+  (`Nunito_800ExtraBold` is the 800 face), so every style asks for weight 400. On Android a weight of 700 or more makes React Native look for a
+  `<family>_bold.ttf` file and, without one, draw the system face.
+- Lilita One has no fixed-width digits; numbers sit centred in boxes that keep
+  their width.
+- The three faces are built into the Android app (`expo-font` in
+  `app.config.ts`) and also loaded in `src/ui/fonts.ts`.
 
 ## Board geometry
 

@@ -9,8 +9,9 @@ import {
   resolvePraiseForTurn,
   type PraiseResult,
 } from "../ui/praise";
+import type { GoalMoment } from "../ui/runGoal";
 
-type Args = { turn: number; events: readonly GameEvent[] };
+type Args = { turn: number; events: readonly GameEvent[]; goal?: GoalMoment | null };
 
 export type PraiseCelebration = {
   current: PraiseResult | null;
@@ -20,7 +21,7 @@ export type PraiseCelebration = {
 };
 
 /** One-slot, generation-safe presentation controller for committed turn praise. */
-export function usePraiseCelebration({ turn, events }: Args): PraiseCelebration {
+export function usePraiseCelebration({ turn, events, goal = null }: Args): PraiseCelebration {
   const [state, setState] = useState(() => createPraiseState());
   const lastTurnRef = useRef(turn);
 
@@ -35,9 +36,12 @@ export function usePraiseCelebration({ turn, events }: Args): PraiseCelebration 
     }
     lastTurnRef.current = turn;
     setState((current) =>
-      admitPraise(current, resolvePraiseForTurn(events, { sessionId: current.sessionId, turn })),
+      admitPraise(
+        current,
+        resolvePraiseForTurn(events, { sessionId: current.sessionId, turn }, goal),
+      ),
     );
-  }, [events, turn]);
+  }, [events, goal, turn]);
 
   const complete = useCallback((id: string) => {
     setState((current) => completePraise(current, id));

@@ -1,4 +1,4 @@
-import { act, fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { BackHandler } from "react-native";
 
 // Imported at module scope, not required inside the test: `jest.mock` calls are
@@ -94,7 +94,9 @@ describe("results route", () => {
 
   it("shows the finished run's V1 stats and best score without legacy rewards", async () => {
     const result = await renderResults();
-    expect(result.getByTestId("results-score").props.children).toBe("14,200");
+    // The number counts up on screen; its spoken label is final from the start.
+    expect(result.getByLabelText("Final score 14,200")).toBeTruthy();
+    await waitFor(() => expect(result.getByTestId("results-score")).toHaveTextContent("14,200"));
     expect(result.getByTestId("results-best").props.children).toEqual(["BEST: ", "20,000"]);
     expect(result.queryByText(/bolts/i)).toBeNull();
     expect(result.queryByTestId("double-bolts-button")).toBeNull();

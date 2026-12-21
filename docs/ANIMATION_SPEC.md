@@ -189,6 +189,30 @@ changed, and no animation dependency was added (RN `Animated` only).
 | Combo increase    | emphasis pulse on the HUD combo pill (increase only — never a reset)                                          | ~240                          | no pulse                                  |
 | Reward outcome    | shared success / cancelled / failure / unavailable line on all four reward surfaces                           | 1400 (700 reduced)            | static text, never motion-only            |
 
+**Clear shards (V2 stage 2).** A cleared cell breaks into small pieces in the
+colour of the block that was there; rubble breaks into grey pieces. They start
+when the impact flash fades (80 ms) and follow the direction of the line, 8 ms
+per cell up to 56 ms, then fly out, drop, shrink and fade before the clear ends.
+All of them read the clear's one clock. Reduced motion shows none and does not
+push the board.
+
+| Lines | Shards | Travel (cells) | Size (of a cell) | Board push     |
+| ----- | ------ | -------------- | ---------------- | -------------- |
+| 1     | 24     | 0.9            | 0.22             | 1.5 px, 120 ms |
+| 2     | 32     | 1.2            | 0.26             | 3 px, 170 ms   |
+| 3     | 40     | 1.5            | 0.30             | 5 px, 250 ms   |
+| 4+    | 40     | 1.8            | 0.34             | 7 px, 350 ms   |
+
+Shards and explosion debris share one limit of 40 on the board, and debris is
+served first. With less room, shards thin out evenly along the line.
+
+**Last-second save (V2 stage 2).** When a clear removes a piece whose fuse was
+at 1, the piece glows once and one wide ring spreads from it for 500 ms, with
+`CLUTCH!` in the largest praise size. It replaces the ordinary defuse mark: one
+rise and one fall, no flashing. Two saves draw one ring each. Reduced motion
+shows the text and the ordinary still ring. The rewarded Defuse button is never
+a save.
+
 **Input.** Only a clear, defuse, or explosion holds the input lock, and only for
 its own sequence (340 ms, +440 ms when an explosion is involved; 120 ms under
 reduced motion). The board update itself is always applied first and is never
@@ -306,3 +330,29 @@ eye catches during ordinary play.
 
 Development builds only, and absent rather than disabled elsewhere. Access and
 the diagnostics readout are documented in `docs/CINEMATIC_PERFORMANCE.md`.
+
+## Candy stage (implemented, seen on the Android emulator, 2026-12-18)
+
+`modules/candy-stage` draws these on Android when motion is allowed. Reduced
+motion, iOS and builds without the module use the sections above. Exact values
+live in `src/ui/effects/candy/tiers.ts` and `src/ui/pieceInteraction.ts`; they
+are the ones approved on the private page. Change them there, not here.
+
+| Moment           | What happens                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| Pick up          | The piece pops from tray size past full size, casts a shadow and leans with sideways movement.                |
+| Ready line       | The line takes the held piece's colour and its blocks tremble.                                                |
+| Place            | The piece squashes as it lands and its neighbours hop away.                                                   |
+| Refused          | It stands up, glides to the middle of its slot in 220 ms and shakes there.                                    |
+| Clear            | Blocks swell, crack and burst outward from the placed piece. Shards, push and words grow with the lines.      |
+| Points           | Stars fly to the score. The number starts counting when the first one arrives and always ends exact.          |
+| Early fuse clear | DEFUSED or CLOSE ONE, with the clear.                                                                         |
+| Last-second save | The board dims and holds for 250 ms, then bursts. CLUTCH!                                                     |
+| Explosion        | The number turns to 0 and shakes for 430 ms, the piece bursts, rubble drops in. BOOM! After a clear it waits. |
+| Star             | The star grows over the board, shows its words and flies to its place in the goal row.                        |
+| Combo            | The board's edge glows, warmer with a longer combo.                                                           |
+| New pieces       | They pop into the tray one after another, 55 ms apart.                                                        |
+
+Limits: at most 320 pictures in a scene; no flashing; red is used only for a fuse
+at 1 and its explosion; nothing blocks touches; a newer word fades the older one
+out. A scene always leaves every block where the board says it is.

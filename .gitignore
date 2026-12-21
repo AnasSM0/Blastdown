@@ -57,3 +57,6 @@ graph.json
 # Local project evidence and working files; keep large artifacts out of commits.
 /qa-evidence/
 /.local/
+
+# Build output of our own native modules
+/modules/*/android/build/

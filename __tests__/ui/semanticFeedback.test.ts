@@ -1,4 +1,5 @@
 import type { GameEvent } from "../../src/domain/events";
+import type { GoalMoment } from "../../src/ui/runGoal";
 import {
   comboPitchSemitones,
   feedbackSpec,
@@ -8,7 +9,7 @@ import {
 
 function resolve(
   events: GameEvent[],
-  options: { combo?: number; newBest?: boolean; turn?: number } = {},
+  options: { combo?: number; newBest?: boolean; turn?: number; goal?: GoalMoment } = {},
 ) {
   return resolveTurnFeedback({
     sessionGeneration: 3,
@@ -16,6 +17,7 @@ function resolve(
     events,
     combo: options.combo ?? 1,
     newBest: options.newBest ?? false,
+    goal: options.goal ?? null,
   });
 }
 
@@ -83,6 +85,30 @@ describe("semantic feedback resolution", () => {
     );
   });
 
+  it("places star and best moments between a save and an ordinary clear", () => {
+    const star: GoalMoment = { kind: "star", stars: 2 };
+    const best: GoalMoment = { kind: "best" };
+    const save: GameEvent = { type: "pieceDefused", pieceId: "p1", bonus: 35, remainingTurns: 1 };
+    expect(resolve([placed], { goal: star })?.cue).toBe("starReached");
+    expect(resolve([placed, clear(4)], { goal: star })?.cue).toBe("starReached");
+    expect(resolve([placed, clear(1)], { goal: best })?.cue).toBe("bestPassed");
+    expect(resolve([placed, clear(1), save], { goal: star })?.cue).toBe("clutchDefuse");
+    expect(resolve([placed, clear(1), save], { goal: best })?.cue).toBe("clutchDefuse");
+    expect(
+      resolve(
+        [placed, { type: "explosionStarted", explosionId: "e", pieceId: "p", sourceCells: [] }],
+        {
+          goal: best,
+        },
+      )?.cue,
+    ).toBe("explosion");
+    expect(feedbackSpec("starReached").asset).toBe("star");
+    expect(feedbackSpec("bestPassed").asset).toBe("newBest");
+    expect(feedbackSpec("bestPassed").priority).toBeGreaterThan(
+      feedbackSpec("starReached").priority,
+    );
+  });
+
   it("lets explosion dominate every lower-priority result from the same turn", () => {
     const feedback = resolve(
       [
@@ -116,5 +142,12 @@ describe("semantic feedback resolution", () => {
     expect(feedbackSpec("invalidPlacement").asset).toBe("invalid");
     expect(feedbackSpec("freezeApplied").asset).toBe("freeze");
     expect(feedbackSpec("defusePowerUpApplied").asset).toBe("defusePowerUp");
+  });
+});
+
+describe("an undone move", () => {
+  it("makes no sound, not even for a star it gives back", () => {
+    expect(resolve([{ type: "moveUndone" }], { goal: { kind: "star", stars: 1 } })).toBeNull();
+    expect(resolve([{ type: "moveUndone" }], { goal: { kind: "best" } })).toBeNull();
   });
 });

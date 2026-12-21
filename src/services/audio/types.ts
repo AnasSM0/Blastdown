@@ -21,6 +21,7 @@ export type SfxAssetName =
   | "freeze"
   | "gameOver"
   | "newBest"
+  | "star"
   | "button";
 
 export type AudioChannelSettings = {

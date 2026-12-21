@@ -7,6 +7,44 @@
 **Platform:** Android-first mobile game\
 **Purpose:** Define what BlastDown is, who it is for, the problem it solves, the intended player experience, and what belongs in Version 1.
 
+## V2 Scope (approved 2026-12-17)
+
+The owner approved V2 as a staged change to the V1 product below. Where this
+section and the V1 text disagree, this section wins for the stages that have
+started.
+
+**Audience:** casual adults aged 25 and over, mainly in Western markets.
+**Feel:** bright and juicy blocks on a dark, warm background.
+
+| Stage | Scope                                                                                                                                                                            |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Lively start rules (`docs/GAME_RULES.md`); best scores are never lost; reliable sound                                                                                            |
+| 2     | Approved mockups, then blocks, effects, sounds, score count-up and star score targets                                                                                            |
+| 3     | Daily Puzzle: same pieces for everyone, fixed length, one scored try, streak that one rewarded advertisement can restore after one or two missed days; basic anonymous analytics |
+| 4     | Closed test on Google Play                                                                                                                                                       |
+| 5     | Small public launch; then one rewarded continue per run, capped interstitials between runs, and one-time Remove Ads                                                              |
+
+Each stage starts only after the owner accepts the previous one. The owner
+separately approves the final look, the analytics provider and privacy changes,
+spending, and every release.
+
+Standing promises: no advertisement during a run unless the player asks for
+one; deals are never made harder because of the board, score, advertisements or
+purchases; the streak never asks for payment, and shows an advertisement
+only when the player chooses to restore a broken streak (owner, 2026-12-21;
+before that date the promise was that it never asks for an advertisement).
+
+Still excluded: levels, currency or a shop, extra themes, accounts, cloud save,
+friends, leaderboards, events, and iOS release.
+
+Changes to V1 sections from stage 1:
+
+- 8.2: the tray shows which pieces carry a fuse, and its length, before placing.
+- 8.8: only some pieces carry a fuse, shown on one numbered cell. Clearing that
+  cell defuses the piece.
+- 8.7: the combo survives two placements without a clear. The best score starts
+  again under the new rules and the old one is kept as "Classic best".
+
 ## A-04 V1 Scope Lock
 
 This PRD is the primary product source of truth for V1. The locked V1 product

@@ -1,4 +1,4 @@
-import { JetBrainsMono_700Bold } from "@expo-google-fonts/jetbrains-mono/700Bold";
+import { LilitaOne_400Regular } from "@expo-google-fonts/lilita-one/400Regular";
 import { useFont } from "@shopify/react-native-skia";
 import { forwardRef, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
@@ -21,7 +21,7 @@ import {
   buildPreClearHighlights,
   buildPreviewCells,
 } from "../../rendering/cinematic/scene";
-import { radius } from "../../ui/theme";
+import { fonts, radius } from "../../ui/theme";
 import { useTheme } from "../../ui/ThemeProvider";
 import { getTimerVisualState } from "../../ui/timerStates";
 import { recordClockLeases } from "../../ui/effects/effectDiagnostics";
@@ -225,7 +225,7 @@ function CinematicBoardImpl(
   // inside them would be showing a timer's STATE while hiding the timer, which
   // `docs/GAME_RULES.md` forbids ("never rely on color alone"). Knowing about it
   // out here is what lets the fallback below exist.
-  const font = useFont(JetBrainsMono_700Bold, NUMERAL_SIZE);
+  const font = useFont(LilitaOne_400Regular, NUMERAL_SIZE);
 
   // Geometry and palette are memoized SEPARATELY from the scene, and their
   // identity is the whole point. The cached board picture is memoized on them;
@@ -513,6 +513,7 @@ function CinematicBoardImpl(
         badges.map((badge) => [
           badge.pieceId,
           {
+            position: badge.position,
             remainingTurns: badge.remainingTurns,
             critical: getTimerVisualState(badge.remainingTurns) === "urgent",
           },
@@ -571,6 +572,7 @@ function CinematicBoardImpl(
                   label={cellLabel(cell, row, column, {
                     remainingTurns: timer?.remainingTurns,
                     critical: timer?.critical,
+                    numbered: timer?.position.row === row && timer.position.column === column,
                     frozen,
                   })}
                   hint={placementHintFor(
@@ -656,9 +658,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   numeralText: {
+    fontFamily: fonts.display,
     fontSize: NUMERAL_SIZE,
-    fontWeight: "700",
-    fontVariant: ["tabular-nums"],
+    fontWeight: "400",
   },
   placementCell: {
     position: "absolute",

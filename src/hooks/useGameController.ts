@@ -9,6 +9,7 @@ import {
   applyRewardedDefuse as domainApplyRewardedDefuse,
   createInitialGameState,
   placePiece,
+  undoLastMove,
 } from "../domain/game";
 import { getPlacementPrediction, type PlacementPreview } from "../domain/selectors";
 
@@ -59,6 +60,10 @@ export type GameController = {
   activateFreeze: () => boolean;
   /** Apply the rewarded defuse to the domain-selected lowest-timer piece. */
   defuse: () => boolean;
+  /** Take back the last placement via the domain. Returns false (no mutation)
+   *  if there is nothing to undo, none left, or the run is not live. A paid
+   *  undo must only be applied after its reward is earned. */
+  undo: () => boolean;
   /** @deprecated Dormant compatibility seam; V1 has no Revive production flow. */
   revive: () => boolean;
   /** Replace the current run with a restored GameState (persistence rehydrate).
@@ -244,6 +249,8 @@ export function useGameController(options: GameControllerOptions = {}): GameCont
 
   const revive = useCallback(() => applyTurn(domainApplyRevive), [applyTurn]);
 
+  const undo = useCallback(() => applyTurn(undoLastMove), [applyTurn]);
+
   const hydrate = useCallback((restored: GameState) => {
     stateRef.current = restored;
     stateRevisionRef.current += 1;
@@ -279,6 +286,7 @@ export function useGameController(options: GameControllerOptions = {}): GameCont
     place,
     activateFreeze,
     defuse,
+    undo,
     revive,
     hydrate,
     restart,

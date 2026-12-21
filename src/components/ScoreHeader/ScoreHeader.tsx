@@ -3,17 +3,30 @@ import { Animated, StyleSheet, Text, View } from "react-native";
 
 import { spacing, typography } from "../../ui/theme";
 import { useTheme } from "../../ui/ThemeProvider";
-import { glowFor } from "../../ui/themes";
+import { useCountUp } from "../../hooks/useCountUp";
+import type { RunGoal } from "../../ui/runGoal";
 import { ComboIndicator } from "../ComboIndicator";
+import { GoalRow } from "../GoalRow";
 import { PressableFeedback } from "../PressableFeedback";
 import { motionKey } from "../../ui/motionKey";
 import type { ScoreImpact, ScoreImpactLevel } from "../../ui/scoreImpact";
+
+/** When the score moves: with the points that fly to it. Milliseconds. */
+export type ScoreTiming = { delayMs: number; durationMs?: number; goalHoldMs: number };
+
+const NO_WAIT: ScoreTiming = { delayMs: 0, goalHoldMs: 0 };
 
 type ScoreHeaderProps = {
   score: number;
   best: number;
   combo: number;
+  comboMovesLeft: number;
   impact?: ScoreImpact | null;
+  /** The run's current target. Omitted in isolated renders. */
+  goal?: RunGoal;
+  /** The run began under the rules before V2, so it has no stars. */
+  classic?: boolean;
+  timing?: ScoreTiming;
   onPause: () => void;
   /** Effective reduced-motion, for the pause control's press feedback, the
    *  score bump, and the combo emphasis. */
@@ -50,11 +63,17 @@ export function ScoreHeader({
   score,
   best,
   combo,
+  comboMovesLeft,
   impact,
+  goal,
+  classic = false,
+  timing = NO_WAIT,
   onPause,
   reducedMotion,
 }: ScoreHeaderProps) {
   const theme = useTheme();
+  const { delayMs, durationMs, goalHoldMs } = timing;
+  const shownScore = useCountUp(score, { reducedMotion, delayMs, durationMs });
   const [slam] = useState(() => new Animated.Value(1));
   const [lift] = useState(() => new Animated.Value(0));
   const previousScore = useRef(score);
@@ -72,6 +91,7 @@ export function ScoreHeader({
     const motion = scoreMotionForImpact(impact.level);
     const animation = Animated.parallel([
       Animated.sequence([
+        Animated.delay(delayMs),
         Animated.timing(slam, {
           toValue: motion.scaleTo,
           duration: motion.inMs,
@@ -86,6 +106,7 @@ export function ScoreHeader({
         }),
       ]),
       Animated.sequence([
+        Animated.delay(delayMs),
         Animated.timing(lift, {
           toValue: motion.lift,
           duration: motion.inMs,
@@ -102,15 +123,10 @@ export function ScoreHeader({
     ]);
     animation.start();
     return () => animation.stop();
-  }, [impact, lift, reducedMotion, score, slam]);
+  }, [delayMs, impact, lift, reducedMotion, score, slam]);
 
   return (
     <View style={styles.row} testID="score-header">
-      <View
-        pointerEvents="none"
-        style={[styles.topRail, { backgroundColor: theme.outlineVariant }]}
-        testID="hud-top-rail"
-      />
       <View style={styles.side}>
         <Text
           style={[styles.sideLabel, { color: theme.onSurfaceVariant }]}
@@ -129,25 +145,21 @@ export function ScoreHeader({
         >
           {formatNumber(best)}
         </Text>
+        {/* A fixed slot: a combo starting or ending must never move the board. */}
+        <View style={styles.comboSlot} testID="combo-slot">
+          <ComboIndicator combo={combo} movesLeft={comboMovesLeft} reducedMotion={reducedMotion} />
+        </View>
       </View>
 
       <View style={styles.center} testID="hud-score-cluster">
-        <Text
-          style={[styles.scoreLabel, { color: theme.outline }]}
-          numberOfLines={1}
-          maxFontSizeMultiplier={LABEL_MAX_SCALE}
-        >
-          SCORE
-        </Text>
         <Animated.Text
           key={motionKey(reducedMotion)}
+          nativeID="candy-score"
           style={[
             typography.scoreMobile,
             styles.scoreValue,
             { color: theme.score },
-            glowFor(theme, theme.score, "low"),
-            // The glow carries Android elevation, so no identity transform is
-            // bound here under reduced motion.
+            // No identity transform is bound here under reduced motion.
             reducedMotion ? null : { transform: [{ translateY: lift }, { scale: slam }] },
           ]}
           numberOfLines={1}
@@ -157,9 +169,17 @@ export function ScoreHeader({
           accessibilityHint={impact ? `Increased by ${formatNumber(impact.delta)}` : undefined}
           testID="score-value"
         >
-          {formatNumber(score)}
+          {formatNumber(shownScore)}
         </Animated.Text>
-        <ComboIndicator combo={combo} reducedMotion={reducedMotion} />
+        {goal ? (
+          <GoalRow
+            goal={goal}
+            score={shownScore}
+            classic={classic}
+            reducedMotion={reducedMotion}
+            holdMs={goalHoldMs}
+          />
+        ) : null}
       </View>
 
       <View style={[styles.side, styles.sideRight]}>
@@ -168,7 +188,7 @@ export function ScoreHeader({
           reducedMotion={reducedMotion}
           style={[
             styles.pauseButton,
-            { borderColor: theme.outlineVariant, backgroundColor: `${theme.surfaceBg}D9` },
+            { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceBg },
           ]}
           accessibilityRole="button"
           accessibilityLabel="Pause"
@@ -176,16 +196,10 @@ export function ScoreHeader({
           testID="pause-button"
           hitSlop={4}
         >
-          <View style={[styles.pauseBar, { backgroundColor: theme.onSurfaceVariant }]} />
-          <View style={[styles.pauseBar, { backgroundColor: theme.onSurfaceVariant }]} />
-          <View style={[styles.pauseAccent, { backgroundColor: theme.accent }]} />
+          <View style={[styles.pauseBar, { backgroundColor: theme.onSurface }]} />
+          <View style={[styles.pauseBar, { backgroundColor: theme.onSurface }]} />
         </PressableFeedback>
       </View>
-      <View
-        pointerEvents="none"
-        style={[styles.baseline, { backgroundColor: theme.outlineVariant }]}
-        testID="hud-baseline"
-      />
     </View>
   );
 }
@@ -197,25 +211,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: spacing.screenPadding,
-    paddingTop: spacing.md,
+    paddingTop: spacing.sm + 2,
     paddingBottom: spacing.sm,
     minHeight: 82,
-  },
-  topRail: {
-    position: "absolute",
-    top: spacing.xs,
-    left: spacing.screenPadding,
-    width: 34,
-    height: StyleSheet.hairlineWidth,
-    opacity: 0.8,
-  },
-  baseline: {
-    position: "absolute",
-    left: spacing.screenPadding,
-    right: spacing.screenPadding,
-    bottom: 0,
-    height: StyleSheet.hairlineWidth,
-    opacity: 0.7,
   },
   side: {
     // Fixed, non-shrinking side columns keep the centered score truly centered
@@ -236,7 +234,6 @@ const styles = StyleSheet.create({
     ...typography.numericValue,
     fontSize: 16,
     lineHeight: 22,
-    fontVariant: ["tabular-nums"],
   },
   sideRight: {
     alignItems: "flex-end",
@@ -249,17 +246,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  scoreLabel: {
-    ...typography.labelCaps,
-    fontSize: 8,
-    lineHeight: 10,
-    letterSpacing: 2.2,
-    marginBottom: -2,
+  comboSlot: {
+    height: 24,
+    justifyContent: "center",
+    alignItems: "flex-start",
   },
+  /** Face and shadow come from typography.scoreMobile. The line box stays at
+   *  41, as before the Candy lettering, so the header does not grow and the
+   *  board keeps its size on small phones. The score sits centred in a column
+   *  that keeps its width, so changing digits only move inside it. */
   scoreValue: {
-    fontSize: 38,
+    fontSize: 40,
     lineHeight: 41,
-    fontVariant: ["tabular-nums"],
   },
   pauseButton: {
     width: 48,
@@ -275,12 +273,5 @@ const styles = StyleSheet.create({
     width: 4,
     height: 16,
     borderRadius: 2,
-  },
-  pauseAccent: {
-    position: "absolute",
-    bottom: 5,
-    width: 12,
-    height: 1,
-    opacity: 0.8,
   },
 });

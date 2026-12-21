@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef } from "react";
 
 import { useAudioService } from "../services/audio/AudioServiceProvider";
 import { feedbackSpec, type SemanticFeedbackCue } from "../services/feedback";
@@ -21,6 +21,7 @@ export function useFeedback() {
   const audio = useAudioService();
   const haptics = useHaptics();
   const { settings, loaded } = useSettings();
+  const emitterId = useId();
   const sequenceRef = useRef(0);
 
   useEffect(() => {
@@ -37,13 +38,16 @@ export function useFeedback() {
 
   const emit = useCallback(
     (cue: SemanticFeedbackCue, options: EmitOptions = {}) => {
-      const identity = options.identity ?? `imperative:${cue}:${++sequenceRef.current}`;
+      // The application service outlives screen hooks. Scope local counters to
+      // the emitter so navigation cannot make fresh sounds look like replays.
+      const identity =
+        options.identity ?? `imperative:${emitterId}:${cue}:${++sequenceRef.current}`;
       if (loaded && settings.soundEnabled) {
         safely(() => audio.play({ identity, cue, semitones: options.semitones }));
       }
       haptics.play(feedbackSpec(cue).haptic);
     },
-    [audio, haptics, loaded, settings.soundEnabled],
+    [audio, emitterId, haptics, loaded, settings.soundEnabled],
   );
 
   const suspend = useCallback(() => safely(() => audio.suspend()), [audio]);

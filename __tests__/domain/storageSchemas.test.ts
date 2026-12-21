@@ -48,6 +48,7 @@ function envelopeWithTimedPiece(): PersistedActiveRun {
           remainingTurns: 7,
           placedOnTurn: 1,
           colorId: "cyan",
+          core: { row: 0, column: 0 },
         },
       },
     },
@@ -112,7 +113,7 @@ describe("parseActiveRun", () => {
   it.each([
     ["unknown kind", { kind: "portal" }],
     ["normal without color", { kind: "normal" }],
-    ["unknown normal color", { kind: "normal", colorId: "green" }],
+    ["unknown normal color", { kind: "normal", colorId: "gold" }],
     ["timed without piece id", { kind: "timed", colorId: "cyan" }],
     ["rubble without explosion id", { kind: "rubble" }],
   ])("rejects an invalid nested cell: %s", (_label, invalidCell) => {
@@ -125,16 +126,38 @@ describe("parseActiveRun", () => {
   });
 
   it.each([
+    ["the three colours from before the Gloss look", ["cyan", "purple", "amber"]],
+    ["all five colours", ["cyan", "purple", "amber", "green", "pink"]],
+  ])("opens a saved run with %s unchanged", (_label, colorIds) => {
+    const envelope = validEnvelope();
+    const grid = envelope.state.grid.map((row) => row.slice());
+    colorIds.forEach((colorId, column) => {
+      grid[0][column] = { kind: "normal", colorId };
+    });
+    const hand = colorIds.slice(-3).map((colorId, index) => ({
+      handId: `hand-0-${index}`,
+      shapeId: "single",
+      colorId,
+      live: false,
+    }));
+    const restored = parseActiveRun(
+      JSON.stringify({ ...envelope, state: { ...envelope.state, grid, hand } }),
+    );
+    expect(restored?.state.grid).toEqual(grid);
+    expect(restored?.state.hand).toEqual(hand);
+  });
+
+  it.each([
     ["non-array", { invalid: true }],
     ["empty", []],
     ["too many pieces", [...validEnvelope().state.hand, ...validEnvelope().state.hand]],
-    ["unknown shape", [{ handId: "h", shapeId: "missing", colorId: "cyan" }]],
-    ["unknown color", [{ handId: "h", shapeId: "single", colorId: "green" }]],
+    ["unknown shape", [{ handId: "h", shapeId: "missing", colorId: "cyan", live: true }]],
+    ["unknown color", [{ handId: "h", shapeId: "single", colorId: "gold", live: true }]],
     [
       "duplicate hand ids",
       [
-        { handId: "duplicate", shapeId: "single", colorId: "cyan" },
-        { handId: "duplicate", shapeId: "line2h", colorId: "amber" },
+        { handId: "duplicate", shapeId: "single", colorId: "cyan", live: true },
+        { handId: "duplicate", shapeId: "line2h", colorId: "amber", live: true },
       ],
     ],
   ])("rejects a malformed hand: %s", (_label, hand) => {
@@ -244,16 +267,36 @@ describe("parseActiveRun", () => {
     ).toBeNull();
   });
 
+  it("opens a run saved while a freeze still held two moves, and one with three freezes used", () => {
+    const envelope = validEnvelope();
+    const saved = (patch: object) =>
+      parseActiveRun(JSON.stringify({ ...envelope, state: { ...envelope.state, ...patch } }));
+    // A freeze used to hold two moves. A run saved mid-freeze must still open.
+    expect(saved({ freezeTurnsRemaining: 2 })?.state.freezeTurnsRemaining).toBe(2);
+    expect(saved({ freezeTurnsRemaining: 3 })).toBeNull();
+    expect(saved({ rewardedFreezeUses: 3 })?.state.rewardedFreezeUses).toBe(3);
+    expect(saved({ rewardedFreezeUses: 4 })).toBeNull();
+  });
+
   it("migrates the supported v1 envelope deterministically and validates the result", () => {
-    expect(ACTIVE_RUN_SCHEMA_VERSION).toBe(2);
-    const legacy = { ...validEnvelope(), schemaVersion: 1 };
+    expect(ACTIVE_RUN_SCHEMA_VERSION).toBe(4);
+    const current = validEnvelope();
+    const legacy = {
+      ...current,
+      schemaVersion: 1,
+      state: { ...current.state, version: 1, placementsSinceClear: undefined },
+    };
 
     const first = parseActiveRun(JSON.stringify(legacy));
     const second = parseActiveRun(JSON.stringify(legacy));
 
     expect(first).toEqual(second);
     expect(first?.schemaVersion).toBe(ACTIVE_RUN_SCHEMA_VERSION);
-    expect(first?.state).toEqual(legacy.state);
+    expect(first?.state).toEqual({
+      ...current.state,
+      hand: current.state.hand.map((piece) => ({ ...piece, live: true })),
+      startedOnClassicRules: true,
+    });
   });
 });
 

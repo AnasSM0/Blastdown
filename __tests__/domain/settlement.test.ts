@@ -55,7 +55,11 @@ describe("settleRun", () => {
 
   it("accumulates across two settled runs", () => {
     const first = settleRun(defaultProfile(NOW), finishedRun(), NOW).profile;
-    const second = settleRun(first, finishedRun({ score: 1000, piecesDefused: 1 }), NOW).profile;
+    const second = settleRun(
+      first,
+      finishedRun({ seed: "second-run", score: 1000, piecesDefused: 1 }),
+      NOW,
+    ).profile;
     expect(second.totalRuns).toBe(2);
     expect(second.piecesPlaced).toBe(80);
     expect(second.bolts).toBe(0);

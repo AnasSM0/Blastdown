@@ -105,6 +105,23 @@ describe("defuse targeting", () => {
     ]);
   });
 
+  it("targets a piece that is defused on the turn it is placed", () => {
+    const cells = [
+      { row: 3, column: 7 },
+      { row: 4, column: 7 },
+    ];
+    const plan = buildEffectPlan(
+      [
+        { type: "piecePlaced", handId: "h", pieceId: "new", cells },
+        { type: "linesCleared", rows: [3], columns: [] },
+        { type: "pieceDefused", pieceId: "new", bonus: 95, remainingTurns: 7 },
+      ],
+      false,
+      { previousGrid: emptyGrid() },
+    );
+    expect(plan.defuses[0].cells).toEqual(cells);
+  });
+
   it("falls back to no cells when the pre-turn grid is unavailable", () => {
     const plan = buildEffectPlan(
       [{ type: "pieceDefused", pieceId: "gone", bonus: 10, remainingTurns: 1 }],
@@ -201,7 +218,7 @@ describe("out-of-turn cues", () => {
     const cells = [{ row: 6, column: 6 }];
     const plan = buildCuePlan("rewardedDefuse", cells, false);
     expect(plan.cue).toBe("rewardedDefuse");
-    expect(plan.defuses).toEqual([{ pieceId: "", bonus: 0, cells }]);
+    expect(plan.defuses).toEqual([{ pieceId: "", bonus: 0, cells, save: false }]);
     expect(plan.hasRequiredSequence).toBe(false);
   });
 

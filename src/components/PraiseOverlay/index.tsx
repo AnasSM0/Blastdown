@@ -3,8 +3,8 @@ import { Animated, StyleSheet, View } from "react-native";
 
 import type { PraiseResult, PraiseTier } from "../../ui/praise";
 import { fonts } from "../../ui/theme";
-import { glowFor } from "../../ui/themes";
 import { useTheme } from "../../ui/ThemeProvider";
+import { motionKey } from "../../ui/motionKey";
 
 type PraiseOverlayProps = {
   praise: PraiseResult;
@@ -85,17 +85,17 @@ export function PraiseOverlay({ praise, reducedMotion, onComplete }: PraiseOverl
     return () => animation.stop();
   }, [motion, onComplete, opacity, praise.id, reducedMotion, scale, translateY]);
 
-  const color = praise.tier >= 3 ? theme.accent : praise.tier === 2 ? theme.score : theme.onSurface;
   return (
     <View pointerEvents="none" style={styles.layer} testID="praise-overlay">
       <Animated.Text
+        key={motionKey(reducedMotion)}
         accessibilityLiveRegion="polite"
         numberOfLines={1}
+        adjustsFontSizeToFit
         testID="praise-text"
         style={[
           styles.text,
-          glowFor(theme, color, praise.tier >= 2 ? "high" : "low"),
-          { color, fontSize: motion.fontSize, opacity },
+          { color: theme.accent, fontSize: motion.fontSize, opacity },
           reducedMotion ? null : { transform: [{ translateY }, { scale }, { skewX: "-7deg" }] },
         ]}
       >
@@ -116,10 +116,13 @@ const styles = StyleSheet.create({
     zIndex: 20,
   },
   text: {
-    fontFamily: fonts.uiSemiBold,
-    fontWeight: "800",
+    fontFamily: fonts.display,
+    fontWeight: "400",
     letterSpacing: 1.4,
     textAlign: "center",
     paddingHorizontal: 12,
+    textShadowColor: "rgba(20, 8, 14, 0.85)",
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
   },
 });

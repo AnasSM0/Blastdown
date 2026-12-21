@@ -1,9 +1,9 @@
 import { act, render, renderHook } from "@testing-library/react-native";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 
 import { useEventAnimator } from "../../src/hooks/useEventAnimator";
 import type { GameEvent } from "../../src/domain/events";
-import type { GridCell } from "../../src/domain/gameTypes";
+import type { GridCell, HandPiece } from "../../src/domain/gameTypes";
 
 /** The hook reads the grid only to resolve a defused piece's footprint; these
  *  cases exercise sequencing, so an empty board is enough. */
@@ -36,6 +36,61 @@ describe("useEventAnimator", () => {
     jest.useRealTimers();
   });
 
+  it("colours the shards of the block just placed from the hand it was played from", async () => {
+    const hand = [{ handId: "h1", shapeId: "single", colorId: "amber", live: false }];
+    const { result, rerender } = await renderHook(
+      (props: { turn: number; events: GameEvent[]; hand: HandPiece[] }) =>
+        useEventAnimator({ ...props, grid: EMPTY_GRID, reducedMotion: false }),
+      { initialProps: { turn: 0, events: [] as GameEvent[], hand } },
+    );
+    await act(async () => {
+      rerender({
+        turn: 1,
+        events: [
+          { type: "piecePlaced", handId: "h1", pieceId: "p1", cells: [{ row: 0, column: 2 }] },
+          ...CLEAR_TURN,
+        ],
+        // The played piece has already left the hand when its effect is planned.
+        hand: [],
+      });
+    });
+    const placed = result.current.plan?.clear?.shards.filter((shard) => shard.cell.column === 2);
+    expect(placed?.length).toBeGreaterThan(0);
+    expect(placed?.every((shard) => shard.colorId === "amber")).toBe(true);
+  });
+
+  it("uses the board and hand a revive left behind, not those of the last turn", async () => {
+    const rubbleGrid: GridCell[][] = EMPTY_GRID.map((row, index) =>
+      row.map((cell) => (index === 0 ? { kind: "rubble", explosionId: "e1" } : cell)),
+    );
+    const piece = (handId: string, colorId: string) => [
+      { handId, shapeId: "single", colorId, live: false },
+    ];
+    type Props = { turn: number; events: GameEvent[]; hand: HandPiece[]; grid: GridCell[][] };
+    const start: Props = { turn: 4, events: [], hand: piece("old", "cyan"), grid: rubbleGrid };
+    const { result, rerender } = await renderHook(
+      (props: Props) => useEventAnimator({ ...props, reducedMotion: false }),
+      { initialProps: start },
+    );
+    // The revive repairs the board and deals a new hand without a turn.
+    await act(async () => {
+      rerender({ ...start, hand: piece("new", "purple"), grid: EMPTY_GRID });
+    });
+    await act(async () => {
+      rerender({
+        turn: 5,
+        events: [
+          { type: "piecePlaced", handId: "new", pieceId: "p5", cells: [{ row: 0, column: 2 }] },
+          ...CLEAR_TURN,
+        ],
+        hand: [],
+        grid: EMPTY_GRID.map((row) => [...row]),
+      });
+    });
+    const placed = result.current.plan?.clear?.shards.filter((shard) => shard.cell.column === 2);
+    expect(placed?.map((shard) => shard.colorId)).toEqual(["purple", "purple", "purple"]);
+  });
+
   it("reports a required sequence as active until its duration ends", async () => {
     const { result, rerender } = await renderHook(
       (props: { turn: number; events: GameEvent[]; reducedMotion: boolean }) =>
@@ -62,6 +117,27 @@ describe("useEventAnimator", () => {
     });
     expect(result.current.isAnimating).toBe(false);
     expect(result.current.plan).toBeNull();
+  });
+
+  it("has the effect ready on the same screen update that removes the blocks", async () => {
+    // Queued afterwards, it needs a second pass through the whole screen. On a
+    // phone that is a visible gap: the row is already gone and nothing glows yet.
+    const screens: { turn: number; effects: number }[] = [];
+    function Screen({ turn, effects }: { turn: number; effects: number }) {
+      useLayoutEffect(() => {
+        screens.push({ turn, effects });
+      });
+      return null;
+    }
+    function Game({ turn, events }: { turn: number; events: GameEvent[] }) {
+      const animator = useEventAnimator({ turn, events, grid: EMPTY_GRID, reducedMotion: false });
+      return <Screen turn={turn} effects={animator.sequences.length} />;
+    }
+    const view = await render(<Game turn={0} events={[]} />);
+    await act(async () => {
+      view.rerender(<Game turn={1} events={CLEAR_TURN} />);
+    });
+    expect(screens.find((screen) => screen.turn === 1)).toEqual({ turn: 1, effects: 1 });
   });
 
   it("does not lock for a plain placement", async () => {
@@ -156,7 +232,7 @@ describe("useEventAnimator", () => {
       rerender({ turn: 1, events: DOUBLE_CLEAR_TURN, reducedMotion: false });
     });
     const impulse = result.current.boardImpulse;
-    expect(impulse).toMatchObject({ id: "s1:t1", source: "clear", amplitudePx: 2 });
+    expect(impulse).toMatchObject({ id: "s1:t1", source: "clear", amplitudePx: 3 });
 
     await act(async () => {
       result.current.playCue("revive", [{ row: 4, column: 4 }]);
@@ -412,5 +488,18 @@ describe("useEventAnimator", () => {
     });
     expect(result.current.isAnimating).toBe(false);
     expect(result.current.plan).toBeNull();
+  });
+
+  it("retires the effect of a move that is undone", async () => {
+    const hand: HandPiece[] = [];
+    const { result, rerender } = await renderHook(
+      (props: { turn: number; events: GameEvent[] }) =>
+        useEventAnimator({ ...props, grid: EMPTY_GRID, hand, reducedMotion: false }),
+      { initialProps: { turn: 0, events: [] as GameEvent[] } },
+    );
+    await act(async () => rerender({ turn: 1, events: CLEAR_TURN }));
+    expect(result.current.effects).toHaveLength(1);
+    await act(async () => rerender({ turn: 2, events: [{ type: "moveUndone" }] }));
+    expect(result.current.effects).toHaveLength(0);
   });
 });

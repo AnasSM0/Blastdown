@@ -5,10 +5,12 @@ import { THEMES, resolveTheme } from "../../src/ui/themes";
 const reactor = resolveTheme(undefined);
 
 describe("getBadgeVisual (P1-5)", () => {
-  it("maps each timer state to its semantic ring color", () => {
+  it("maps each timer state to its own colour", () => {
     expect(getBadgeVisual("normal", false, reactor).ringColor).toBe(reactor.timerNormal);
     expect(getBadgeVisual("warning", false, reactor).ringColor).toBe(reactor.timerWarning);
-    expect(getBadgeVisual("urgent", false, reactor).ringColor).toBe(reactor.timerCritical);
+    // At 1 the whole badge fills with red; every other state stays dark inside.
+    expect(getBadgeVisual("urgent", false, reactor).fill).toBe(reactor.timerCriticalFill);
+    expect(getBadgeVisual("warning", false, reactor).fill).toBe(reactor.badgeFill);
     expect(getBadgeVisual("normal", true, reactor).ringColor).toBe(reactor.timerFrozen);
   });
 

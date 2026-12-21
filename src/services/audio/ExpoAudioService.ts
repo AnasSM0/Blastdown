@@ -13,7 +13,8 @@ import { MUSIC_SOURCE, SFX_SOURCES } from "./sfxAssets";
 import type { AudioChannelSettings, AudioService, SfxAssetName } from "./types";
 
 const MUSIC_VOLUME = GAMEPLAY_MUSIC_MANIFEST.defaultVolume;
-const EXPLOSION_DUCK_VOLUME = 0.065;
+/** The music drops to under a third while an explosion or the end of a run sounds. */
+const EXPLOSION_DUCK_VOLUME = MUSIC_VOLUME * 0.3;
 export const EXPLOSION_DUCK_MS = 520;
 export const MAX_SFX_VOICES = 4;
 const MAX_DEDUPE_IDENTITIES = 256;
@@ -22,6 +23,10 @@ type Voice = {
   player: AudioPlayer;
   priority: number;
   startedAt: number;
+  /** When the recording will be over. Asking the player (`player.playing`) makes
+   *  the game wait for the main thread, once per player, and that thread is busy
+   *  drawing the very effects the sound belongs to. */
+  endsAt: number;
 };
 
 function safe(action: () => void): void {
@@ -40,12 +45,13 @@ function safeAsync(action: () => Promise<unknown>): void {
   }
 }
 
-function isPlaying(player: AudioPlayer): boolean {
-  try {
-    return player.playing;
-  } catch {
-    return false;
-  }
+function isPlaying(voice: Voice): boolean {
+  return Date.now() < voice.endsAt;
+}
+
+function silence(voice: Voice): void {
+  voice.endsAt = 0;
+  safe(() => voice.player.pause());
 }
 
 /** Expo Audio implementation with one bounded reusable player per asset that
@@ -60,11 +66,60 @@ export function createExpoAudioService(): AudioService {
   let settings: AudioChannelSettings = { soundEnabled: true, musicEnabled: true };
   let music: AudioPlayer | null = null;
   let musicPlaying = false;
+  let musicWanted = false;
   let suspended = false;
   let preloaded = false;
   let released = false;
   let startedAt = 0;
   let duckTimer: ReturnType<typeof setTimeout> | null = null;
+  let activation: Promise<boolean> | null = null;
+  // A preceding service/activity may have left the shared native module off.
+  let nativeActive = false;
+  let modeConfigured = false;
+  let lifecycleGeneration = 0;
+  let sfxGeneration = 0;
+
+  function activate(enabled: boolean): void {
+    // Expo's synchronous play() can run before its asynchronous activation.
+    // Serialize native transitions as well as waiting before requesting play.
+    const previous = activation ?? Promise.resolve(true);
+    const pending = previous
+      .then(async () => {
+        if (released) return;
+        if (enabled && !modeConfigured) {
+          await setAudioModeAsync({ playsInSilentMode: true });
+          modeConfigured = true;
+        }
+        if (!released) await setIsAudioActiveAsync(enabled);
+      })
+      .then(
+        () => {
+          nativeActive = enabled && !released;
+          return !released;
+        },
+        () => {
+          nativeActive = false;
+          return false;
+        },
+      );
+    activation = pending;
+    void pending.then(() => {
+      if (activation === pending) activation = null;
+    });
+  }
+
+  function whenActive(action: () => void): void {
+    if (released || suspended) return;
+    if (!nativeActive && !activation) activate(true);
+    if (!activation) {
+      safe(action);
+      return;
+    }
+    const generation = lifecycleGeneration;
+    void activation.then((ready) => {
+      if (ready && generation === lifecycleGeneration && !released && !suspended) safe(action);
+    });
+  }
 
   function remember(identity: string): boolean {
     if (playedIdentities.has(identity)) return false;
@@ -85,7 +140,7 @@ export function createExpoAudioService(): AudioService {
       player = createAudioPlayer(SFX_SOURCES[asset]);
     });
     if (!player) return null;
-    const voice = { player, priority: 0, startedAt: 0 };
+    const voice = { player, priority: 0, startedAt: 0, endsAt: 0 };
     voices.set(asset, voice);
     return voice;
   }
@@ -114,11 +169,9 @@ export function createExpoAudioService(): AudioService {
   }
 
   function stopSfx(): void {
+    sfxGeneration += 1;
     for (const voice of voices.values()) {
-      safe(() => {
-        voice.player.pause();
-        void voice.player.seekTo(0).catch(() => {});
-      });
+      if (isPlaying(voice)) silence(voice);
     }
   }
 
@@ -129,7 +182,7 @@ export function createExpoAudioService(): AudioService {
       // Audio is noncritical startup work. This method is first called after
       // persisted settings hydrate, so native audio-mode setup and asset cache
       // warming cannot compete with Home's initial render.
-      safeAsync(() => setAudioModeAsync({ playsInSilentMode: false }));
+      if (!suspended) activate(true);
       for (const source of preloadedSources) safeAsync(() => preloadAudio(source));
     },
     configure(next) {
@@ -138,6 +191,14 @@ export function createExpoAudioService(): AudioService {
       if (!next.musicEnabled) service.stopMusic();
     },
     play(request) {
+      if (released || suspended || !settings.soundEnabled) return;
+      if (activation || !nativeActive) {
+        const generation = sfxGeneration;
+        whenActive(() => {
+          if (generation === sfxGeneration) service.play(request);
+        });
+        return;
+      }
       if (!remember(request.identity) || released || suspended || !settings.soundEnabled) return;
       const spec = feedbackSpec(request.cue);
       const definition = SFX_AUDIO_MANIFEST[spec.asset];
@@ -147,20 +208,18 @@ export function createExpoAudioService(): AudioService {
 
       if (spec.ducks) {
         for (const voice of voices.values()) {
-          if (isPlaying(voice.player) && voice.priority < spec.priority) {
-            safe(() => voice.player.pause());
-          }
+          if (isPlaying(voice) && voice.priority < spec.priority) silence(voice);
         }
       }
 
       const existing = voices.get(spec.asset);
-      const active = [...voices.values()].filter((voice) => isPlaying(voice.player));
-      if ((!existing || !isPlaying(existing.player)) && active.length >= MAX_SFX_VOICES) {
+      const active = [...voices.values()].filter(isPlaying);
+      if ((!existing || !isPlaying(existing)) && active.length >= MAX_SFX_VOICES) {
         const victim = [...active].sort(
           (a, b) => a.priority - b.priority || a.startedAt - b.startedAt,
         )[0];
         if (victim.priority > spec.priority) return;
-        safe(() => victim.player.pause());
+        silence(victim);
       }
 
       const voice = playerFor(spec.asset);
@@ -168,6 +227,7 @@ export function createExpoAudioService(): AudioService {
       lastPlayedAt.set(spec.asset, now);
       voice.priority = spec.priority;
       voice.startedAt = ++startedAt;
+      voice.endsAt = now + definition.lengthMs;
       safe(() => {
         voice.player.shouldCorrectPitch = false;
         voice.player.setPlaybackRate(
@@ -195,22 +255,26 @@ export function createExpoAudioService(): AudioService {
     },
     startMusic() {
       if (released || suspended || musicPlaying || !settings.musicEnabled) return;
+      musicWanted = true;
       const player = ensureMusic();
       if (!player) return;
-      musicPlaying = true;
-      safe(() => player.play());
+      whenActive(() => {
+        if (!musicWanted || musicPlaying || !settings.musicEnabled) return;
+        player.play();
+        musicPlaying = true;
+      });
     },
     pauseMusic() {
+      musicWanted = false;
       if (!music || !musicPlaying) return;
       musicPlaying = false;
       safe(() => music?.pause());
     },
     resumeMusic() {
-      if (released || suspended || !music || musicPlaying || !settings.musicEnabled) return;
-      musicPlaying = true;
-      safe(() => music?.play());
+      if (music) service.startMusic();
     },
     stopMusic() {
+      musicWanted = false;
       clearDuck();
       if (!music) return;
       musicPlaying = false;
@@ -222,15 +286,17 @@ export function createExpoAudioService(): AudioService {
     suspend() {
       if (released || suspended) return;
       suspended = true;
+      lifecycleGeneration += 1;
       clearDuck();
       stopSfx();
       service.pauseMusic();
-      safeAsync(() => setIsAudioActiveAsync(false));
+      activate(false);
     },
     resume() {
       if (released || !suspended) return;
       suspended = false;
-      safeAsync(() => setIsAudioActiveAsync(true));
+      lifecycleGeneration += 1;
+      activate(true);
     },
     stopAll() {
       stopSfx();
@@ -239,6 +305,7 @@ export function createExpoAudioService(): AudioService {
     release() {
       if (released) return;
       released = true;
+      lifecycleGeneration += 1;
       service.stopAll();
       for (const voice of voices.values()) safe(() => voice.player.remove());
       voices.clear();

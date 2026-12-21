@@ -286,6 +286,7 @@ describe("B-06 semantic explosion presentation", () => {
       remainingTurns: 0,
       placedOnTurn: 1,
       colorId: "amber",
+      core: { row: 4, column: 4 },
     };
 
     const result = resolveExpirations(grid, { "timed-1": timer }, 123, 9);

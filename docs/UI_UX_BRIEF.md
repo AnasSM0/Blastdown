@@ -1435,11 +1435,11 @@ Complete a row or column to clear it.
 ```
 
 ```text
-Every placed piece has a countdown.
+Some blocks carry a fuse.
 ```
 
 ```text
-Clear every cell before the timer reaches zero.
+Clear the numbered block before it reaches zero.
 ```
 
 ```text

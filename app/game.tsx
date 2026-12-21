@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { BackHandler, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 
-import { BOARD_CONTENT_INSET } from "../src/components/GameBoard";
+import { BoardGlow } from "../src/components/BoardGlow";
 import { BoardImpulseFrame } from "../src/components/BoardImpulseFrame";
+import { ComboHeat } from "../src/components/ComboHeat";
+import { CandyStage, HAS_CANDY_STAGE } from "../src/components/effects/CandyStage";
 import { EffectStack } from "../src/components/effects/EffectStack";
 import { PraiseOverlay } from "../src/components/PraiseOverlay";
 import { PieceTray } from "../src/components/PieceTray";
@@ -15,105 +17,69 @@ import { DefuseConfirmCard } from "../src/components/modals/DefuseConfirmCard";
 import { PauseOverlay } from "../src/components/modals/PauseOverlay";
 import { RunConfirmationCard } from "../src/components/modals/RunConfirmationCard";
 import { RewardedActionBar } from "../src/components/RewardedActionButton";
-import { DragGhost, type DragGhostHandle } from "../src/components/DragGhost";
+import { DragGhost } from "../src/components/DragGhost";
 import { BOARD_SIZE } from "../src/domain/board";
+import type { GameEvent } from "../src/domain/events";
 import type { CellPosition } from "../src/domain/placement";
-import { getShapeById } from "../src/domain/shapes";
 import {
   canActivateFreeze,
   canApplyRewardedDefuse,
+  canUndo,
+  getComboMovesLeft,
+  getDefusesLeft,
+  getFreezesLeft,
+  getNextFuseCountdown,
   getRewardedDefuseTarget,
   getTimerBadgePlacements,
+  nextUndoIsFree,
+  powerUpBlockReason,
+  presentationTurn,
+  undoBlockReason,
+  undosLeft,
 } from "../src/domain/selectors";
 // Resolved behind the build-time flag, so a build with the cinematic renderer
 // off never evaluates Skia at all. See the module's own comment.
 import { BoardRenderer, CINEMATIC_RENDERER } from "../src/rendering/boardRenderer";
-import {
-  fingerPointForDragOrigin,
-  stableDragOriginFromFinger,
-  type BoardLayout,
-  type Point,
-} from "../src/ui/boardGeometry";
+import { cueDelayMs } from "../src/ui/effects/candy";
 import { cellsOfPiece } from "../src/ui/effects/eventEffects";
 import {
   useGameController,
   type GameController,
   type GameControllerOptions,
-  type PlacementIntent,
 } from "../src/hooks/useGameController";
 import { useEffectiveReducedMotion } from "../src/hooks/useEffectiveReducedMotion";
+import { useCandyScene } from "../src/hooks/useCandyScene";
+import { useCandyStageReady } from "../src/hooks/useCandyStageReady";
 import { useEventAnimator } from "../src/hooks/useEventAnimator";
+import { useRunGoal } from "../src/hooks/useRunGoal";
+import { useSettingToggle } from "../src/hooks/useSettingToggle";
 import { usePraiseCelebration } from "../src/hooks/usePraiseCelebration";
 import { useGameAnalytics } from "../src/hooks/useGameAnalytics";
 import { useGameFeedback } from "../src/hooks/useGameFeedback";
+import { usePowerUpHint } from "../src/hooks/usePowerUpHint";
 import { useRewardedAction } from "../src/hooks/useRewardedAction";
+import { useHoverTick } from "../src/hooks/useHaptics";
+import { usePieceDrag } from "../src/hooks/usePieceDrag";
 import { useRewardOutcome } from "../src/hooks/useRewardOutcome";
 import { AudioServiceProvider } from "../src/services/audio";
 import type { AudioService } from "../src/services/audio";
+import { bestScoreFor } from "../src/services/profile/settlement";
 import { StorageServiceProvider, createMemoryStorageService } from "../src/services/storage";
-import { SettingsProvider } from "../src/state/SettingsProvider";
+import { SettingsProvider, useSettings } from "../src/state/SettingsProvider";
 import { AdServiceProvider, REWARD_PLACEMENTS } from "../src/services/ads";
 import type { AdService } from "../src/services/ads";
 import { AnalyticsServiceProvider, rewardOutcome, useAnalytics } from "../src/services/analytics";
 import type { AnalyticsService } from "../src/services/analytics";
+import type { SemanticFeedbackCue } from "../src/services/feedback";
 import { useGameSession } from "../src/state/GameSessionProvider";
 import { useProfile } from "../src/state/ProfileProvider";
-import { spacing } from "../src/ui/theme";
+import { spacing, typography } from "../src/ui/theme";
 import { useTheme } from "../src/ui/ThemeProvider";
+import { cellSizeForBoard, fitBoardSide } from "../src/ui/boardGeometry";
 import { resolveDangerState } from "../src/ui/dangerState";
 import { resolveScoreImpactForTurn } from "../src/ui/scoreImpact";
-import { INVALID_RETURN_MS, dragLiftForCell } from "../src/ui/pieceInteraction";
-
-type DragState = {
-  id: number;
-  handId: string;
-  intent: PlacementIntent;
-  shapeId: string;
-  colorId: string;
-  startX: number;
-  startY: number;
-  visualLift: number;
-};
-
-type ShapeBounds = { maxRow: number; maxColumn: number };
-
-/** Cached shape bounds.
- *
- *  A shape's bounds never change — the catalogue is static — but this ran on
- *  every pointer move of every drag, allocating two intermediate arrays (from
- *  the two `map`s) plus the bounds object each time, and spreading them into
- *  `Math.max`. That is roughly sixty allocations a second of values that were
- *  identical every time, on the one code path that has to stay ahead of a
- *  finger. There are about twelve shapes, so the cache is bounded by the
- *  catalogue and never needs clearing.
- *
- *  A plain loop rather than `map` + spread: no intermediate arrays, and no
- *  argument-count limit if a larger shape is ever added. */
-const shapeBoundsCache = new Map<string, ShapeBounds | null>();
-
-function shapeBoundsFor(shapeId: string): ShapeBounds | null {
-  const cached = shapeBoundsCache.get(shapeId);
-  if (cached !== undefined) {
-    return cached;
-  }
-  const shape = getShapeById(shapeId);
-  let bounds: ShapeBounds | null = null;
-  if (shape) {
-    let maxRow = 0;
-    let maxColumn = 0;
-    for (const cell of shape.cells) {
-      if (cell.row > maxRow) {
-        maxRow = cell.row;
-      }
-      if (cell.column > maxColumn) {
-        maxColumn = cell.column;
-      }
-    }
-    bounds = { maxRow, maxColumn };
-  }
-  shapeBoundsCache.set(shapeId, bounds);
-  return bounds;
-}
+import { INVALID_PREVIEW_MS, dragBoardPreview, trayMetrics } from "../src/ui/pieceInteraction";
+import { hintText, markHintSeen, type PowerUpHintId, type SeenHints } from "../src/ui/powerUpHints";
 
 type GameViewProps = {
   controller: GameController;
@@ -133,37 +99,83 @@ type GameViewProps = {
   /** Persistence boundary supplied by the real session. Isolated component
    * tests default to an already-resolved no-op. */
   flushActiveRun?: () => Promise<void>;
+  /** First-use hints: which have been seen (from the profile) and where to
+   *  record a new one. Left out, no hint shows. */
+  hints?: PowerUpHints;
+};
+
+type PowerUpHints = {
+  seen: SeenHints;
+  onSeen: (hint: PowerUpHintId) => void;
 };
 
 /** Upper bound on the board's edge so it never balloons on tablets/wide screens
  *  (mirrors GameBoard's own maxWidth). */
 const MAX_BOARD_SIZE = 420;
-/** Fixed height the tray + action dock (plus a little breathing room) need
- *  beneath the board. The board's height budget is the content height MINUS this
- *  reserve, so the tray and dock always fit and never clip below the safe area —
- *  even on very short screens or at large text. Tray ≈ 88, dock ≈ 84, gaps ≈ 28. */
-const RESERVED_BELOW_BOARD = 200;
+/** Fixed height of the one-line first-use hint above the power-ups. While any
+ *  hint is unseen it is kept whether or not one shows, so nothing below the
+ *  board moves; once all are seen the board gets it back. */
+const HINT_ROW_HEIGHT = 24;
+/** Height the power-up dock (≈ 70), the gaps around the piece shelf (12 + 8)
+ *  and a little breathing room for large text need beneath the board. */
+const DOCK_AND_GAPS = 120;
+
+/** Height the piece shelf and the power-ups need beneath a board of this size.
+ *  The board's height budget is the content height MINUS this, so they always
+ *  fit and never clip below the safe area, even on very short screens or at
+ *  large text. The shelf grows with the board's cells, so a small board asks
+ *  for less. */
+export function roomBelowBoard(boardSide: number, contentWidth: number, hintRow = true): number {
+  return (
+    trayMetrics(cellSizeForBoard(boardSide), contentWidth).shelfHeight +
+    DOCK_AND_GAPS +
+    (hintRow ? HINT_ROW_HEIGHT : 0)
+  );
+}
+
+function anyHintUnseen(seen: SeenHints): boolean {
+  return !seen.freeze || !seen.defuse || !seen.undo;
+}
 
 /** Board edge length from the measured INNER content box (the content view's own
  *  padding already removed by the caller): the largest square that fits the
- *  available width and the height left after reserving the tray + dock, capped.
+ *  available width and the height left after the shelf and the power-ups, capped.
  *  Returns 0 until measured (nothing renders that frame). Pure — no fixed device
  *  coordinates, just measured geometry. */
-export function computeBoardSide(content: { width: number; height: number }): number {
-  if (content.width <= 0 || content.height <= 0) {
-    return 0;
-  }
-  const heightBudget = content.height - RESERVED_BELOW_BOARD;
-  if (heightBudget <= 0) {
-    return 0;
-  }
-  return Math.min(content.width, heightBudget, MAX_BOARD_SIZE);
+export function computeBoardSide(
+  content: { width: number; height: number },
+  hintRow = true,
+): number {
+  return fitBoardSide(
+    content,
+    (side) => roomBelowBoard(side, content.width, hintRow),
+    MAX_BOARD_SIZE,
+  );
 }
+
+const NO_EVENTS: readonly GameEvent[] = [];
+const NO_CELLS: readonly number[] = [];
+
+/** Cells with a block on them in these lines, counted row by row. */
+function blocksInLines(
+  grid: GameController["state"]["grid"],
+  { rows, columns }: { rows: readonly number[]; columns: readonly number[] },
+): readonly number[] {
+  if (rows.length + columns.length === 0) {
+    return NO_CELLS;
+  }
+  return grid.flatMap((line, row) =>
+    line.flatMap((cell, column) =>
+      cell.kind !== "empty" && (rows.includes(row) || columns.includes(column))
+        ? [row * line.length + column]
+        : [],
+    ),
+  );
+}
+const resolvedFlush = (): Promise<void> => Promise.resolve();
 
 /** Presentational gameplay screen over a supplied controller. Holds no
  *  gameplay rules — every decision is delegated to the domain controller. */
-const resolvedFlush = (): Promise<void> => Promise.resolve();
-
 export function GameView({
   controller,
   best = 0,
@@ -172,47 +184,117 @@ export function GameView({
   onResults,
   onRestart,
   flushActiveRun = resolvedFlush,
+  hints,
 }: GameViewProps) {
   const { state } = controller;
+  // Every hook below that tells turns apart counts with this, not `state.turn`:
+  // an undo takes `turn` back by one, and the move that follows would then
+  // reuse the undone move's ids and lose its effect, sound and score count.
+  const turn = presentationTurn(state);
+  const [paused, setPaused] = useState(false);
+  const hint = usePowerUpHint({
+    state,
+    events: controller.lastEvents,
+    turn,
+    seen: hints?.seen,
+    onSeen: hints?.onSeen,
+    paused,
+  });
+  // The hint row keeps its room only while some hint is still unseen. Decided
+  // once, when the flags are first known on this screen, so nothing moves in
+  // the middle of a run. Until then the room is kept.
+  const [rowDecision, setRowDecision] = useState<boolean | null>(() =>
+    hints ? anyHintUnseen(hints.seen) : null,
+  );
+  if (rowDecision === null && hints) {
+    setRowDecision(anyHintUnseen(hints.seen));
+  }
+  const hintRow = rowDecision ?? true;
   const reducedMotion = useEffectiveReducedMotion();
+  // With the stage, it alone shows a turn: the older layers, the words and the
+  // cell settle below stay off. They remain for builds without it, for reduced
+  // motion, and for as long as the stage cannot draw.
+  const stageReady = useCandyStageReady();
+  const onStage = HAS_CANDY_STAGE && stageReady && !CINEMATIC_RENDERER && !reducedMotion;
   const animator = useEventAnimator({
-    turn: state.turn,
+    turn,
     events: controller.lastEvents,
     // The grid is needed to locate a defused piece's cells: `pieceDefused`
     // carries its identity/timer outcome but not its footprint, and by the time
     // it is handled the piece is gone from the current board.
     grid: state.grid,
+    hand: state.hand,
     reducedMotion,
+    turnEffects: !onStage,
   });
+  const { goal, moment: goalMoment } = useRunGoal({
+    score: state.score,
+    best,
+    classic: state.startedOnClassicRules === true,
+    sessionGeneration: controller.sessionGeneration,
+    turn,
+    undone: controller.lastEvents.some((event) => event.type === "moveUndone"),
+  });
+  const scene = useCandyScene({
+    enabled: onStage,
+    sessionGeneration: controller.sessionGeneration,
+    turn,
+    grid: state.grid,
+    hand: state.hand,
+    timers: state.activeTimers,
+    events: controller.lastEvents,
+    combo: state.combo,
+    goal: goalMoment,
+  });
+  const scoreTiming = useMemo(
+    () =>
+      scene
+        ? {
+            delayMs: scene.countFrom,
+            durationMs: scene.countFor || undefined,
+            goalHoldMs: scene.starVeil?.until ?? 0,
+          }
+        : undefined,
+    [scene],
+  );
+  const cueDelay = useCallback((cue: SemanticFeedbackCue) => cueDelayMs(scene, cue), [scene]);
   const {
     current: activePraise,
     complete: completePraise,
     reset: resetPraise,
-  } = usePraiseCelebration({ turn: state.turn, events: controller.lastEvents });
+  } = usePraiseCelebration({
+    turn,
+    events: onStage ? NO_EVENTS : controller.lastEvents,
+    goal: onStage ? null : goalMoment,
+  });
   // Turn-scoped gameplay analytics (placed/line/defused/explosion/rubble),
-  // logged once per turn from the domain event stream.
+  // logged once per turn from the domain event stream. It keeps the rules'
+  // own turn: an undo takes it back, and the move made again is logged again.
   useGameAnalytics({ turn: state.turn, events: controller.lastEvents });
   const { track } = useAnalytics();
+  const { settings } = useSettings();
+  const handleSettingToggle = useSettingToggle();
   const theme = useTheme();
   const danger = useMemo(
     () => resolveDangerState({ activeTimers: state.activeTimers }),
     [state.activeTimers],
   );
   const scoreImpact = useMemo(
-    () => resolveScoreImpactForTurn(controller.lastEvents, state.turn),
-    [controller.lastEvents, state.turn],
+    () => resolveScoreImpactForTurn(controller.lastEvents, turn),
+    [controller.lastEvents, turn],
   );
 
-  const [paused, setPaused] = useState(false);
   const feedback = useGameFeedback({
     sessionGeneration: controller.sessionGeneration,
-    turn: state.turn,
+    turn,
     events: controller.lastEvents,
     status: state.status,
     paused,
     combo: state.combo,
     score: state.score,
     previousBest: best,
+    goal: goalMoment,
+    cueDelay,
   });
   const beforeReward = useCallback(async () => {
     await flushActiveRun();
@@ -230,7 +312,7 @@ export function GameView({
   // content view's own padding is subtracted here — otherwise the board would be
   // sized to the full padded width and overrun both gutters.
   const [contentBox, setContentBox] = useState({ width: 0, height: 0 });
-  const boardSide = boardSize ?? computeBoardSide(contentBox);
+  const boardSide = boardSize ?? computeBoardSide(contentBox, hintRow);
   const handleContentLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     const innerWidth = Math.max(0, width - 2 * spacing.screenPadding);
@@ -248,33 +330,43 @@ export function GameView({
   // so Freeze and Defuse present, sound, and time out identically.
   const freezeOutcome = useRewardOutcome(reducedMotion);
   const defuseOutcome = useRewardOutcome(reducedMotion);
+  const undoOutcome = useRewardOutcome(reducedMotion);
   const [previewOrigin, setPreviewOrigin] = useState<CellPosition | null>(null);
-  const [drag, setDrag] = useState<DragState | null>(null);
-  const [dragOrigin, setDragOrigin] = useState<CellPosition | null>(null);
-  const [returning, setReturning] = useState(false);
-  const [cellSize, setCellSize] = useState(boardSize ? boardSizeToCell(boardSize) : 0);
+  const [cellSize, setCellSize] = useState(boardSize ? cellSizeForBoard(boardSize) : 0);
 
   // Only authoritative interaction states block a new action. Presentation
   // effects intentionally do not participate: their queue can remain active
   // across later turns. A live drag blocks every new action except its own
   // move/finalize callbacks.
-  const inputLocked =
+  const otherwiseLocked =
     reward.pending ||
     paused ||
     defuseConfirmOpen ||
     restartConfirmation === "open" ||
-    state.status !== "playing" ||
-    (drag !== null && !returning);
+    state.status !== "playing";
+  // The board's press handler and the drag both read the controller through a
+  // ref, so their identity stays stable while they still see current values.
+  const controllerRef = useRef(controller);
+  const hoverTick = useHoverTick();
+  const pieceDrag = usePieceDrag({
+    controllerRef,
+    locked: otherwiseLocked,
+    cellSize,
+    boardSize,
+    onStart: () => setPreviewOrigin(null),
+    onLock: hoverTick,
+    onRejected: (onBoard) => {
+      feedback.emit("invalidPlacement");
+      // A drop onto the board that the rules refused counts as a rejected
+      // placement attempt; a drop outside it does not.
+      if (onBoard) {
+        track({ name: "piece_rejected" });
+      }
+    },
+  });
+  const { boardRef, ghostRef, drag, dragOrigin, returning, clearDrag, noteCellSize } = pieceDrag;
+  const inputLocked = otherwiseLocked || pieceDrag.active;
 
-  const boardRef = useRef<View>(null);
-  const ghostRef = useRef<DragGhostHandle>(null);
-  const boardLayoutRef = useRef<BoardLayout | null>(null);
-  const cellSizeRef = useRef(cellSize);
-  const lastDragOriginRef = useRef<CellPosition | null>(null);
-  const dragRef = useRef<DragState | null>(null);
-  const visibleDragIdRef = useRef<number | null>(null);
-  const dragSequenceRef = useRef(0);
-  const dragFinalizedRef = useRef(false);
   const invalidPreviewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The board's press handler must keep a stable identity: `controller` is a
   // fresh object every render and `inputLocked` flips on pause, modal, drag,
@@ -282,7 +374,6 @@ export function GameView({
   // of those and re-render all 64 cells for unrelated screen state.
   // Both are read through refs written in an effect, so the handler stays
   // referentially stable while still seeing current values when it runs.
-  const controllerRef = useRef(controller);
   const inputLockedRef = useRef(inputLocked);
   useEffect(() => {
     controllerRef.current = controller;
@@ -295,11 +386,13 @@ export function GameView({
   const placement = useMemo(() => {
     const event = controller.lastEvents.find((candidate) => candidate.type === "piecePlaced");
     return event && event.type === "piecePlaced"
-      ? { cells: event.cells, nonce: `${controller.sessionGeneration}:${state.turn}` }
+      ? { cells: event.cells, nonce: `${controller.sessionGeneration}:${turn}` }
       : { cells: [] as CellPosition[], nonce: undefined };
-  }, [controller.lastEvents, controller.sessionGeneration, state.turn]);
+  }, [controller.lastEvents, controller.sessionGeneration, turn]);
+  // Keyed by the presentation turn: an undone refill would bring back the
+  // same refill count, and the refill made again must still animate.
   const refillNonce = controller.lastEvents.some((event) => event.type === "handRefilled")
-    ? state.handRefills
+    ? turn
     : undefined;
   const { clearSelection, previewAt, previewFor, selectedHandId } = controller;
 
@@ -311,12 +404,21 @@ export function GameView({
     () => (previewOrigin ? previewAt(previewOrigin) : null),
     [previewAt, previewOrigin],
   );
-  // During drag the native-backed ghost is the one placement silhouette. The
-  // board receives only the same prediction's clear lanes, preventing a second
-  // ghost from stacking underneath while preserving B-02 pre-clear semantics.
+  // During a drag the board shows the landing under the held block, in its
+  // colour, with the lanes that would clear; nothing where it does not fit.
   const preview = useMemo(
-    () => (dragPreview ? { ...dragPreview, cells: [], conflictCells: [] } : tapPreview),
+    () => (dragPreview ? dragBoardPreview(dragPreview) : tapPreview),
     [dragPreview, tapPreview],
+  );
+
+  const previewColorId = dragPreview
+    ? drag?.colorId
+    : state.hand.find((piece) => piece.handId === selectedHandId)?.colorId;
+  // The blocks that would clear if the piece were let go here. The stage makes
+  // them tremble.
+  const ready = useMemo(
+    () => (onStage && preview?.valid ? blocksInLines(state.grid, preview.clear) : NO_CELLS),
+    [onStage, preview, state.grid],
   );
 
   // Per-empty-cell anchor validity for the selected piece, for the board's
@@ -341,10 +443,13 @@ export function GameView({
     return hints;
   }, [previewAt, selectedHandId, state.grid]);
 
-  const handleCellSizeChange = useCallback((size: number) => {
-    cellSizeRef.current = size;
-    setCellSize(size);
-  }, []);
+  const handleCellSizeChange = useCallback(
+    (size: number) => {
+      noteCellSize(size);
+      setCellSize(size);
+    },
+    [noteCellSize],
+  );
 
   const handleSelect = useCallback(
     (handId: string) => {
@@ -390,7 +495,7 @@ export function GameView({
         invalidPreviewTimerRef.current = setTimeout(() => {
           invalidPreviewTimerRef.current = null;
           setPreviewOrigin(null);
-        }, INVALID_RETURN_MS);
+        }, INVALID_PREVIEW_MS);
         feedback.emit("invalidPlacement");
         track({ name: "piece_rejected" });
       }
@@ -420,190 +525,11 @@ export function GameView({
     [],
   );
 
-  const measureBoard = useCallback(() => {
-    const captureLayout = (x: number, y: number) => {
-      const size = cellSizeRef.current;
-      if (size <= 0) {
-        boardLayoutRef.current = null;
-        return;
-      }
-      boardLayoutRef.current = {
-        contentLeft: x + BOARD_CONTENT_INSET,
-        contentTop: y + BOARD_CONTENT_INSET,
-        cellSize: size,
-        pitch: size + spacing.gridGutter,
-        size: BOARD_SIZE,
-      };
-    };
-    // A fixed board size is the existing isolated-test seam. Jest has no native
-    // window measurement, so anchor that synthetic board at the window origin;
-    // production always takes the measured branch below.
-    if (boardSize !== undefined) {
-      captureLayout(0, 0);
-      return;
-    }
-    boardRef.current?.measureInWindow((x, y, _width, _height) => captureLayout(x, y));
-  }, [boardSize]);
-
-  const originForPoint = useCallback(
-    (
-      shapeId: string,
-      point: Point,
-      visualLift: number,
-      previous: CellPosition | null,
-    ): CellPosition | null => {
-      const layout = boardLayoutRef.current;
-      const bounds = shapeBoundsFor(shapeId);
-      if (!layout || !bounds) {
-        return null;
-      }
-      return stableDragOriginFromFinger(point, bounds, visualLift, layout, previous);
-    },
-    [],
-  );
-
-  const ghostPointForOrigin = useCallback(
-    (shapeId: string, origin: CellPosition, visualLift: number): Point | null => {
-      const layout = boardLayoutRef.current;
-      const bounds = shapeBoundsFor(shapeId);
-      return layout && bounds ? fingerPointForDragOrigin(origin, bounds, visualLift, layout) : null;
-    },
-    [],
-  );
-
-  const handleDragStart = useCallback(
-    (handId: string, point: Point) => {
-      const activeController = controllerRef.current;
-      const piece = activeController.state.hand.find((candidate) => candidate.handId === handId);
-      const intent = activeController.createPlacementIntent(handId);
-      if (
-        inputLocked ||
-        dragRef.current !== null ||
-        !piece ||
-        !intent ||
-        cellSizeRef.current <= 0
-      ) {
-        return;
-      }
-      activeController.clearSelection();
-      setPreviewOrigin(null);
-      measureBoard();
-      lastDragOriginRef.current = null;
-      setDragOrigin(null);
-      dragFinalizedRef.current = false;
-      const visualLift = dragLiftForCell(cellSizeRef.current);
-      const nextDrag: DragState = {
-        id: ++dragSequenceRef.current,
-        handId,
-        intent,
-        shapeId: piece.shapeId,
-        colorId: piece.colorId,
-        startX: point.x,
-        startY: point.y,
-        visualLift,
-      };
-      dragRef.current = nextDrag;
-      visibleDragIdRef.current = nextDrag.id;
-      setReturning(false);
-      setDrag(nextDrag);
-    },
-    [inputLocked, measureBoard],
-  );
-
-  const handleDragMove = useCallback(
-    (handId: string, point: Point) => {
-      const activeDrag = dragRef.current;
-      if (!activeDrag || activeDrag.handId !== handId || dragFinalizedRef.current) {
-        return;
-      }
-      const last = lastDragOriginRef.current;
-      const origin = originForPoint(activeDrag.shapeId, point, activeDrag.visualLift, last);
-      const snappedPoint = origin
-        ? ghostPointForOrigin(activeDrag.shapeId, origin, activeDrag.visualLift)
-        : null;
-      ghostRef.current?.moveTo(snappedPoint?.x ?? point.x, snappedPoint?.y ?? point.y);
-      const changed =
-        (origin === null) !== (last === null) ||
-        (origin !== null &&
-          last !== null &&
-          (origin.row !== last.row || origin.column !== last.column));
-      if (changed) {
-        lastDragOriginRef.current = origin;
-        setDragOrigin(origin);
-      }
-    },
-    [ghostPointForOrigin, originForPoint],
-  );
-
-  const clearDrag = useCallback((expectedId?: number) => {
-    if (expectedId !== undefined && visibleDragIdRef.current !== expectedId) {
-      return;
-    }
-    visibleDragIdRef.current = null;
-    dragRef.current = null;
-    dragFinalizedRef.current = false;
-    setDrag(null);
-    setDragOrigin(null);
-    setReturning(false);
-    lastDragOriginRef.current = null;
-  }, []);
-
-  const handleDragEnd = useCallback(
-    (handId: string, point: Point) => {
-      const activeDrag = dragRef.current;
-      // Native gesture completion can be delivered twice around cancellation /
-      // unmount edges. Consume the logical finalize synchronously so the second
-      // delivery produces neither a turn nor duplicate imperative feedback.
-      if (!activeDrag || activeDrag.handId !== handId || dragFinalizedRef.current) {
-        return;
-      }
-      dragFinalizedRef.current = true;
-      const origin = originForPoint(
-        activeDrag.shapeId,
-        point,
-        activeDrag.visualLift,
-        lastDragOriginRef.current,
-      );
-      // The pre-clear state ends with the gesture. Any following clear visuals
-      // belong to the committed effect system, including while a rejected
-      // piece animates back to its tray.
-      lastDragOriginRef.current = null;
-      setDragOrigin(null);
-      const placed = origin ? controllerRef.current.place(activeDrag.intent, origin) : false;
-      if (placed) {
-        clearDrag(activeDrag.id);
-      } else {
-        // Dropped outside the board or onto an invalid cell: play the return
-        // animation, which clears the drag on completion. A drop onto the board
-        // that the domain rejected counts as a rejected placement attempt.
-        feedback.emit("invalidPlacement");
-        dragRef.current = null;
-        setReturning(true);
-        if (origin) {
-          track({ name: "piece_rejected" });
-        }
-      }
-    },
-    [clearDrag, feedback, originForPoint, track],
-  );
-
-  const handleDragCancel = useCallback((handId: string) => {
-    const activeDrag = dragRef.current;
-    if (!activeDrag || activeDrag.handId !== handId || dragFinalizedRef.current) {
-      return;
-    }
-    dragFinalizedRef.current = true;
-    dragRef.current = null;
-    lastDragOriginRef.current = null;
-    setDragOrigin(null);
-    setReturning(true);
-  }, []);
-
   // A controller state replacement (hydrate/restart/external session swap)
   // invalidates every captured intent. Clear the matching presentation too, so
   // an old ghost can never survive into the new authoritative snapshot.
   useEffect(() => {
-    if (visibleDragIdRef.current !== null) {
+    if (pieceDrag.hasVisibleDrag()) {
       clearDrag();
     }
     // `state` identity changes only at an authoritative controller commit.
@@ -637,6 +563,36 @@ export function GameView({
         freezeOutcome.settle(result, applied);
       });
   }, [controller, feedback, freezeOutcome, inputLocked, reward, state, track]);
+
+  const handleUndo = useCallback(() => {
+    if (inputLocked || !canUndo(state)) {
+      return;
+    }
+    clearSelection();
+    setPreviewOrigin(null);
+    // The first undo of a run is free: no ad, straight back.
+    if (nextUndoIsFree(state)) {
+      if (controller.undo()) {
+        feedback.emit("undoApplied");
+      }
+      return;
+    }
+    feedback.emit("uiTap");
+    undoOutcome.begin();
+    // As with Freeze: an earned ad is not a granted undo until the domain
+    // accepts it, and a rejected one is never reported as a success.
+    let applied = false;
+    void reward
+      .run(REWARD_PLACEMENTS.undo, () => {
+        if (controller.undo()) {
+          applied = true;
+          feedback.emit("undoApplied");
+        }
+      })
+      .then((result) => {
+        undoOutcome.settle(result, applied);
+      });
+  }, [clearSelection, controller, feedback, inputLocked, reward, state, undoOutcome]);
 
   const handleDefuseOpen = useCallback(() => {
     if (inputLocked || !canApplyRewardedDefuse(state)) {
@@ -729,9 +685,10 @@ export function GameView({
     clearDrag();
     freezeOutcome.reset();
     defuseOutcome.reset();
+    undoOutcome.reset();
     animator.reset();
     resetPraise();
-  }, [animator, clearDrag, defuseOutcome, freezeOutcome, resetPraise]);
+  }, [animator, clearDrag, defuseOutcome, freezeOutcome, resetPraise, undoOutcome]);
 
   const handleRestart = useCallback(() => {
     feedback.emit("uiTap");
@@ -793,6 +750,9 @@ export function GameView({
   }, [handlePause, handleResume, paused, restartConfirmation, state.status]);
 
   const freezeActive = state.freezeTurnsRemaining > 0;
+  const hasFuse = Object.keys(state.activeTimers).length > 0;
+  const freezesLeft = getFreezesLeft(state);
+  const defusesLeft = getDefusesLeft(state);
   const defuseTarget = defuseConfirmOpen ? getRewardedDefuseTarget(state) : null;
 
   // Which board draws is decided at module scope (see `BoardRenderer` above),
@@ -805,8 +765,6 @@ export function GameView({
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.appBackground }]} testID="game-screen">
-      {/* Programmatic reactor-depth background (P1-2), full-bleed behind the
-          safe-area content and never interactive. */}
       <ReactorBackground />
       <SafeAreaView style={styles.safe} edges={["top", "bottom", "left", "right"]}>
         {/* Zone 1 — compact HUD, showing the persisted best score (P1-2). */}
@@ -814,7 +772,11 @@ export function GameView({
           score={state.score}
           best={best}
           combo={state.combo}
+          comboMovesLeft={getComboMovesLeft(state)}
           impact={scoreImpact}
+          goal={goal}
+          classic={state.startedOnClassicRules === true}
+          timing={scoreTiming}
           onPause={handlePause}
           reducedMotion={reducedMotion}
         />
@@ -828,18 +790,7 @@ export function GameView({
                 collapsable={false}
                 style={[styles.boardWrapper, { width: boardSide, height: boardSide }]}
               >
-                <View
-                  pointerEvents="none"
-                  style={[
-                    styles.boardAmbientFrame,
-                    {
-                      borderColor: `${theme.boardFrameCorner}80`,
-                      backgroundColor: `${theme.boardFrameCorner}08`,
-                      shadowColor: theme.boardFrameCorner,
-                    },
-                  ]}
-                  testID="board-ambient-frame"
-                />
+                <BoardGlow />
                 <BoardImpulseFrame impulse={boardImpulse} reducedMotion={reducedMotion}>
                   <BoardRenderer
                     grid={state.grid}
@@ -847,10 +798,11 @@ export function GameView({
                     danger={danger}
                     boardSize={boardSide}
                     preview={preview}
+                    previewColorId={previewColorId}
                     onCellPress={handleCellPress}
                     onCellPreviewChange={handleCellPreviewChange}
                     onCellSizeChange={handleCellSizeChange}
-                    placedCells={placement.cells}
+                    placedCells={onStage ? undefined : placement.cells}
                     placementNonce={placement.nonce}
                     highlightPieceId={defuseTarget?.id ?? null}
                     reducedMotion={reducedMotion}
@@ -873,6 +825,7 @@ export function GameView({
                       onStarted={animator.startedDrawing}
                     />
                   ) : null}
+                  <ComboHeat combo={state.combo} reducedMotion={reducedMotion} />
                 </BoardImpulseFrame>
                 {activePraise ? (
                   <PraiseOverlay
@@ -891,18 +844,35 @@ export function GameView({
               selectedHandId={controller.selectedHandId}
               onSelect={handleSelect}
               onPickup={handlePickup}
-              onDragStart={handleDragStart}
-              onDragMove={handleDragMove}
-              onDragEnd={handleDragEnd}
-              onDragCancel={handleDragCancel}
+              onDragStart={pieceDrag.onDragStart}
+              onDragMove={pieceDrag.onDragMove}
+              onDragEnd={pieceDrag.onDragEnd}
+              onDragCancel={pieceDrag.onDragCancel}
               draggingHandId={drag?.handId ?? null}
               reducedMotion={reducedMotion}
               boardCellSize={cellSize}
               availableWidth={contentBox.width || boardSide || 320}
               refillNonce={refillNonce}
+              fuseCountdown={getNextFuseCountdown(state)}
             />
           </View>
           <View style={styles.actionZone} testID="gameplay-action-zone">
+            {hintRow ? (
+              <View pointerEvents="none" style={styles.hintRow} testID="power-up-hint">
+                {hint ? (
+                  <Text
+                    testID="power-up-hint-text"
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                    maxFontSizeMultiplier={1.3}
+                    style={[styles.hintText, { color: theme.onSurface }]}
+                  >
+                    {hintText(hint.hint, hint.seen)}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
             <RewardedActionBar
               reducedMotion={reducedMotion}
               freeze={{
@@ -914,6 +884,8 @@ export function GameView({
                 // Rule-unavailable (no timers to freeze / uses spent) when idle,
                 // distinct from a temporary input lock.
                 unavailable: !freezeActive && !canActivateFreeze(state),
+                reason: powerUpBlockReason(freezesLeft, hasFuse),
+                usesLeft: freezesLeft,
                 rewarded: true,
                 phase: freezeOutcome.phase,
                 active: freezeActive,
@@ -926,13 +898,36 @@ export function GameView({
                 onPress: handleDefuseOpen,
                 disabled: inputLocked || (!defuseConfirmOpen && !canApplyRewardedDefuse(state)),
                 unavailable: !defuseConfirmOpen && !canApplyRewardedDefuse(state),
+                reason: powerUpBlockReason(defusesLeft, hasFuse),
+                usesLeft: defusesLeft,
                 rewarded: true,
                 phase: defuseOutcome.phase,
                 selected: defuseConfirmOpen,
               }}
+              undo={{
+                label: "UNDO",
+                glyph: "↶",
+                testID: "undo-button",
+                onPress: handleUndo,
+                disabled: inputLocked || !canUndo(state),
+                unavailable: !canUndo(state),
+                reason: undoBlockReason(state),
+                usesLeft: undosLeft(state),
+                rewarded: !nextUndoIsFree(state),
+                free: nextUndoIsFree(state),
+                phase: undoOutcome.phase,
+              }}
             />
           </View>
         </View>
+        {onStage ? (
+          <CandyStage
+            scene={scene}
+            session={controller.sessionGeneration}
+            cut={state.undoUses}
+            ready={ready}
+          />
+        ) : null}
         {defuseConfirmOpen ? (
           <DefuseConfirmCard
             onConfirm={handleDefuseConfirm}
@@ -946,6 +941,8 @@ export function GameView({
             onResume={handleResume}
             onRestart={handleRestart}
             onHome={handleHome}
+            settings={settings}
+            onToggle={handleSettingToggle}
             reducedMotion={reducedMotion}
           />
         ) : null}
@@ -974,12 +971,16 @@ export function GameView({
           ref={ghostRef}
           shapeId={drag.shapeId}
           colorId={drag.colorId}
+          fuseCountdown={drag.live ? getNextFuseCountdown(state) : undefined}
           cellSize={cellSize}
           initialX={drag.startX}
           initialY={drag.startY}
-          valid={dragPreview?.valid ?? false}
+          // Between the tray and the board there is nothing to be wrong about.
+          valid={dragPreview?.valid ?? true}
+          overBoard={dragPreview !== null}
           visualLift={drag.visualLift}
           returning={returning}
+          home={drag.home}
           reducedMotion={reducedMotion}
           onReturnComplete={() => clearDrag(drag.id)}
         />
@@ -1002,6 +1003,8 @@ type GameScreenContentProps = {
   onExit?: () => void;
   onResults?: () => void;
   onRestart?: () => void;
+  /** Test seam: first-use hint flags and the recorder. */
+  hints?: PowerUpHints;
 };
 
 /** Test entry point: builds a controller from injected options so a crafted
@@ -1017,6 +1020,7 @@ export function GameScreenContent({
   onExit,
   onResults,
   onRestart,
+  hints,
 }: GameScreenContentProps) {
   const controller = useGameController(controllerOptions);
   const storage = useMemo(() => createMemoryStorageService(), []);
@@ -1033,6 +1037,7 @@ export function GameScreenContent({
                 onExit={onExit}
                 onResults={onResults}
                 onRestart={onRestart}
+                hints={hints}
               />
             </AdServiceProvider>
           </AudioServiceProvider>
@@ -1042,19 +1047,26 @@ export function GameScreenContent({
   );
 }
 
-/** Content cell size implied by a fixed outer board size (test seam parity
- *  with GameBoard's own computation). */
-function boardSizeToCell(outerSize: number): number {
-  const contentSize = outerSize - 2 * BOARD_CONTENT_INSET;
-  return (contentSize - (BOARD_SIZE - 1) * spacing.gridGutter) / BOARD_SIZE;
-}
-
 export default function GameScreen() {
   const router = useRouter();
   const { controller, startNewRun, clearActiveRun, flushActiveRun } = useGameSession();
   // Single profile read path for the HUD best score; before load this is the
   // default profile (bestScore 0), which is a safe value to display.
-  const { profile } = useProfile();
+  const { profile, loaded, updateProfile } = useProfile();
+  const recordHint = useCallback(
+    (hint: PowerUpHintId) => {
+      void updateProfile((current) => ({
+        ...current,
+        seenHints: markHintSeen(current.seenHints, hint),
+      }));
+    },
+    [updateProfile],
+  );
+  // No hint until the saved flags are in, so one already seen never flashes up.
+  const hints = useMemo(
+    () => (loaded ? { seen: profile.seenHints, onSeen: recordHint } : undefined),
+    [loaded, profile.seenHints, recordHint],
+  );
   const handleExit = useCallback(() => {
     router.replace("/");
   }, [router]);
@@ -1065,11 +1077,12 @@ export default function GameScreen() {
   return (
     <GameView
       controller={controller}
-      best={profile.bestScore}
+      best={bestScoreFor(profile, controller.state)}
       flushActiveRun={flushActiveRun}
       onRestart={startNewRun}
       onExit={handleExit}
       onResults={handleResults}
+      hints={hints}
     />
   );
 }
@@ -1101,24 +1114,25 @@ const styles = StyleSheet.create({
   boardWrapper: {
     alignSelf: "center",
   },
-  boardAmbientFrame: {
-    position: "absolute",
-    top: -6,
-    right: -6,
-    bottom: -6,
-    left: -6,
-    borderWidth: 1,
-    borderRadius: 13,
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 0 },
-  },
+  // A clear gap sets the shelf apart from the board.
   trayZone: {
     justifyContent: "center",
-    marginTop: spacing.xs,
+    marginTop: spacing.md,
   },
   actionZone: {
     justifyContent: "center",
     marginTop: spacing.sm,
+  },
+  hintRow: {
+    height: HINT_ROW_HEIGHT,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: spacing.sm,
+  },
+  hintText: {
+    ...typography.buttonText,
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: "center",
   },
 });

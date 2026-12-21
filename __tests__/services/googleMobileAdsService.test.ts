@@ -56,6 +56,7 @@ function harness() {
     {
       rewarded_freeze: "freeze-unit",
       rewarded_defuse: "defuse-unit",
+      rewarded_undo: "undo-unit",
     },
     sdk,
   );
@@ -78,7 +79,7 @@ describe("GoogleMobileAdsService", () => {
       showPrivacyOptions: jest.fn(() => Promise.resolve("not-required")),
     };
     const service = createGoogleMobileAdsService(
-      { rewarded_freeze: null, rewarded_defuse: null },
+      { rewarded_freeze: null, rewarded_defuse: null, rewarded_undo: null },
       sdk,
     );
 

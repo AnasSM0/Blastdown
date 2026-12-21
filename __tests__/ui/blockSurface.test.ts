@@ -1,4 +1,5 @@
 import { blockSurface, type BlockVariant } from "../../src/ui/blockSurface";
+import { LANDING_EDGE_WIDTH, LANDING_FILL_OPACITY } from "../../src/config/drag";
 import { blockColor, THEMES, resolveTheme } from "../../src/ui/themes";
 
 const reactor = resolveTheme(undefined);
@@ -75,6 +76,24 @@ describe("blockSurface material (P1-4)", () => {
     expect(critical.fill).not.toBe(normal.fill);
     // The danger read is intensity, not hue: stronger glow than normal.
     expect(critical.glow).not.toBeNull();
+  });
+
+  it("draws a landing as a see-through copy of the block, full-colour edge", () => {
+    for (const theme of THEMES) {
+      for (const colorId of COLOR_IDS) {
+        const accent = blockColor(theme, colorId);
+        const landing = blockSurface(theme, accent, "previewValid");
+        const alpha = Math.round(LANDING_FILL_OPACITY * 255);
+        expect(landing.fill.toLowerCase()).toBe(
+          `${accent}${alpha.toString(16).padStart(2, "0")}`.toLowerCase(),
+        );
+        expect(landing.edge).toBe(accent);
+        expect(landing.borderWidth).toBe(LANDING_EDGE_WIDTH);
+        expect(landing.dashed).toBe(false);
+      }
+    }
+    expect(LANDING_FILL_OPACITY).toBeGreaterThanOrEqual(0.35);
+    expect(LANDING_EDGE_WIDTH).toBe(2);
   });
 
   it("uses a dashed edge as the non-color cue for invalid/conflict previews", () => {

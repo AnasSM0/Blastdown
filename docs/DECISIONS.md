@@ -2295,3 +2295,393 @@ Large QA captures, reference media, dependencies, IDE files, secrets, and
 duplicate local checkouts remain local. Compact QA findings can be versioned as
 documentation while their recordings and detailed evidence remain under
 `D:\blastdown\qa-evidence`. Project work continues from the D: checkout.
+
+---
+
+## 2026-12-17 — Owner approves the V2 scope and the Lively start rules
+
+The owner approved a staged V2, recorded in `docs/PRD.md` ("V2 Scope") and
+`AGENTS.md`, and authorized stage 1. The V1 scope lock stays as the baseline and
+is replaced only where V2 says so.
+
+Stage 1 changes these gameplay rules, all in `docs/GAME_RULES.md`:
+
+- only some pieces carry a fuse, from the first hand;
+- clearing the numbered cell defuses a piece, instead of clearing all of it;
+- a new hand is redrawn when nothing in it fits, avoids repeated shapes, and
+  starts with small and medium shapes. This replaces the rule that the generator
+  never reads the board. It may read it only to help the player;
+- the combo survives two placements without a clear.
+
+The owner chose this version, called "Lively start", after playing a browser
+prototype on 2026-12-17. No outside player has tested it, so player preference
+is not proven. The owner chose to postpone outside testing.
+
+Persistence impact: `GAME_STATE_VERSION` 2, active-run envelope 3, profile 3.
+Unfinished runs are migrated and finish into "Classic best". The old best score
+is kept under that name and the new best starts at zero, because the scores are
+not comparable. A finished run is now settled when it ends, not when Results
+opens, so closing the app on the game-over screen cannot lose a best score.
+Restarting or starting a new game also settles the run it replaces.
+
+No dependency, advertisement, consent, analytics provider, or release setting
+changes in stage 1.
+
+Sound behaviour changes in two ways. Sounds now wait until the phone's audio is
+ready, and every screen numbers its own sounds, because the first sounds of a new
+screen were being dropped as repeats of the previous one. The game is also
+audible when the ringer is on vibrate or silent: expo-audio ignores every play
+request in that state on Android unless `playsInSilentMode` is true, and it was
+false with no recorded reason. The media volume and the in-app sound and music
+switches still control it. This is an engineering decision the owner can reverse.
+
+---
+
+## 2026-12-17 — Owner accepts stage 1 and approves the stage 2 plan
+
+After playing the stage 1 build the owner accepted it and approved
+`docs/superpowers/plans/2026-12-17-v2-stage-2-look-and-feel.md`. Stage 2 changes
+presentation only: look, effects, sounds, score count-up and star score targets.
+Rules, score values, timers, dependencies and release settings do not change.
+
+The owner still chooses the look from mockups and the sounds by listening before
+either enters the app. In October 2026 two glossy block redesigns were rejected
+as bulky and cartoonish, so the whole screen changes together this time.
+
+Star targets start at 1,000, 3,000 and 7,000. They come from simulated players,
+not people, and are provisional.
+
+---
+
+## 2026-12-18 — Owner approves candy effects, drawn by our own Android view
+
+On 2026-12-17 the owner asked for much stronger effects, "like in Candy Crush".
+They judged nine moments on a private playable page and approved all of them:
+placing, one to three lines, a long combo, an early fuse clear, a last-second
+save, an explosion and a star. The plan is
+`docs/superpowers/plans/2026-12-18-v2-stage-2-candy-effects.md`.
+
+The page draws up to 320 moving pictures in one scene. React Native views were
+never tried at that count, and the Skia renderer stays out of the production
+build, so the effects are drawn by a small local module, `modules/candy-stage`:
+one plain Android canvas view above the board. It is our own code and adds no
+outside dependency. TypeScript decides everything in a scene
+(`src/ui/effects/candy/`); the view only plays it.
+
+- The older effects remain for reduced motion and for any build without the
+  module. iOS has no module yet and keeps the older effects.
+- The stage never takes touches. A piece can be placed while a scene plays.
+- Big words use Lilita One (SIL Open Font License 1.1). The owner approved the
+  font; its licence is in `assets/licenses/ART_LICENSES.md`.
+- The sound service no longer asks players whether they are playing. Each
+  question waits for Android's main thread, which is busy drawing the effect. It
+  held the score still for about 0.4 s around an explosion. The service now
+  works it out from each recording's length.
+
+Rules, score values, timers, the deal, dependencies, advertisements, consent and
+release settings do not change.
+
+Checked on the Android test emulator only. Smoothness on a real phone has not
+been measured. iOS has not been built.
+
+---
+
+## 2026-12-18 — Owner chooses the Gloss look, the sounds and the music
+
+The owner chose each of these on a private page, by looking and by listening.
+Nothing here was chosen by measurement.
+
+**Look.** Gloss, from three whole-screen mockups, on 2026-12-17.
+
+**Sounds.** Two rounds of listening, on 2026-12-17 and 2026-12-18.
+
+- Kept from set B as offered: pick up, place, button, the four clears, star,
+  new best and game over.
+- Rejected in both sets as thin and fake: the last-second save, the early fuse
+  clear, the explosion, cleared rubble, both fuse warnings, Freeze, the Defuse
+  power-up and "does not fit". These nine were rebuilt from real recordings
+  (drum, vibraphone, harp, stones, ice, shears, wood), three or four takes
+  each, and the owner picked one take of each.
+- Fuse warnings: the owner first asked for a heartbeat, then for a ticking
+  clock, and rejected real clock recordings as "too bland, realistic and not
+  tense". The warnings are game-style beeps over low notes. The fuse at 1 is the
+  same voice, faster, ending on one long beep.
+- A warning sounds once, when a fuse reaches 2 or 1. It never repeats.
+
+**Music.** "Cozy Puzzle In-Game 1" by MintoDog (CC0), the track the owner chose
+on 2026-10-22. The whole 130-second track ships as one 1.6 MB AAC file, in place
+of the 19-second generated loop.
+
+Every source is CC0 or made for the project. `assets/licenses/AUDIO_LICENSES.md`
+has one row per shipped file and a test keeps it complete. The sounds can be
+rebuilt byte for byte with `art/audio/build_sounds.py` and `art/audio/takes.py`;
+the recordings the chosen takes need are in `art/audio/recordings/`. The older
+generator, `scripts/generate-audio-assets.cjs`, made nothing that still ships
+and was removed.
+
+Engineering decisions that follow from these, which the owner can reverse:
+
+- Effects may be up to 1.6 seconds long (they were under 0.9). At most four play
+  at once, as before; a stronger sound still replaces a weaker one.
+- Music plays at 0.39 of full volume, the level the owner heard on the page,
+  and drops to 30% of that under an explosion or the end of a run.
+- The pause menu's sound, music and haptics switches now work. They used to be
+  pictures that always showed "on".
+
+**Stars.** The targets stay at 1,000, 3,000 and 7,000. They still come from
+simulated players, not people, and are still provisional.
+
+Rules, score values, timers, the deal, dependencies, advertisements, consent and
+release settings do not change. A check of 800 simulated runs found the rules
+engine unchanged.
+
+**What was checked, and how.** On the Android emulator, with the sound the app
+plays recorded and measured, not listened to:
+
+- A piece picked up and placed makes sound again after Home and then Continue.
+  In October this path was silent.
+- The pause menu's music switch stops the music at once and starts it again.
+- The music runs past its end without a gap: the end of the track and its
+  restart are less than a millisecond apart in the recording.
+
+A fresh review of the whole stage found one fault worth fixing before anyone
+plays it. The candy stage loads its pictures on a background thread, and the
+game used to switch its older effects off as soon as the stage existed. A turn
+played before the pictures were loaded showed nothing, and a phone that could
+not load them (out of memory, say) would have lost the whole app. Now the stage
+reports whether it can draw; until it can, and for good if loading fails, a turn
+shows the older effects and plays its sound at once. A build with this change
+was started cold on the emulator and still draws the candy effects.
+
+Smaller findings from the same review, not fixed:
+
+- A run that ties the old best says "NEW BEST!" on Results, though the game did
+  not celebrate it.
+- After a record run ends, the header's goal goes back from "NEW BEST" to
+  "BEST", behind the results.
+- A star lost to an explosion and won back pops again in the goal row. Its
+  sound, word and effect still play once a run.
+- Music is turned down for half a second under sounds that now last over a
+  second.
+- The sound service guesses when a clip ends without allowing for pitch.
+- If the screen redraws while a refused piece glides home, the glide starts
+  again.
+- Turning the phone's reduce-motion on and off mid-game replays the last
+  effect, silently.
+- The first word in a colour not prepared ahead is painted mid-effect; its
+  cost on a weak phone is not measured.
+- Two identical praise words in a row are spoken once to a screen reader.
+- No test locks the order of the values inside one picture's record.
+- The stage keeps references to the board's views after an effect ends.
+- One test file named in the effects plan was merged into another.
+
+Not checked: how any of it sounds or looks to a person, which only the owner can
+judge; smoothness and memory on a real phone; iOS, which keeps the older
+effects. The "still loading" and "could not load" paths are proven by automated
+tests only, not forced on a device.
+
+## 2026-12-20 — Owner's fixes after the first play of the new build
+
+The owner played the stage 2 test build (build 22) and reported what was wrong.
+After questions, the owner decided:
+
+- **Effects are always on.** The candy effects no longer follow the phone's
+  "remove animations" setting. The game has its own Reduced motion switch, in
+  Settings and now also live in the pause menu. Reason: on the owner's phone the
+  effects only played while screen recording, because the phone had animations
+  turned off.
+- **Freeze holds one move per use, three uses a run** (was two moves, two uses).
+- **Undo is a new power-up.** It takes back the last move and everything that
+  move caused, a clear or an explosion included. The first undo in a run is
+  free; up to two more are by rewarded ad. Not after the run has ended.
+- **Background is "Bright dusk"**, a night blue with depth, picked from a choice
+  page. The owner found the earlier background too red, flat, too dark, and the
+  board hard to tell from it.
+- **Pieces to place sit on a raised shelf and are drawn larger**, so they cannot
+  be mistaken for blocks on the board.
+- **Each power-up gets a one-line hint the first time it matters.**
+- **Lettering is the "Candy" set**: Lilita One for score, titles and buttons,
+  Nunito for small text. The owner found the earlier lettering "too formal, too
+  corporate". Both faces are under the SIL Open Font License; Geist and
+  JetBrains Mono are out of the app.
+
+The tutorial's first block can now be dragged; before, only tapping worked.
+
+**How the work was done.** From this date the owner asked that planning and
+review stay in one session and the building be done in a separate one. That is a
+way of working, not a product rule.
+
+**Decisions made while building**, which the owner can change:
+
+- A phone with animations off still gets full effects until the player uses the
+  game's own switch. No notice is shown.
+- The free undo applies at once, with no "are you sure".
+- An undo is silent and has no effect of its own yet: the board and score go
+  back in one step.
+- Paid Undo has no production ad unit. Test builds use test ads. A production
+  build would offer it and fail, so this must be settled before any release.
+- Undo is not counted in the anonymous stats events, and a move made again
+  after an undo is counted again.
+- A hint stays until it has been up 2.5 seconds and the player has moved once
+  more, and counts as seen after 2 seconds. The row it sits in takes room from
+  the board only while a hint is still unseen.
+- On the brightest band of the background only white text reaches full
+  contrast. Smaller second-colour text there (Home's "BEST SCORE") is weaker.
+- The in-game score is drawn a little smaller than on the choice page, so the
+  header does not push the board down on small phones with large text.
+- A saved run whose undo copy is damaged keeps the run and loses only the undo.
+
+**Known side effect of Undo.** The move that empties the hand also deals the
+next hand. Undoing it lets the player place that piece again after seeing the
+next three pieces, and a different placement can change which pieces come next.
+It favours the player and is limited to three undos a run. Closing it would
+change how pieces are dealt, which is the owner's call.
+
+**What was checked, and how.** Automated tests: 176 suites, 1,479 tests pass;
+type check and lint clean. On the Android emulator with build 26: a run saved
+by build 22 opens unchanged; effects play with the phone's animations off; the
+tutorial drag works; Freeze holds one move; Undo after an explosion restores
+the board and score, with no leftover explosion from half a second after the
+tap; a hint stays long enough to read; fuse numbers keep one typeface; home,
+game, tutorial and pause fit a 360 by 640 screen at 130% text.
+
+A fresh review of the whole change found seven faults, all fixed before build 26: a likely crash when Reduced motion is switched in the pause menu after the
+tray has refilled (read from the code, never seen on a device), and a test too
+loose to catch it; an undone explosion's effects and sounds playing on; hints
+that lasted one move; fuse numbers in a font no longer in the app; and a
+damaged undo copy costing the whole run.
+
+Smaller findings from the same review, not fixed:
+
+- The reasons on a switched-off power-up ("NO FUSE", "NONE LEFT", "NO MOVE")
+  are small and dim.
+- Switching Reduced motion in the pause menu redraws the whole pause panel.
+- The hint line is set in Lilita One; small text is meant to be Nunito.
+- The tutorial board is about 15% smaller on a small screen with large text.
+- Some of the new tests are weak: one cannot fail, a few only repeat a number,
+  and the pause switch is tested through stand-ins.
+
+Not checked: any of it on a real phone; how the look, lettering and effects
+feel to a person, which only the owner can judge; whether the score shifts
+sideways while counting up (Lilita One's digits differ in width); paid Undo
+through an ad; Defuse; the first half second after an Undo tap; results and
+settings on a small screen; sounds after an undo and the damaged-copy save,
+which are proven by automated tests only; iOS.
+
+## 2026-12-21 — Owner asks for drag guidance after playing build 26
+
+The owner played build 26 and said the game plays well, with one problem: a
+dragged block "is constantly waving around and doesnt lock on to the grid", and
+asked for a haptic and a guide while hovering. What the code did then: the held
+block tilted with finger speed, over the grid too; the grid showed no landing
+mark during a drag; nothing ticked while hovering.
+
+The owner chose:
+
+- **Upright over the grid.** The held block may lean a little on its way from
+  the shelf and stands straight once it is over the grid.
+- **A landing shadow and a clear glow.** The grid shows a see-through copy of
+  the block in the exact cells it will land in, in the block's colour. Rows and
+  columns that would clear light up. A spot where the block does not fit shows
+  no landing; the held block fades and gets a dashed edge, as before.
+- **Smooth block, snapping shadow.** The held block follows the finger smoothly;
+  only the landing jumps from cell to cell.
+- **A light tick on each new spot where the block fits.** It obeys the Haptics
+  switch and makes no sound.
+
+No rule changed: where a block may land, and which cell a finger position maps
+to, are as before.
+
+**Decisions made while building**, which the owner can change:
+
+- The tick is the same strength as the pick-up tick, and ticks closer together
+  than 45 ms are dropped, so a fast sweep does not buzz without pause.
+- The tutorial ticks and shows the landing too.
+- The landing is a 45% fill of the block's colour with a full-colour edge. The
+  same look is now used when a block is placed by tapping.
+- Over the grid the held block is drawn slightly see-through (80%) and loses
+  its dark drop shadow, which read as a second, wrong landing.
+- The block lands in the cell under the point of release. If a very fast
+  release ends in a different cell from the last one shown, it lands in the
+  release cell.
+
+**What was checked, and how.** Automated tests: 177 suites, 1,496 tests pass;
+type check and lint clean. On the Android emulator with build 28: the held block
+is upright and smooth over the grid; the landing reads at a glance with the
+block half a cell off sideways and up, for amber, purple and blue pieces; a
+clearing spot shows the lane glow and the landing apart; a spot that does not
+fit shows no landing; the block drops into the shown cells; the tutorial shows
+the same. The tick was counted from the emulator's vibration record on build
+27: one per new fitting spot, none on a taken cell or on small moves inside a
+cell.
+
+The first version (build 27) drew the landing as a thin outline with a faint
+tint that the held block hid. That was caught in review of the screenshots and
+changed before the owner saw it.
+
+Not checked: how the tick feels, which an emulator cannot show; any of it on a
+real phone; the tick with Haptics off on a device (automated test only); a blue
+block on a clearing spot in build 28, where landing and lane glow are closest
+in colour; a drag interrupted by a call or the notification shade (automated
+test only). One automated test failed once during the build and passed in every
+run since; its cause is not known.
+
+**Owner's verdict, 2026-12-21.** The owner played build 28 on their own phone
+and said the dragging "feels right". The landing shadow, the upright block and
+the tick stand as built. Build 26 before it was judged to play well. This is the
+owner's judgement of feel on one phone; speed and memory on the other test
+phones are still not measured.
+
+## 2026-12-21 — Owner's choices for the stage 3 Daily Puzzle
+
+The owner asked for stage 3 to be planned. Nothing is built. The design is
+`docs/superpowers/specs/2026-12-21-v2-stage-3-daily-puzzle-design.md`; it waits
+for the owner's approval, and starting the build is a further yes.
+
+The owner chose:
+
+- **Power-ups:** a free kit in every Daily (1 Freeze, 1 Defuse, 1 Undo) and no
+  advertisement buttons inside a Daily try.
+- **Length:** about 3 to 4 minutes.
+- **What counts for the streak:** finishing the scored try, with any score.
+- **Reminder:** optional, asked once after the first finished Daily. This
+  choice is also the owner's yes to one free notification library.
+- **Start:** a pre-set board, different each day, with fuses from the first
+  hand.
+- **No prizes** for a streak: a number and small celebrations only.
+
+**A standing promise is changed by the owner.** The approved scope said the
+streak forgives one missed day a week and "never asks for an advertisement or
+payment". The owner replaced that: there is no forgiven day, and a broken streak
+can be restored by watching one rewarded advertisement after 1 or 2 missed days.
+If no advertisement can be shown, the offer waits and nothing is restored for
+free. The streak still never asks for payment. `docs/PRD.md` is changed to
+match. Claude pointed out the reversal before the owner confirmed the details.
+
+**The date is guarded**, at the owner's request, because a changed phone clock
+could otherwise collect many days at once or reopen a missed day and avoid the
+advertisement. The owner chose a check against internet time whenever the phone
+is online, with a guard on the phone when it is offline. The Daily still plays
+offline. This is the first internet request the game makes apart from
+advertisements; the privacy policy text for it needs the owner's yes before it
+changes. What the guard cannot stop is listed in the design.
+
+**Decided by Claude**, for the owner to overrule: stage 3 is split into the
+Daily first and the sending of stats second; 33 pieces as the first length; a
+new day at midnight where the player is; a try belongs to the date it started
+on, with until 03:00 to finish; a puzzle is frozen once its date has come; the
+Daily keeps its own records; practice tries are not saved; the reminder is at
+19:00 and stops after 3 days without opening the game; the restore offer lasts
+until the end of the third day after the streak's last finished Daily; a
+restore without play does not keep a streak.
+
+Still needed from the owner before any public release: a real advertisement
+unit for the restore, as for the paid Undo.
+
+**Design approved, 2026-12-21.** The owner approved the stage 3 design as it
+stands after the two changes above. The build plan is
+`docs/superpowers/plans/2026-12-21-v2-stage-3-daily-puzzle.md`. One call made in
+the plan, for the owner to overrule: a scored Daily try has no restart and no
+End Run, because only a try played to its end counts for the streak; leaving
+goes Home and keeps the try. The look of the Home card and the Daily results
+still needs the owner's pick on a mock page before those screens are built.

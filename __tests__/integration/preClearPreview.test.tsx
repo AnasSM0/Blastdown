@@ -29,8 +29,8 @@ function previewState(): GameState {
     ...createInitialGameState("preclear-ui", NOW),
     grid,
     hand: [
-      { handId: "candidate", shapeId: "single", colorId: "cyan" },
-      { handId: "spare", shapeId: "single", colorId: "purple" },
+      { handId: "candidate", shapeId: "single", colorId: "cyan", live: true },
+      { handId: "spare", shapeId: "single", colorId: "purple", live: true },
     ],
   };
 }
@@ -114,6 +114,7 @@ describe("pre-clear interaction lifecycle", () => {
       DeviceEventEmitter.emit("onGestureHandlerEvent", { ...base, state: State.ACTIVE });
     });
     expect(view.getByTestId("preclear-row-0")).toBeTruthy();
+    expect(view.getByTestId("preview-valid-0-0")).toBeTruthy();
 
     await act(() => {
       DeviceEventEmitter.emit("onGestureHandlerStateChange", {
@@ -124,6 +125,7 @@ describe("pre-clear interaction lifecycle", () => {
     });
 
     expect(view.queryAllByTestId(/^preclear-/)).toHaveLength(0);
+    expect(view.queryAllByTestId(/^preview-/)).toHaveLength(0);
     expect(view.getByTestId("tray-piece-candidate")).toBeTruthy();
   });
 });

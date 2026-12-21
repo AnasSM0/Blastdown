@@ -1,26 +1,39 @@
 import { render, userEvent } from "@testing-library/react-native";
 
-import { GameScreenContent, computeBoardSide } from "../../app/game";
+import { GameScreenContent, computeBoardSide, roomBelowBoard } from "../../app/game";
 
 const NOW = 1_752_800_000_000;
 const options = { seed: "layout-seed", now: () => NOW };
 
 describe("computeBoardSide (responsive board geometry)", () => {
-  it("returns the largest square fitting width and the height left after the tray/dock reserve, capped", () => {
+  it("returns the largest square fitting the width on a tall screen, capped", () => {
     // Width-bound (tall screen): board = full inner width.
     expect(computeBoardSide({ width: 320, height: 900 })).toBe(320);
-    // Height-bound (short screen): board = height minus the fixed tray+dock
-    // reserve (200), so those controls always fit beneath it.
-    expect(computeBoardSide({ width: 800, height: 500 })).toBe(300);
     // Capped at the max on very large screens.
     expect(computeBoardSide({ width: 1200, height: 2000 })).toBe(420);
   });
 
-  it("reserves fixed room for the tray and dock on short screens (P1-10)", () => {
-    // The board never claims height the tray/dock need: at 460px inner height the
-    // board is 260 (460 - 200), leaving the reserve free.
-    expect(computeBoardSide({ width: 800, height: 460 })).toBe(260);
-    // Extremely short: nothing left for the board after the reserve → 0.
+  it.each([
+    [320, 430],
+    [320, 470],
+    [372, 520],
+    [800, 460],
+    [800, 500],
+  ])(
+    "leaves room for the piece shelf and the power-ups under the board (%i x %i)",
+    (width, height) => {
+      const side = computeBoardSide({ width, height });
+      const below = roomBelowBoard(side, width);
+      expect(side).toBeGreaterThan(0);
+      expect(side).toBeLessThan(width);
+      // The shelf and the power-ups always fit beneath the board...
+      expect(side + below).toBeLessThanOrEqual(height);
+      // ...and the board takes all the height that is left.
+      expect(side + below).toBeGreaterThan(height - 2);
+    },
+  );
+
+  it("shows no board when the screen cannot hold the shelf and the power-ups", () => {
     expect(computeBoardSide({ width: 800, height: 180 })).toBe(0);
   });
 
@@ -39,6 +52,19 @@ describe("computeBoardSide (responsive board geometry)", () => {
   );
 });
 
+describe("board glow (Bright dusk)", () => {
+  it("lights the board from behind with a soft glow that never takes a touch", async () => {
+    const result = await render(<GameScreenContent controllerOptions={options} boardSize={320} />);
+    const glow = result.getByTestId("board-glow");
+    expect(glow.props.pointerEvents).toBe("none");
+    const style = Array.isArray(glow.props.style)
+      ? Object.assign({}, ...glow.props.style)
+      : glow.props.style;
+    expect(String(style.experimental_backgroundImage)).toMatch(/^radial-gradient\(/);
+    expect(String(style.experimental_backgroundImage).toUpperCase()).toContain("#9FB0FF");
+  });
+});
+
 describe("gameplay composition (P1-1)", () => {
   it.each([320, 360, 390, 420])(
     "renders exactly a 64-cell board plus HUD, tray, and action dock at width %ipx",
@@ -55,7 +81,6 @@ describe("gameplay composition (P1-1)", () => {
       expect(result.getByTestId("game-board")).toBeTruthy();
       expect(result.getByTestId("piece-tray")).toBeTruthy();
       expect(result.getByTestId("rewarded-action-bar")).toBeTruthy();
-      expect(result.getByTestId("board-ambient-frame")).toBeTruthy();
       expect(result.getByTestId("gameplay-content")).toBeTruthy();
 
       // Pause and reward controls remain reachable.

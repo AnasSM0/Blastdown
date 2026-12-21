@@ -24,4 +24,6 @@ export type GameEvent =
   | { type: "freezeConsumed"; placementsRemaining: number }
   | { type: "defuseActivated"; pieceId: string }
   | { type: "reviveApplied" }
+  /** The last placement and all it caused were taken back. */
+  | { type: "moveUndone" }
   | { type: "gameOver" };

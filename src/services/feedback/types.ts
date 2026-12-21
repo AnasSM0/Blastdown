@@ -17,10 +17,13 @@ export type SemanticFeedbackCue =
   | "clutchDefuse"
   | "freezeApplied"
   | "defusePowerUpApplied"
+  | "undoApplied"
   | "explosion"
   | "rubbleCleared"
   | "gameOver"
   | "newBest"
+  | "bestPassed"
+  | "starReached"
   | "rewardFailure";
 
 /** One native haptic call per semantic event. Relative strength is expressed

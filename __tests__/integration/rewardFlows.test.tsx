@@ -26,9 +26,16 @@ function runWithTimer(): GameState {
     status: "playing",
     grid,
     activeTimers: {
-      t1: { id: "t1", shapeId: "domino", remainingTurns: 2, placedOnTurn: 1, colorId: "cyan" },
+      t1: {
+        id: "t1",
+        shapeId: "domino",
+        remainingTurns: 2,
+        placedOnTurn: 1,
+        colorId: "cyan",
+        core: { row: 0, column: 0 },
+      },
     },
-    hand: [{ handId: "h-spare", shapeId: "single", colorId: "amber" }],
+    hand: [{ handId: "h-spare", shapeId: "single", colorId: "amber", live: true }],
   };
 }
 
@@ -52,12 +59,46 @@ describe("freeze reward flow", () => {
 
     await fireEvent.press(result.getByTestId("freeze-button"));
 
-    expect(result.getByTestId("freeze-moves-label").props.children).toEqual([2, " ", "MOVES"]);
+    expect(result.getByTestId("freeze-moves-label").props.children).toEqual([1, " ", "MOVE"]);
     expect(service.shown).toEqual(["rewarded_freeze"]);
     // Cannot stack: the freeze button is now disabled while active.
     expect(result.getByTestId("freeze-button").props.accessibilityState?.disabled).toBe(true);
     expect(audio.cues.some(({ cue }) => cue === "freezeApplied")).toBe(true);
     expect(audio.lifecycleCalls).toEqual(expect.arrayContaining(["suspend", "resume"]));
+  });
+
+  it("is over after one move, and can then be used again with one fewer left", async () => {
+    const service = createMockAdService({ rewarded: { rewarded_freeze: "earned" } });
+    const result = await renderRun(service);
+    expect(result.getByTestId("freeze-button-caption").props.children).toBe("3 LEFT");
+
+    await fireEvent.press(result.getByTestId("freeze-button"));
+    expect(result.getByText("FROZEN")).toBeTruthy();
+    await fireEvent.press(result.getByTestId("tray-piece-h-spare"));
+    await fireEvent.press(result.getByTestId("cell-7-7"));
+
+    await waitFor(() => expect(result.queryByText("FROZEN")).toBeNull(), { timeout: 2500 });
+    await waitFor(
+      () => expect(result.getByTestId("freeze-button-caption").props.children).toBe("2 LEFT"),
+      { timeout: 2500 },
+    );
+    expect(result.getByTestId("freeze-button").props.accessibilityState?.disabled).toBe(false);
+  });
+
+  it("says NO FUSE, not LOCKED, when there is nothing to freeze or defuse", async () => {
+    const result = await render(
+      <GameScreenContent
+        controllerOptions={{
+          seed: "reward-seed",
+          now: () => NOW,
+          initialState: { ...runWithTimer(), grid: emptyGrid(), activeTimers: {} },
+        }}
+        boardSize={328}
+        adService={createMockAdService()}
+      />,
+    );
+    expect(result.getByTestId("freeze-button-caption").props.children).toBe("NO FUSE");
+    expect(result.getByTestId("defuse-button-caption").props.children).toBe("NO FUSE");
   });
 
   it.each(["closed", "error"] as const)(
@@ -143,7 +184,7 @@ describe("dock transient reward feedback", () => {
     // The flash auto-clears back to the resting caption (flash is 1400ms; give
     // waitFor headroom past that and its 1000ms default).
     await waitFor(
-      () => expect(result.getByTestId("freeze-button-caption").props.children).toBe(""),
+      () => expect(result.getByTestId("freeze-button-caption").props.children).toBe("3 LEFT"),
       { timeout: 2500 },
     );
   });
@@ -154,7 +195,7 @@ describe("dock transient reward feedback", () => {
 
     await fireEvent.press(result.getByTestId("freeze-button"));
     // Active wins immediately: the moves label shows, not a success caption.
-    expect(result.getByTestId("freeze-moves-label").props.children).toEqual([2, " ", "MOVES"]);
+    expect(result.getByTestId("freeze-moves-label").props.children).toEqual([1, " ", "MOVE"]);
     expect(result.queryByTestId("freeze-button-caption")).toBeNull();
 
     // Actually elapse past the 1400ms flash window (inside act, so the success
@@ -163,7 +204,7 @@ describe("dock transient reward feedback", () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 1600));
     });
-    expect(result.getByTestId("freeze-moves-label").props.children).toEqual([2, " ", "MOVES"]);
+    expect(result.getByTestId("freeze-moves-label").props.children).toEqual([1, " ", "MOVE"]);
     expect(result.queryByTestId("freeze-button-caption")).toBeNull();
   });
 
@@ -176,7 +217,7 @@ describe("dock transient reward feedback", () => {
     expect(result.getByTestId("defuse-button-caption").props.children).toBe("AD FAILED");
 
     await waitFor(
-      () => expect(result.getByTestId("defuse-button-caption").props.children).toBe(""),
+      () => expect(result.getByTestId("defuse-button-caption").props.children).toBe("2 LEFT"),
       { timeout: 2500 },
     );
   });
@@ -189,7 +230,7 @@ describe("dock transient reward feedback", () => {
     await fireEvent.press(result.getByTestId("defuse-cancel-button"));
 
     // Cancelling the card never ran the ad, so no outcome flash appears.
-    expect(result.getByTestId("defuse-button-caption").props.children).toBe("");
+    expect(result.getByTestId("defuse-button-caption").props.children).toBe("2 LEFT");
     expect(service.shown).toEqual([]);
   });
 });

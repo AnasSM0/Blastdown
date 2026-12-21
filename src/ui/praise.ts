@@ -1,8 +1,9 @@
 import type { GameEvent } from "../domain/events";
+import type { GoalMoment } from "./runGoal";
 
 export type PraiseTier = 1 | 2 | 3 | 4;
 export type PraiseReason =
-  "singleClear" | "multiClear" | "naturalDefuse" | "multipleNaturalDefuses";
+  "singleClear" | "multiClear" | "naturalDefuse" | "multipleNaturalDefuses" | "goal";
 
 export type PraiseIdentity = { sessionId: number; turn: number };
 
@@ -38,12 +39,20 @@ function result(
 export function resolvePraiseForTurn(
   events: readonly GameEvent[],
   identity: PraiseIdentity,
+  goal: GoalMoment | null = null,
 ): PraiseResult | null {
   const defuses = events.filter(
     (event): event is Extract<GameEvent, { type: "pieceDefused" }> => event.type === "pieceDefused",
   );
+  const saved = defuses.some((event) => event.remainingTurns === 1);
+  // A last-second save is the rarer and tenser moment, so it goes first.
+  if (goal && !saved) {
+    const text =
+      goal.kind === "best" ? "NEW BEST!" : goal.stars === 1 ? "1 STAR!" : `${goal.stars} STARS!`;
+    return result(identity, 3, text, "goal");
+  }
   if (defuses.length >= 2) {
-    return result(identity, 3, "DOUBLE DEFUSE", "multipleNaturalDefuses");
+    return result(identity, saved ? 4 : 3, "DOUBLE DEFUSE", "multipleNaturalDefuses");
   }
   if (defuses.length === 1) {
     const remaining = defuses[0].remainingTurns;
@@ -54,7 +63,7 @@ export function resolvePraiseForTurn(
       return result(identity, 3, "CLOSE ONE", "naturalDefuse");
     }
     if (remaining === 1) {
-      return result(identity, 3, "CLUTCH!", "naturalDefuse");
+      return result(identity, 4, "CLUTCH!", "naturalDefuse");
     }
   }
 

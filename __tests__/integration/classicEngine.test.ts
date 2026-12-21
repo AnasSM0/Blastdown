@@ -56,7 +56,10 @@ describe("classic engine integration", () => {
     state = {
       ...state,
       grid,
-      hand: [{ handId: "gap-filler", shapeId: "single", colorId: "amber" }, ...state.hand.slice(1)],
+      hand: [
+        { handId: "gap-filler", shapeId: "single", colorId: "amber", live: true },
+        ...state.hand.slice(1),
+      ],
     };
 
     const result = placePiece(state, "gap-filler", { row: 7, column: 7 }, NOW);
@@ -67,7 +70,7 @@ describe("classic engine integration", () => {
     expect(result.events.some((event) => event.type === "linesCleared")).toBe(true);
   });
 
-  it("builds a combo across consecutive clearing placements and resets it on a miss", () => {
+  it("builds a combo across consecutive clearing placements and ends it on the third miss", () => {
     let state = createInitialGameState("combo-seed", NOW);
 
     // Two consecutive line clears from crafted rows.
@@ -81,8 +84,8 @@ describe("classic engine integration", () => {
         ...state,
         grid,
         hand: [
-          { handId: `filler-${clearRound}`, shapeId: "single", colorId: "amber" },
-          { handId: `spare-${clearRound}`, shapeId: "single", colorId: "amber" },
+          { handId: `filler-${clearRound}`, shapeId: "single", colorId: "amber", live: true },
+          { handId: `spare-${clearRound}`, shapeId: "single", colorId: "amber", live: true },
         ],
       };
       const result = placePiece(state, `filler-${clearRound}`, { row: targetRow, column: 7 }, NOW);
@@ -93,17 +96,24 @@ describe("classic engine integration", () => {
     expect(state.combo).toBe(2);
     expect(state.bestCombo).toBe(2);
 
-    // A non-clearing placement resets the combo but preserves bestCombo.
+    // Two placements without a clear keep the combo; the third ends it but
+    // preserves bestCombo.
     state = {
       ...state,
-      hand: [
-        { handId: "misser", shapeId: "single", colorId: "amber" },
-        { handId: "spare-x", shapeId: "single", colorId: "amber" },
-      ],
+      hand: [0, 1, 2, 3].map((index) => ({
+        handId: `miss-${index}`,
+        shapeId: "single",
+        colorId: "amber",
+        live: false,
+      })),
     };
-    const missResult = placePiece(state, "misser", { row: 0, column: 0 }, NOW);
-    expect(missResult.state.combo).toBe(0);
-    expect(missResult.state.bestCombo).toBe(2);
+    const combos: number[] = [];
+    for (let index = 0; index < 3; index++) {
+      state = placePiece(state, `miss-${index}`, { row: 0, column: index * 2 }, NOW).state;
+      combos.push(state.combo);
+    }
+    expect(combos).toEqual([2, 2, 0]);
+    expect(state.bestCombo).toBe(2);
   });
 
   it("produces identical states and events for the same seed and action sequence", () => {

@@ -7,6 +7,7 @@ import { getPulseConfig } from "../../ui/timerPulse";
 import { getBadgeVisual } from "./timerBadgeStyle";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 import { motionKey } from "../../ui/motionKey";
+import { fonts } from "../../ui/theme";
 
 /** Value-change tick tuning — brief and within the Phase 2 100–220 ms band. */
 const TICK_SCALE = 1.16;
@@ -20,10 +21,8 @@ type TimerBadgeProps = {
   /** True while the run's rewarded freeze is active — pauses the countdown and
    *  switches the badge to its icy, static frozen cue. */
   frozen?: boolean;
-  /** Effective reduced-motion (OS combined with the persisted override),
-   *  supplied by the board. Falls back to the OS setting alone when omitted
-   *  (isolated renders), so the persisted override is honored on the real
-   *  screen — the OS-only hook would ignore it. */
+  /** Whether the player asked for less motion, supplied by the board. Read
+   *  from the saved settings when omitted (isolated renders). */
   reducedMotion?: boolean;
 };
 
@@ -109,7 +108,7 @@ export function TimerBadge({
           width: badge.size,
           height: badge.size,
           borderRadius: badge.size / 2,
-          backgroundColor: theme.appBackground,
+          backgroundColor: badge.fill,
           borderColor: badge.ringColor,
           borderWidth: badge.ringWidth,
           borderStyle: badge.dashed ? "dashed" : "solid",
@@ -142,8 +141,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   digit: {
-    fontSize: 13,
-    fontWeight: "700",
-    fontVariant: ["tabular-nums"],
+    fontFamily: fonts.display,
+    fontSize: 14,
+    fontWeight: "400",
+    includeFontPadding: false,
   },
 });

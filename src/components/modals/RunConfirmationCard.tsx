@@ -1,7 +1,7 @@
 import { Animated, StyleSheet, Text, View } from "react-native";
 
 import { useAppearAnimation } from "../../hooks/useAppearAnimation";
-import { colors, neonGlow, radius, spacing, typography } from "../../ui/theme";
+import { colors, radius, spacing, typography } from "../../ui/theme";
 import { PressableFeedback } from "../PressableFeedback";
 
 type RunConfirmationCardProps = {
@@ -34,7 +34,7 @@ export function RunConfirmationCard({
         <PressableFeedback
           onPress={onConfirm}
           reducedMotion={reducedMotion}
-          style={[styles.confirm, neonGlow(colors.scoreOrange, "low")]}
+          style={styles.confirm}
           accessibilityRole="button"
           accessibilityLabel={confirmLabel}
           testID={`${kind}-confirm-button`}
@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     padding: spacing.lg,
-    backgroundColor: "rgba(5, 5, 5, 0.88)",
+    backgroundColor: colors.scrim,
   },
   card: {
     width: "100%",
@@ -80,7 +80,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceBg,
   },
   title: {
-    ...typography.buttonText,
+    ...typography.title,
+    fontSize: 22,
+    lineHeight: 28,
     color: colors.onSurface,
     textAlign: "center",
   },
@@ -93,14 +95,12 @@ const styles = StyleSheet.create({
     minHeight: 52,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: colors.scoreOrange,
-    borderRadius: radius.pill,
-    backgroundColor: `${colors.scoreOrange}1F`,
+    borderRadius: radius.button,
+    backgroundColor: colors.accent,
   },
   confirmText: {
     ...typography.buttonText,
-    color: colors.onSurface,
+    color: colors.onAccent,
   },
   cancel: {
     minHeight: 44,

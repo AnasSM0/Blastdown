@@ -2,19 +2,30 @@ import { useEffect, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 
 import type { CellPosition } from "../../domain/placement";
-import type { ClearPresentation } from "../../ui/effects/eventEffects";
+import {
+  CLEAR_STEP_CAP_MS,
+  CLEAR_STEP_MS,
+  spreadPick,
+  type ClearPresentation,
+  type ClearShard,
+} from "../../ui/effects/eventEffects";
 import { BOARD_CONTENT_INSET } from "../../ui/boardGeometry";
 import { spacing } from "../../ui/theme";
+import { useTheme } from "../../ui/ThemeProvider";
+import { blockColor } from "../../ui/themes";
+import { motionKey } from "../../ui/motionKey";
 
 type Props = {
   clear: ClearPresentation;
   cellSize: number;
   color: string;
   reducedMotion: boolean;
+  /** Room left in the board's particle budget after explosion debris. */
+  shardLimit: number;
 };
 
-const CELL_STAGGER_MS = 8;
-const CELL_STAGGER_CAP_MS = 56;
+/** How far a shard drops while it flies, in cells. */
+const SHARD_FALL_CELLS = 0.4;
 
 function key(cell: CellPosition): string {
   return `${cell.row},${cell.column}`;
@@ -25,9 +36,9 @@ function withAlpha(color: string, alpha: string): string {
 }
 
 function releaseDelay(clear: ClearPresentation, cell: CellPosition): number {
-  const rowDelay = clear.rows.includes(cell.row) ? cell.column * CELL_STAGGER_MS : Infinity;
-  const columnDelay = clear.columns.includes(cell.column) ? cell.row * CELL_STAGGER_MS : Infinity;
-  return Math.min(Math.min(rowDelay, columnDelay), CELL_STAGGER_CAP_MS);
+  const rowDelay = clear.rows.includes(cell.row) ? cell.column * CLEAR_STEP_MS : Infinity;
+  const columnDelay = clear.columns.includes(cell.column) ? cell.row * CLEAR_STEP_MS : Infinity;
+  return Math.min(Math.min(rowDelay, columnDelay), CLEAR_STEP_CAP_MS);
 }
 
 function ClearCell({
@@ -79,6 +90,7 @@ function ClearCell({
 
   return (
     <Animated.View
+      key={motionKey(reducedMotion)}
       pointerEvents="none"
       testID={`clear-flash-${cell.row}-${cell.column}`}
       accessibilityHint={intersection ? "Row and column intersection" : undefined}
@@ -94,6 +106,76 @@ function ClearCell({
           opacity,
         },
         reducedMotion ? null : { transform: [{ scale }] },
+      ]}
+    />
+  );
+}
+
+/** A broken-off piece: out fast, then slower while it drops, shrinks and fades.
+ *  It starts when the impact flash over its cell fades, because the board has
+ *  already removed the block by then. */
+function Shard({
+  shard,
+  clear,
+  elapsed,
+  cellSize,
+  color,
+}: {
+  shard: ClearShard;
+  clear: ClearPresentation;
+  elapsed: Animated.Value;
+  cellSize: number;
+  color: string;
+}) {
+  const pitch = cellSize + spacing.gridGutter;
+  const size = cellSize * shard.sizeRatio;
+  const start = clear.timing.sweepStartMs + shard.delayMs;
+  const end = clear.timing.recoveryEndMs;
+  const at = (part: number) => start + (end - start) * part;
+  const flight = [start, at(0.35), at(0.7), end];
+  const along = (value: (progress: number) => number) =>
+    elapsed.interpolate({
+      inputRange: flight,
+      outputRange: [value(0), value(0.62), value(0.9), value(1)],
+      extrapolate: "clamp",
+    });
+  const reach = shard.distanceCells * pitch;
+  const fall = SHARD_FALL_CELLS * pitch;
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      testID="clear-shard"
+      style={[
+        styles.shard,
+        {
+          left: BOARD_CONTENT_INSET + shard.cell.column * pitch + (cellSize - size) / 2,
+          top: BOARD_CONTENT_INSET + shard.cell.row * pitch + (cellSize - size) / 2,
+          width: size,
+          height: size,
+          backgroundColor: color,
+          opacity: elapsed.interpolate({
+            inputRange: [start - 1, start, at(0.6), end],
+            outputRange: [0, 1, 1, 0],
+            extrapolate: "clamp",
+          }),
+          transform: [
+            { translateX: along((progress) => Math.cos(shard.angle) * reach * progress) },
+            {
+              translateY: along(
+                (progress) => Math.sin(shard.angle) * reach * progress + fall * progress ** 4,
+              ),
+            },
+            {
+              rotate: elapsed.interpolate({
+                inputRange: [start, end],
+                outputRange: ["0deg", `${Math.cos(shard.angle) < 0 ? -140 : 140}deg`],
+                extrapolate: "clamp",
+              }),
+            },
+            { scale: along((progress) => 1 - 0.55 * progress ** 3) },
+          ],
+        },
       ]}
     />
   );
@@ -192,7 +274,14 @@ function Lane({
 
 /** One native-driver clock coordinates impact, lane travel, release and
  * recovery for the entire clear. Cells only interpolate that shared value. */
-export function ClearPresentationLayer({ clear, cellSize, color, reducedMotion }: Props) {
+export function ClearPresentationLayer({
+  clear,
+  cellSize,
+  color,
+  reducedMotion,
+  shardLimit,
+}: Props) {
+  const theme = useTheme();
   const [elapsed] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -249,6 +338,16 @@ export function ClearPresentationLayer({ clear, cellSize, color, reducedMotion }
           reducedMotion={reducedMotion}
         />
       ))}
+      {spreadPick(clear.shards, Math.min(shardLimit, clear.shards.length)).map((shard) => (
+        <Shard
+          key={shard.key}
+          shard={shard}
+          clear={clear}
+          elapsed={elapsed}
+          cellSize={cellSize}
+          color={shard.colorId === null ? theme.rubbleFacet : blockColor(theme, shard.colorId)}
+        />
+      ))}
     </>
   );
 }
@@ -269,5 +368,9 @@ const styles = StyleSheet.create({
     position: "absolute",
     borderRadius: 3,
     borderWidth: 1,
+  },
+  shard: {
+    position: "absolute",
+    borderRadius: 2,
   },
 });

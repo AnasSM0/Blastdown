@@ -7,7 +7,7 @@ import {
 describe("profile theme-ownership migration", () => {
   it("defaults to owning only Reactor", () => {
     expect(defaultProfile(0).unlockedThemeIds).toEqual(["neon-reactor"]);
-    expect(PROFILE_SCHEMA_VERSION).toBe(2);
+    expect(PROFILE_SCHEMA_VERSION).toBe(3);
   });
 
   it("migrates a v1 profile forward, keeping Bolts and stats", () => {
@@ -28,9 +28,10 @@ describe("profile theme-ownership migration", () => {
       updatedAt: 200,
     });
     const migrated = parseProfile(v1, 999);
-    expect(migrated.schemaVersion).toBe(2);
+    expect(migrated.schemaVersion).toBe(3);
     expect(migrated.bolts).toBe(1250);
-    expect(migrated.bestScore).toBe(4200);
+    expect(migrated.classicBestScore).toBe(4200);
+    expect(migrated.bestScore).toBe(0);
     expect(migrated.tutorialCompleted).toBe(true);
     // No ownership in v1 -> defaults to Reactor.
     expect(migrated.unlockedThemeIds).toEqual(["neon-reactor"]);
