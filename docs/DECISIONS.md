@@ -2625,3 +2625,9 @@ block on a clearing spot in build 28, where landing and lane glow are closest
 in colour; a drag interrupted by a call or the notification shade (automated
 test only). One automated test failed once during the build and passed in every
 run since; its cause is not known.
+
+**Owner's verdict, 2026-12-21.** The owner played build 28 on their own phone
+and said the dragging "feels right". The landing shadow, the upright block and
+the tick stand as built. Build 26 before it was judged to play well. This is the
+owner's judgement of feel on one phone; speed and memory on the other test
+phones are still not measured.
