@@ -123,6 +123,15 @@ describe("the piece in the hand", () => {
     expect(DRAG_GHOST_OVER_BOARD_OPACITY).toBeGreaterThan(DRAG_GHOST_INVALID_OPACITY);
   });
 
+  it("drops its dark shadow over the grid, where the landing shows instead", async () => {
+    const view = await render(<DragGhost {...PIECE} reducedMotion={false} />);
+    expect(view.getByTestId("drag-ghost-shadow")).toBeTruthy();
+    await view.rerender(<DragGhost {...PIECE} reducedMotion={false} overBoard />);
+    expect(view.queryByTestId("drag-ghost-shadow")).toBeNull();
+    await view.rerender(<DragGhost {...PIECE} reducedMotion={false} />);
+    expect(view.getByTestId("drag-ghost-shadow")).toBeTruthy();
+  });
+
   describe("over the board", () => {
     // Every frame by hand, as above.
     let frames: FrameRequestCallback[];

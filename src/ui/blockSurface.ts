@@ -1,5 +1,6 @@
 import type { ViewStyle } from "react-native";
 
+import { LANDING_EDGE_WIDTH, LANDING_FILL_OPACITY } from "../config/drag";
 import { glowFor, type ThemePalette } from "./themes";
 
 /** The distinct presentation states a block surface can take (P1-4). All keep
@@ -145,10 +146,12 @@ export function blockSurface(
         dashed: false,
       };
     case "previewValid":
+      // The landing: a see-through copy of the block, readable under a held
+      // block and on the navy well (owner, 2026-12-21).
       return {
-        fill: withAlpha(accent, "26"),
+        fill: withAlpha(accent, toHex2(LANDING_FILL_OPACITY * 255)),
         edge: accent,
-        borderWidth: 1.5,
+        borderWidth: LANDING_EDGE_WIDTH,
         highlight: null,
         glow: null,
         opacity: 1,

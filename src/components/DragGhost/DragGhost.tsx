@@ -277,24 +277,28 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
           height,
         }}
       >
-        <View style={styles.shadow} testID="drag-ghost-shadow">
-          {shape.cells.map((cell) => (
-            <View
-              key={`${cell.row}-${cell.column}`}
-              style={[
-                styles.cell,
-                {
-                  width: cellSize,
-                  height: cellSize,
-                  top: cell.row * pitch,
-                  left: cell.column * pitch,
-                  borderRadius: cellRadius(cellSize),
-                  backgroundColor: SHADOW,
-                },
-              ]}
-            />
-          ))}
-        </View>
+        {/* Over the grid the landing shows where the block goes; a dark drop
+            shadow there would read as a second, wrong landing. */}
+        {overBoard ? null : (
+          <View style={styles.shadow} testID="drag-ghost-shadow">
+            {shape.cells.map((cell) => (
+              <View
+                key={`${cell.row}-${cell.column}`}
+                style={[
+                  styles.cell,
+                  {
+                    width: cellSize,
+                    height: cellSize,
+                    top: cell.row * pitch,
+                    left: cell.column * pitch,
+                    borderRadius: cellRadius(cellSize),
+                    backgroundColor: SHADOW,
+                  },
+                ]}
+              />
+            ))}
+          </View>
+        )}
         <Animated.View
           key={motionKey(reducedMotion)}
           style={[styles.piece, ownMotion]}
