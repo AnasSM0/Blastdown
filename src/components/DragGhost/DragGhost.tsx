@@ -24,6 +24,7 @@ import {
   type TrayHome,
 } from "../../ui/pieceInteraction";
 import { motionKey } from "../../ui/motionKey";
+import { DRAG_GHOST_OVER_BOARD_OPACITY } from "../../config/drag";
 
 const GUTTER = spacing.gridGutter;
 const SHADOW = "#070b2e";
@@ -46,6 +47,8 @@ type DragGhostProps = {
   initialX: number;
   initialY: number;
   valid: boolean;
+  /** Held over the grid: it lets the landing under it show through. */
+  overBoard?: boolean;
   /** Cell-derived vertical clearance. Defaults from `cellSize` for isolated uses. */
   visualLift?: number;
   /** When true, the ghost plays a brief return-to-tray animation and then
@@ -72,6 +75,7 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
     initialX,
     initialY,
     valid,
+    overBoard = false,
     visualLift = dragLiftForCell(cellSize),
     returning,
     home,
@@ -221,11 +225,16 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
   }
 
   const accent = blockColor(theme, colorId);
-  // The piece keeps its own picture. Over a bad landing it fades and gets a
-  // dashed edge; red is kept for a fuse at 1.
+  // The piece keeps its own picture. Over the grid the landing shows through
+  // it; over a bad landing it fades further and gets a dashed edge; red is kept
+  // for a fuse at 1.
   const block = {
     ...blockSurface(theme, accent, "tray"),
-    opacity: valid ? DRAG_GHOST_OPACITY : DRAG_GHOST_INVALID_OPACITY,
+    opacity: !valid
+      ? DRAG_GHOST_INVALID_OPACITY
+      : overBoard
+        ? DRAG_GHOST_OVER_BOARD_OPACITY
+        : DRAG_GHOST_OPACITY,
   };
   // The anchor is a zero-size point translated to the finger; the piece is drawn
   // offset up-and-left from it (centered horizontally, floated above). Position
@@ -306,7 +315,12 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
               testID={`drag-ghost-cell-${cell.row}-${cell.column}`}
             >
               <View style={styles.block}>
-                <BlockSurface size={cellSize} surface={block} sprite={blockSprite(colorId)} />
+                <BlockSurface
+                  size={cellSize}
+                  surface={block}
+                  sprite={blockSprite(colorId)}
+                  testID={`drag-ghost-block-${cell.row}-${cell.column}`}
+                />
               </View>
               {valid ? null : (
                 <View

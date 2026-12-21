@@ -15,11 +15,11 @@ import {
   fingerPointForDragOrigin,
   type Point,
 } from "../../src/ui/boardGeometry";
-import { dragLiftForCell } from "../../src/ui/pieceInteraction";
+import { DRAG_GHOST_OPACITY, dragLiftForCell } from "../../src/ui/pieceInteraction";
 import { blockSurface } from "../../src/ui/blockSurface";
 import { spacing } from "../../src/ui/theme";
 import { blockColor, resolveTheme } from "../../src/ui/themes";
-import { HOVER_TICK_MIN_GAP_MS } from "../../src/config/drag";
+import { DRAG_GHOST_OVER_BOARD_OPACITY, HOVER_TICK_MIN_GAP_MS } from "../../src/config/drag";
 
 const NOW = 1_752_800_000_000;
 const BOARD = 328;
@@ -167,6 +167,21 @@ describe("drag guidance", () => {
     const finger = over("single", 5, 5);
     await drag.move(finger);
     expect(place.mock.calls.at(-1)?.[0]).toEqual({ x: finger.x, y: finger.y });
+  });
+
+  it("lets the landing show through the held block over the grid", async () => {
+    const view = await open();
+    const drag = await hold("dot");
+    const held = () =>
+      (
+        StyleSheet.flatten(view.getByTestId("drag-ghost-block-0-0").props.style) as {
+          opacity?: number;
+        }
+      ).opacity;
+    await drag.move(OFF_BOARD);
+    expect(held()).toBe(DRAG_GHOST_OPACITY);
+    await drag.move(over("single", 5, 5));
+    expect(held()).toBe(DRAG_GHOST_OVER_BOARD_OPACITY);
   });
 
   it("draws the landing in the piece's colour on the cells it will fill", async () => {

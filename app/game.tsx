@@ -977,6 +977,7 @@ export function GameView({
           initialY={drag.startY}
           // Between the tray and the board there is nothing to be wrong about.
           valid={dragPreview?.valid ?? true}
+          overBoard={dragPreview !== null}
           visualLift={drag.visualLift}
           returning={returning}
           home={drag.home}

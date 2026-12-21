@@ -307,6 +307,7 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
           initialX={drag.startX}
           initialY={drag.startY}
           valid={dragPreview?.valid ?? true}
+          overBoard={dragPreview !== null}
           visualLift={drag.visualLift}
           returning={returning}
           home={drag.home}

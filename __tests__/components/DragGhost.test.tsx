@@ -3,7 +3,15 @@ import { createRef } from "react";
 import { Animated, StyleSheet } from "react-native";
 
 import { DragGhost, type DragGhostHandle } from "../../src/components/DragGhost";
-import { LEAN_LIMIT, LIFT_SCALES, nextLean, returnShake } from "../../src/ui/pieceInteraction";
+import { DRAG_GHOST_OVER_BOARD_OPACITY } from "../../src/config/drag";
+import {
+  DRAG_GHOST_INVALID_OPACITY,
+  DRAG_GHOST_OPACITY,
+  LEAN_LIMIT,
+  LIFT_SCALES,
+  nextLean,
+  returnShake,
+} from "../../src/ui/pieceInteraction";
 
 const PIECE = {
   shapeId: "line2h",
@@ -101,6 +109,18 @@ describe("the piece in the hand", () => {
     expect(await leanAfter(13)).toBeLessThan(0.02);
     ask.mockRestore();
     set.mockRestore();
+  });
+
+  it("lets the landing show through it over the grid, and fades more where it cannot land", async () => {
+    const opacity = async (props: { valid: boolean; overBoard?: boolean }) => {
+      const view = await render(<DragGhost {...PIECE} {...props} />);
+      return flat(view.getByTestId("drag-ghost-block-0-0")).opacity;
+    };
+    expect(await opacity({ valid: true })).toBe(DRAG_GHOST_OPACITY);
+    expect(await opacity({ valid: true, overBoard: true })).toBe(DRAG_GHOST_OVER_BOARD_OPACITY);
+    expect(await opacity({ valid: false, overBoard: true })).toBe(DRAG_GHOST_INVALID_OPACITY);
+    expect(DRAG_GHOST_OVER_BOARD_OPACITY).toBeLessThan(DRAG_GHOST_OPACITY);
+    expect(DRAG_GHOST_OVER_BOARD_OPACITY).toBeGreaterThan(DRAG_GHOST_INVALID_OPACITY);
   });
 
   describe("over the board", () => {
