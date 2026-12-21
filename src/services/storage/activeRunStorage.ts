@@ -4,12 +4,30 @@ import { STORAGE_KEYS } from "./keys";
 import { ACTIVE_RUN_SCHEMA_VERSION, inspectActiveRun, type PersistedActiveRun } from "./schemas";
 import type { StorageService } from "./StorageService";
 
+/** Where a run is kept: the normal run in progress, or the scored Daily try in
+ *  progress. Practice tries are never saved. */
+export type RunSlot = "normal" | "daily";
+
+const SLOT_KEYS: Record<RunSlot, string> = {
+  normal: STORAGE_KEYS.activeRun,
+  daily: STORAGE_KEYS.dailyRun,
+};
+
+/** Whether a run belongs in a slot: a normal run in the normal slot, a scored
+ *  Daily try in the Daily slot. Neither slot ever holds the other's run. */
+export function belongsInSlot(state: GameState, slot: RunSlot): boolean {
+  return slot === "normal" ? state.daily === undefined : state.daily?.practice === false;
+}
+
 /** Load and validate the saved run. Returns null on missing/corrupt/
  *  incompatible data (the caller starts fresh). */
-export async function loadActiveRun(storage: StorageService): Promise<PersistedActiveRun | null> {
-  const raw = await storage.getItem(STORAGE_KEYS.activeRun);
+export async function loadActiveRun(
+  storage: StorageService,
+  slot: RunSlot = "normal",
+): Promise<PersistedActiveRun | null> {
+  const raw = await storage.getItem(SLOT_KEYS[slot]);
   const parsed = inspectActiveRun(raw);
-  if (parsed.kind === "valid") {
+  if (parsed.kind === "valid" && belongsInSlot(parsed.value.state, slot)) {
     return parsed.value;
   }
   if (parsed.kind === "missing") {
@@ -18,10 +36,10 @@ export async function loadActiveRun(storage: StorageService): Promise<PersistedA
 
   reportCaught("persistence", new Error("Invalid active-run payload"), {
     operation: "load_active_run",
-    reason: parsed.reason,
+    reason: parsed.kind === "invalid" ? parsed.reason : "wrong_slot",
   });
   try {
-    await clearActiveRun(storage);
+    await clearActiveRun(storage, slot);
   } catch (error) {
     // Cleanup is best-effort and never blocks hydration. A later valid save
     // still replaces the corrupt record through the normal writer.
@@ -30,8 +48,11 @@ export async function loadActiveRun(storage: StorageService): Promise<PersistedA
   return null;
 }
 
-export async function clearActiveRun(storage: StorageService): Promise<void> {
-  await storage.removeItem(STORAGE_KEYS.activeRun);
+export async function clearActiveRun(
+  storage: StorageService,
+  slot: RunSlot = "normal",
+): Promise<void> {
+  await storage.removeItem(SLOT_KEYS[slot]);
 }
 
 /** Write one run envelope. `seq` is monotonic per persister so a later read
@@ -41,6 +62,7 @@ export async function writeActiveRun(
   state: GameState,
   seq: number,
   savedAt: number,
+  slot: RunSlot = "normal",
 ): Promise<void> {
   const envelope: PersistedActiveRun = {
     schemaVersion: ACTIVE_RUN_SCHEMA_VERSION,
@@ -48,7 +70,7 @@ export async function writeActiveRun(
     savedAt,
     state,
   };
-  await storage.setItem(STORAGE_KEYS.activeRun, JSON.stringify(envelope));
+  await storage.setItem(SLOT_KEYS[slot], JSON.stringify(envelope));
 }
 
 type Op = { kind: "save"; state: GameState } | { kind: "clear" };
@@ -75,6 +97,7 @@ export type ActiveRunPersister = {
 export function createActiveRunPersister(
   storage: StorageService,
   now: () => number = Date.now,
+  slot: RunSlot = "normal",
 ): ActiveRunPersister {
   let seq = 0;
   let pending: Op | null = null;
@@ -89,10 +112,10 @@ export function createActiveRunPersister(
         pending = null;
         try {
           if (op.kind === "clear") {
-            await clearActiveRun(storage);
+            await clearActiveRun(storage, slot);
           } else {
             const nextSeq = seq + 1;
-            await writeActiveRun(storage, op.state, nextSeq, now());
+            await writeActiveRun(storage, op.state, nextSeq, now(), slot);
             seq = nextSeq;
           }
         } catch (error) {
@@ -128,7 +151,11 @@ export function createActiveRunPersister(
   }
 
   return {
-    save: (state) => enqueue({ kind: "save", state }),
+    // A run that does not belong in this slot is never written to it.
+    save: (state) =>
+      belongsInSlot(state, slot)
+        ? enqueue({ kind: "save", state })
+        : (running ?? Promise.resolve()),
     clear: () => enqueue({ kind: "clear" }),
     whenIdle: () => running ?? Promise.resolve(),
     flush: () => running ?? Promise.resolve(),

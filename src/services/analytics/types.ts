@@ -51,6 +51,22 @@ export type AnalyticsEvent =
       durationMs: number;
     }
   | { name: "results_view" }
+  // Daily Puzzle (stage 3a). Counts, booleans and fixed choices only.
+  | { name: "daily_start"; verified: boolean }
+  | {
+      name: "daily_finish";
+      score: number;
+      stars: number;
+      allPlaced: boolean;
+      freezeUsed: boolean;
+      defuseUsed: boolean;
+      undoUsed: boolean;
+    }
+  | { name: "daily_practice_start" }
+  | { name: "daily_try_expired" }
+  | { name: "streak_milestone"; days: number }
+  | { name: "streak_broken"; days: number; missedDays: number }
+  | { name: "daily_date_doubt" }
   // Settings.
   | { name: "settings_changed"; setting: string; value: number };
 

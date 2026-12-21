@@ -13,6 +13,7 @@ import { ErrorReporterProvider } from "../src/services/diagnostics";
 import { AudioServiceProvider } from "../src/services/audio";
 import { createExpoAudioService } from "../src/services/audio/ExpoAudioService";
 import { StorageServiceProvider } from "../src/services/storage";
+import { DailyProvider } from "../src/state/DailyProvider";
 import { GameSessionProvider } from "../src/state/GameSessionProvider";
 import { ProfileProvider } from "../src/state/ProfileProvider";
 import { SettingsProvider } from "../src/state/SettingsProvider";
@@ -40,15 +41,17 @@ export default function RootLayout() {
                     <ThemeProvider>
                       <AudioServiceProvider service={audioService}>
                         <AdServiceProvider>
-                          <GameSessionProvider>
-                            {PlaytestObserver ? <PlaytestObserver /> : null}
-                            <AnalyticsSessionTracker />
-                            <Stack
-                              screenOptions={{
-                                headerShown: false,
-                              }}
-                            />
-                          </GameSessionProvider>
+                          <DailyProvider>
+                            <GameSessionProvider>
+                              {PlaytestObserver ? <PlaytestObserver /> : null}
+                              <AnalyticsSessionTracker />
+                              <Stack
+                                screenOptions={{
+                                  headerShown: false,
+                                }}
+                              />
+                            </GameSessionProvider>
+                          </DailyProvider>
                         </AdServiceProvider>
                       </AudioServiceProvider>
                     </ThemeProvider>

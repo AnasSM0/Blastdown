@@ -33,31 +33,44 @@ state — the type system is the first line of the privacy contract.
 Properties are numbers, booleans, or **enumerated ids** only (`setting` from
 the settings keys). No free text.
 
-| Event                            | Properties                                                                                                                 | When                                    |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `app_open`                       | —                                                                                                                          | App tree mounts                         |
-| `session_start`                  | —                                                                                                                          | Foreground session begins               |
-| `session_end`                    | `durationMs`                                                                                                               | App backgrounded / tree unmounts        |
-| `tutorial_start`                 | —                                                                                                                          | Tutorial route entered                  |
-| `tutorial_step`                  | `step`                                                                                                                     | Advancing to a new step (not the first) |
-| `tutorial_complete`              | —                                                                                                                          | Tutorial finished                       |
-| `tutorial_skip`                  | `step`                                                                                                                     | Skipped, at which step                  |
-| `run_start`                      | —                                                                                                                          | Play / Play Again                       |
-| `piece_selected`                 | —                                                                                                                          | A tray piece is selected                |
-| `piece_placed`                   | `turn`, `combo`                                                                                                            | A placement resolves (per turn)         |
-| `piece_rejected`                 | —                                                                                                                          | An invalid placement attempt            |
-| `line_clear`                     | `lineCount`, `combo`                                                                                                       | Lines cleared this turn                 |
-| `piece_defused`                  | `bonus`                                                                                                                    | A timed piece defused by a clear        |
-| `explosion`                      | —                                                                                                                          | A timed piece exploded                  |
-| `rubble_cleared`                 | `cellCount`                                                                                                                | Rubble removed                          |
-| `freeze_offer` / `freeze_result` | `result` on result                                                                                                         | Freeze ad requested / resolved          |
-| `defuse_offer` / `defuse_result` | `result` on result                                                                                                         | Defuse ad requested / resolved          |
-| `run_end`                        | `score`, `turn`, `bestCombo`, `linesCleared`, `piecesPlaced`, `piecesDefused`, `explosions`, `rubbleCleared`, `durationMs` | Run settled (once)                      |
-| `results_view`                   | —                                                                                                                          | Results screen shown (once)             |
-| `settings_changed`               | `setting`, `value` (0/1)                                                                                                   | A settings toggle changes               |
+| Event                            | Properties                                                                                                                 | When                                       |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `app_open`                       | —                                                                                                                          | App tree mounts                            |
+| `session_start`                  | —                                                                                                                          | Foreground session begins                  |
+| `session_end`                    | `durationMs`                                                                                                               | App backgrounded / tree unmounts           |
+| `tutorial_start`                 | —                                                                                                                          | Tutorial route entered                     |
+| `tutorial_step`                  | `step`                                                                                                                     | Advancing to a new step (not the first)    |
+| `tutorial_complete`              | —                                                                                                                          | Tutorial finished                          |
+| `tutorial_skip`                  | `step`                                                                                                                     | Skipped, at which step                     |
+| `run_start`                      | —                                                                                                                          | Play / Play Again                          |
+| `piece_selected`                 | —                                                                                                                          | A tray piece is selected                   |
+| `piece_placed`                   | `turn`, `combo`                                                                                                            | A placement resolves (per turn)            |
+| `piece_rejected`                 | —                                                                                                                          | An invalid placement attempt               |
+| `line_clear`                     | `lineCount`, `combo`                                                                                                       | Lines cleared this turn                    |
+| `piece_defused`                  | `bonus`                                                                                                                    | A timed piece defused by a clear           |
+| `explosion`                      | —                                                                                                                          | A timed piece exploded                     |
+| `rubble_cleared`                 | `cellCount`                                                                                                                | Rubble removed                             |
+| `freeze_offer` / `freeze_result` | `result` on result                                                                                                         | Freeze ad requested / resolved             |
+| `defuse_offer` / `defuse_result` | `result` on result                                                                                                         | Defuse ad requested / resolved             |
+| `run_end`                        | `score`, `turn`, `bestCombo`, `linesCleared`, `piecesPlaced`, `piecesDefused`, `explosions`, `rubbleCleared`, `durationMs` | Run settled (once)                         |
+| `results_view`                   | —                                                                                                                          | Results screen shown (once)                |
+| `settings_changed`               | `setting`, `value` (0/1)                                                                                                   | A settings toggle changes                  |
+| `daily_start`                    | `verified` (false when no candidate passed the test player)                                                                | A scored Daily try starts                  |
+| `daily_finish`                   | `score`, `stars`, `allPlaced`, `freezeUsed`, `defuseUsed`, `undoUsed`                                                      | A scored Daily try is recorded (once)      |
+| `daily_practice_start`           | —                                                                                                                          | A Daily practice try starts                |
+| `daily_try_expired`              | —                                                                                                                          | An unfinished try closed after 03:00       |
+| `streak_milestone`               | `days` (7, 30 or 100)                                                                                                      | The streak reaches a milestone             |
+| `streak_broken`                  | `days`, `missedDays`                                                                                                       | A Daily finished after missed days         |
+| `daily_date_doubt`               | —                                                                                                                          | The Daily's date is in doubt (once/launch) |
 
 Reward `result` ∈ `earned` / `closed` / `unavailable` / `failed`
 (`rewardOutcome` maps the ad service's `error` → `failed`).
+
+Daily events (`daily_*`, `streak_*`) are typed and logged like every other
+event, so they reach no outside service until the stage 3b analytics work sends
+them anywhere. A Daily try never logs `run_start` or `run_end`, and never
+settles into the profile; its gameplay events (`piece_placed`, clears,
+power-ups) still log as in a normal run.
 
 ## Deduplication and safety
 

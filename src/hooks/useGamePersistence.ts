@@ -11,6 +11,10 @@ import {
 } from "../services/storage/activeRunStorage";
 import { useStorageService } from "../services/storage/StorageServiceProvider";
 
+/** Which run the controller holds: the normal run, the scored Daily try, or a
+ *  Daily practice try (never saved). */
+export type LoadedRun = "normal" | "daily" | "practice";
+
 /** A run is resumable ("Continue") only while it is genuinely unfinished. */
 function isUnfinished(status: string): boolean {
   return status === "playing";
@@ -46,6 +50,19 @@ export type GamePersistence = {
   /** Await an authoritative save of the current run at a lifecycle boundary.
    * Storage failures are already reported and do not block the caller. */
   flushActiveRun: () => Promise<void>;
+  /** Which run the controller holds. */
+  loaded: LoadedRun;
+  /** Save the run the controller holds, then put the normal run back in it. */
+  loadNormal: () => Promise<void>;
+  /** Save the run the controller holds, then hold a Daily try instead. */
+  loadDaily: (state: GameState, kind: "daily" | "practice") => Promise<void>;
+  /** The scored Daily try saved in its slot, if any. */
+  readDailySlot: () => Promise<GameState | null>;
+  /** Clear the Daily slot, after its try is recorded. Ordered after its saves. */
+  clearDailySlot: () => Promise<void>;
+  /** Hold the normal run again without loading it, before a fresh normal run
+   *  replaces whatever the normal slot held. */
+  holdNormalSlot: () => void;
 };
 
 /** Wires a game controller to persistent active-run storage: restores a valid
@@ -69,6 +86,10 @@ export function useGamePersistence(
 
   const [hydrationState, setHydrationState] = useState<HydrationState>("pending");
   const [hasActiveRun, setHasActiveRun] = useState(false);
+  const [loaded, setLoaded] = useState<LoadedRun>("normal");
+  const loadedRef = useRef<LoadedRun>("normal");
+  /** Whether the normal slot holds an unfinished run while a Daily is held. */
+  const [normalWaiting, setNormalWaiting] = useState(false);
   const hydrationResolvedRef = useRef(false);
   const hydrationGenerationRef = useRef(0);
   const hydrated = hydrationState === "hydrated";
@@ -76,6 +97,9 @@ export function useGamePersistence(
   // Lazily created once; storage identity is stable for the provider lifetime.
   const [persister] = useState<ActiveRunPersister>(() =>
     createActiveRunPersister(storage, options.now ?? Date.now),
+  );
+  const [dailyPersister] = useState<ActiveRunPersister>(() =>
+    createActiveRunPersister(storage, options.now ?? Date.now, "daily"),
   );
 
   // Latest state/active flag mirrored into refs (written in an effect, not
@@ -148,18 +172,35 @@ export function useGamePersistence(
     };
   }, [completeHydration, hydrate, persister, storage]);
 
+  // An ended try was saved by the effect below as it ended, and leaves its slot
+  // once it is recorded; a later save at a switch or a flush must not put it back.
+  const saveDailyTry = useCallback(
+    (daily: GameState): Promise<void> =>
+      daily.status === "gameOver" ? Promise.resolve() : dailyPersister.save(daily),
+    [dailyPersister],
+  );
+
   // Persist on every state change once hydrated and a run is active, including
   // the final one, so a finished run survives the app closing before Results.
+  // A Daily try is saved to its own slot; a practice try is never saved. Each
+  // persister also refuses a run that does not belong in its slot.
   useEffect(() => {
-    if (hydrated && hasActiveRun) {
+    if (loaded === "normal" && hydrated && hasActiveRun) {
       ignoreReportedFailure(persister.save(state));
+    } else if (loaded === "daily") {
+      ignoreReportedFailure(dailyPersister.save(state));
     }
-  }, [hydrated, hasActiveRun, state, persister]);
+  }, [hydrated, hasActiveRun, state, persister, dailyPersister, loaded]);
 
   // Flush the current run when the app leaves the foreground.
   useEffect(() => {
     const onChange = (next: AppStateStatus) => {
-      if ((next === "background" || next === "inactive") && activeRef.current) {
+      if (next !== "background" && next !== "inactive") {
+        return;
+      }
+      if (loadedRef.current === "daily") {
+        ignoreReportedFailure(saveDailyTry(stateRef.current).then(() => dailyPersister.flush()));
+      } else if (loadedRef.current === "normal" && activeRef.current) {
         // AppState cannot keep Android alive, but this starts an explicit
         // authoritative flush and observes its failure. Device process-kill
         // durability still requires physical QA.
@@ -168,7 +209,88 @@ export function useGamePersistence(
     };
     const subscription = AppState.addEventListener("change", onChange);
     return () => subscription.remove();
-  }, [persister]);
+  }, [persister, dailyPersister, saveDailyTry]);
+
+  const setLoadedRun = useCallback((next: LoadedRun) => {
+    loadedRef.current = next;
+    setLoaded(next);
+  }, []);
+
+  /** Save the held run to its slot and wait for the write. */
+  const saveHeld = useCallback(async (): Promise<void> => {
+    try {
+      if (loadedRef.current === "daily") {
+        await saveDailyTry(stateRef.current);
+      } else if (loadedRef.current === "normal" && activeRef.current) {
+        await persister.save(stateRef.current);
+      }
+    } catch {
+      // Already reported by the persister.
+    }
+  }, [persister, saveDailyTry]);
+
+  const loadDaily = useCallback(
+    async (daily: GameState, kind: "daily" | "practice"): Promise<void> => {
+      if (loadedRef.current === "normal") {
+        setNormalWaiting(activeRef.current && isUnfinished(stateRef.current.status));
+      }
+      await saveHeld();
+      stateRef.current = daily;
+      hydrate(daily);
+      setLoadedRun(kind);
+    },
+    [hydrate, saveHeld, setLoadedRun],
+  );
+
+  const loadNormal = useCallback(async (): Promise<void> => {
+    if (loadedRef.current === "normal") {
+      return;
+    }
+    await saveHeld();
+    let saved: GameState | null = null;
+    try {
+      saved = (await loadActiveRun(storage))?.state ?? null;
+    } catch (error) {
+      reportCaught("persistence", error, { operation: "load_active_run" });
+    }
+    if (saved) {
+      stateRef.current = saved;
+      hydrate(saved);
+    }
+    activeRef.current = saved !== null;
+    setHasActiveRun(saved !== null);
+    setNormalWaiting(false);
+    setLoadedRun("normal");
+  }, [hydrate, saveHeld, setLoadedRun, storage]);
+
+  const readDailySlot = useCallback(async (): Promise<GameState | null> => {
+    try {
+      await dailyPersister.flush();
+    } catch {
+      // Already reported by the persister.
+    }
+    try {
+      return (await loadActiveRun(storage, "daily"))?.state ?? null;
+    } catch (error) {
+      reportCaught("persistence", error, { operation: "load_daily_run" });
+      return null;
+    }
+  }, [dailyPersister, storage]);
+
+  const clearDailySlot = useCallback(async (): Promise<void> => {
+    try {
+      await dailyPersister.clear();
+    } catch {
+      // Already reported by the persister.
+    }
+  }, [dailyPersister]);
+
+  const holdNormalSlot = useCallback(() => {
+    if (loadedRef.current !== "normal") {
+      setNormalWaiting(false);
+      setLoadedRun("normal");
+    }
+  }, [setLoadedRun]);
 
   const startNewRun = useCallback(() => {
     if (!hydrationResolvedRef.current) {
@@ -182,14 +304,24 @@ export function useGamePersistence(
     setHasActiveRun(true);
   }, [completeHydration, restart]);
 
+  // Ending a run clears the normal slot only while the normal run is held; a
+  // Daily try leaves its slot once it is recorded.
   const clearActiveRun = useCallback(() => {
+    if (loadedRef.current !== "normal") {
+      return;
+    }
     ignoreReportedFailure(persister.clear());
     setHasActiveRun(false);
   }, [persister]);
 
   const flushActiveRun = useCallback(async (): Promise<void> => {
     try {
-      if (hasActiveRun) {
+      if (loaded === "daily") {
+        await saveDailyTry(state);
+        await dailyPersister.flush();
+      } else if (loaded === "practice") {
+        await persister.flush();
+      } else if (hasActiveRun) {
         // Enqueue the state from this committed render, then await the whole
         // drain. A newer operation queued before the drain finishes is included.
         await persister.save(state);
@@ -200,9 +332,11 @@ export function useGamePersistence(
       // The persister reports each failed operation exactly once. Lifecycle
       // callers must remain usable after the attempted durability boundary.
     }
-  }, [hasActiveRun, persister, state]);
+  }, [dailyPersister, hasActiveRun, loaded, persister, saveDailyTry, state]);
 
-  const canContinue = hasActiveRun && isUnfinished(state.status);
+  // Continue always means the normal run, whichever run is held.
+  const canContinue =
+    loaded === "normal" ? hasActiveRun && isUnfinished(state.status) : normalWaiting;
 
   return {
     hydrationState,
@@ -212,5 +346,11 @@ export function useGamePersistence(
     startNewRun,
     clearActiveRun,
     flushActiveRun,
+    loaded,
+    loadNormal,
+    loadDaily,
+    readDailySlot,
+    clearDailySlot,
+    holdNormalSlot,
   };
 }

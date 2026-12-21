@@ -9,11 +9,18 @@ import {
   type ReactNode,
 } from "react";
 
+import { dailyPuzzleFor } from "../domain/daily/dailyPuzzle";
+import { createDailyGameState } from "../domain/game";
 import type { GameState } from "../domain/gameTypes";
 import { useGameController, type GameController } from "../hooks/useGameController";
-import { useGamePersistence, type HydrationState } from "../hooks/useGamePersistence";
+import {
+  useGamePersistence,
+  type HydrationState,
+  type LoadedRun,
+} from "../hooks/useGamePersistence";
 import { useAnalytics } from "../services/analytics/AnalyticsServiceProvider";
 import { runId, settleRun } from "../services/profile/settlement";
+import { useOptionalDaily } from "./DailyProvider";
 import { useProfile } from "./ProfileProvider";
 
 export type GameSession = {
@@ -25,8 +32,19 @@ export type GameSession = {
   hydrated: boolean;
   /** True once the player has started a run this session. */
   hasActiveRun: boolean;
-  /** True when a started run is still in progress (drives Continue). */
+  /** True when a started normal run is still in progress (drives Continue),
+   *  whichever run the controller holds. */
   canContinue: boolean;
+  /** Which run the controller holds: the normal run, the scored Daily try, or
+   *  a Daily practice try. */
+  loaded: LoadedRun;
+  /** Hold the scored Daily try: the one in progress, or a new one for today.
+   *  Does nothing when no scored try can be opened. */
+  openDaily: () => Promise<void>;
+  /** Hold a practice try of a Daily whose scored try is recorded. Never saved. */
+  openPractice: () => Promise<void>;
+  /** Hold the normal run again, saving the Daily try first. */
+  openNormal: () => Promise<void>;
   /** Monotonic app-lifetime identity for transient UI isolation. Hydrating an
    * existing run preserves it; every deliberate fresh run increments it. */
   sessionGeneration: number;
@@ -38,7 +56,8 @@ export type GameSession = {
    * lifecycle transition such as opening rewarded native UI. */
   flushActiveRun: () => Promise<void>;
   /** Settle the current run into the profile exactly once (best score and
-   *  cumulative V1 stats). Runs by itself when the run ends. Idempotent across remount/Back/repeat calls. */
+   *  cumulative V1 stats). Runs by itself when the run ends. Idempotent across remount/Back/repeat calls.
+   *  A Daily try is never settled: it touches no profile. */
   settleCurrentRun: () => void;
 };
 
@@ -48,6 +67,7 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
   const controller = useGameController();
   const { updateProfile } = useProfile();
   const { track } = useAnalytics();
+  const daily = useOptionalDaily();
 
   // A finished run found at launch already logged its end before the app
   // closed, so only its score is settled. The profile ignores a repeat.
@@ -63,6 +83,12 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
     startNewRun: startPersistedRun,
     clearActiveRun,
     flushActiveRun,
+    loaded,
+    loadNormal,
+    loadDaily,
+    readDailySlot,
+    clearDailySlot,
+    holdNormalSlot,
   } = useGamePersistence(controller, { onFinishedRunFound: settleFoundRun });
 
   // App-lifetime guard so a run settles once even if Results remounts or Back
@@ -73,6 +99,9 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
 
   const settleCurrentRun = useCallback((): void => {
     const state = controller.state;
+    if (state.daily) {
+      return;
+    }
     const id = runId(state);
     if (settledRunIdRef.current === id) {
       return;
@@ -97,7 +126,7 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
 
   // Settle as soon as the run ends rather than when Results opens, so closing
   // the app on the game-over screen cannot lose a best score.
-  const runEnded = hasActiveRun && controller.state.status === "gameOver";
+  const runEnded = loaded === "normal" && hasActiveRun && controller.state.status === "gameOver";
   useEffect(() => {
     if (runEnded) {
       settleCurrentRun();
@@ -108,15 +137,102 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
   // distinct, user-initiated starts, so each is its own event). A run that the
   // new one replaces still counts if anything was placed.
   const startNewRun = useCallback(() => {
-    if (hasActiveRun && controller.state.piecesPlaced > 0) {
+    if (loaded === "normal" && hasActiveRun && controller.state.piecesPlaced > 0) {
       settleCurrentRun();
     }
+    holdNormalSlot();
     const nextGeneration = sessionGenerationRef.current + 1;
     sessionGenerationRef.current = nextGeneration;
     setSessionGeneration(nextGeneration);
     startPersistedRun();
     track({ name: "run_start" });
-  }, [controller, hasActiveRun, settleCurrentRun, startPersistedRun, track]);
+  }, [
+    controller,
+    hasActiveRun,
+    holdNormalSlot,
+    loaded,
+    settleCurrentRun,
+    startPersistedRun,
+    track,
+  ]);
+
+  // Daily tries. A scored try lives in its own save slot; a practice try is
+  // never saved. Neither starts or ends a normal run, nor touches the profile.
+  const scoredTryDate = daily?.scoredTryDate ?? null;
+  const practiceDate = daily?.practiceDate ?? null;
+  const noteTryStarted = daily?.noteTryStarted;
+  const recordScoredTry = daily?.recordScoredTry;
+  const switchingRef = useRef(false);
+
+  const openDaily = useCallback(async (): Promise<void> => {
+    const held = controller.state.daily;
+    if (switchingRef.current || scoredTryDate === null || !noteTryStarted) {
+      return;
+    }
+    if (loaded === "daily" && held?.date === scoredTryDate) {
+      return;
+    }
+    switchingRef.current = true;
+    try {
+      const saved = await readDailySlot();
+      if (saved?.daily?.date === scoredTryDate && saved.status !== "gameOver") {
+        await loadDaily(saved, "daily");
+        return;
+      }
+      const puzzle = dailyPuzzleFor(scoredTryDate);
+      await loadDaily(createDailyGameState(puzzle, false, Date.now()), "daily");
+      noteTryStarted(scoredTryDate);
+      track({ name: "daily_start", verified: puzzle.verified });
+    } finally {
+      switchingRef.current = false;
+    }
+  }, [controller, loadDaily, loaded, noteTryStarted, readDailySlot, scoredTryDate, track]);
+
+  const openPractice = useCallback(async (): Promise<void> => {
+    if (switchingRef.current || practiceDate === null) {
+      return;
+    }
+    switchingRef.current = true;
+    try {
+      const puzzle = dailyPuzzleFor(practiceDate);
+      await loadDaily(createDailyGameState(puzzle, true, Date.now()), "practice");
+      track({ name: "daily_practice_start" });
+    } finally {
+      switchingRef.current = false;
+    }
+  }, [loadDaily, practiceDate, track]);
+
+  const openNormal = useCallback(async (): Promise<void> => {
+    if (switchingRef.current) {
+      return;
+    }
+    switchingRef.current = true;
+    try {
+      await loadNormal();
+    } finally {
+      switchingRef.current = false;
+    }
+  }, [loadNormal]);
+
+  // A scored try that ends is recorded once, then leaves its slot. The Daily
+  // record ignores a repeat, so a refresh that finds it first does no harm.
+  const recordedTryRef = useRef<GameState | null>(null);
+  const scoredTryEnded =
+    loaded === "daily" &&
+    controller.state.status === "gameOver" &&
+    controller.state.daily !== undefined &&
+    !controller.state.daily.practice;
+  useEffect(() => {
+    if (!scoredTryEnded || !recordScoredTry) {
+      return;
+    }
+    const ended = controller.state;
+    if (recordedTryRef.current === ended) {
+      return;
+    }
+    recordedTryRef.current = ended;
+    void recordScoredTry(ended).then(clearDailySlot);
+  }, [clearDailySlot, controller.state, recordScoredTry, scoredTryEnded]);
 
   const value = useMemo<GameSession>(
     () => ({
@@ -125,6 +241,10 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
       hydrated,
       hasActiveRun,
       canContinue,
+      loaded,
+      openDaily,
+      openPractice,
+      openNormal,
       sessionGeneration,
       startNewRun,
       clearActiveRun,
@@ -137,6 +257,10 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
       hydrated,
       hasActiveRun,
       canContinue,
+      loaded,
+      openDaily,
+      openPractice,
+      openNormal,
       sessionGeneration,
       startNewRun,
       clearActiveRun,

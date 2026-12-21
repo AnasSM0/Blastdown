@@ -1,0 +1,113 @@
+import { act, renderHook, waitFor } from "@testing-library/react-native";
+import type { ReactNode } from "react";
+
+import type { ClockReading } from "../../../src/domain/daily/dateGuard";
+import type { GameState } from "../../../src/domain/gameTypes";
+import { AnalyticsServiceProvider } from "../../../src/services/analytics/AnalyticsServiceProvider";
+import {
+  createMemoryAnalyticsService,
+  type MemoryAnalyticsService,
+} from "../../../src/services/analytics/MemoryAnalyticsService";
+import type { ClockService } from "../../../src/services/clock/ClockService";
+import { STORAGE_KEYS } from "../../../src/services/storage/keys";
+import {
+  createMemoryStorageService,
+  type MemoryStorageService,
+} from "../../../src/services/storage/StorageService";
+import { StorageServiceProvider } from "../../../src/services/storage/StorageServiceProvider";
+import { parseDaily, type PersistedDaily } from "../../../src/services/storage/schemas";
+import { DailyProvider, useDaily } from "../../../src/state/DailyProvider";
+import { GameSessionProvider, useGameSession } from "../../../src/state/GameSessionProvider";
+import { ProfileProvider, useProfile } from "../../../src/state/ProfileProvider";
+import { legalMoves } from "./dailyTestPlayer";
+
+export const HOUR = 3_600_000;
+export const DEC_22_10H = Date.UTC(2026, 11, 22, 10, 0);
+
+export type FakeClock = ClockService & { reading: ClockReading };
+
+export function fakeClock(patch: Partial<ClockReading> = {}): FakeClock {
+  const clock: FakeClock = {
+    reading: { wallMs: DEC_22_10H, uptimeMs: HOUR, utcOffsetMinutes: 0, netMs: null, ...patch },
+    read: async () => clock.reading,
+  };
+  return clock;
+}
+
+export type Harness = {
+  storage: MemoryStorageService;
+  analytics: MemoryAnalyticsService;
+  clock: FakeClock;
+};
+
+export function makeHarness(patch: Partial<Harness> = {}): Harness {
+  return {
+    storage: patch.storage ?? createMemoryStorageService(),
+    analytics: patch.analytics ?? createMemoryAnalyticsService(),
+    clock: patch.clock ?? fakeClock(),
+  };
+}
+
+function useAll() {
+  return { session: useGameSession(), daily: useDaily(), profile: useProfile() };
+}
+
+export async function mountDaily(harness: Harness) {
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <StorageServiceProvider service={harness.storage}>
+      <AnalyticsServiceProvider service={harness.analytics}>
+        <ProfileProvider now={() => harness.clock.reading.wallMs}>
+          <DailyProvider clock={harness.clock}>
+            <GameSessionProvider>{children}</GameSessionProvider>
+          </DailyProvider>
+        </ProfileProvider>
+      </AnalyticsServiceProvider>
+    </StorageServiceProvider>
+  );
+  const rendered = await renderHook(() => useAll(), { wrapper });
+  await waitFor(() => expect(rendered.result.current.profile.loaded).toBe(true));
+  await waitFor(() => expect(rendered.result.current.session.hydrated).toBe(true));
+  await waitFor(() => expect(rendered.result.current.daily.status).not.toBe("loading"));
+  return rendered;
+}
+
+type Mounted = Awaited<ReturnType<typeof mountDaily>>;
+
+/** Place `count` pieces with the first legal move each time. */
+export async function placeSome(mounted: Mounted, count: number): Promise<void> {
+  for (let i = 0; i < count; i++) {
+    const state = mounted.result.current.session.controller.state;
+    const move = legalMoves(state)[0];
+    await act(async () => {
+      mounted.result.current.session.controller.place(move.handId, move);
+    });
+  }
+}
+
+/** Replay moves through the controller. */
+export async function playMoves(
+  mounted: Mounted,
+  moves: readonly { handId: string; row: number; column: number }[],
+): Promise<void> {
+  for (const move of moves) {
+    await act(async () => {
+      mounted.result.current.session.controller.place(move.handId, move);
+    });
+  }
+}
+
+export function savedRun(
+  storage: MemoryStorageService,
+  key: "activeRun" | "dailyRun",
+): GameState | null {
+  const raw = storage.store.get(STORAGE_KEYS[key]);
+  return raw ? (JSON.parse(raw) as { state: GameState }).state : null;
+}
+
+export function savedDaily(storage: MemoryStorageService): PersistedDaily {
+  return parseDaily(storage.store.get(STORAGE_KEYS.daily) ?? null);
+}
+
+export function envelope(state: GameState): string {
+  return JSON.stringify({ schemaVersion: 4, seq: 1, savedAt: state.lastUpdatedAt, state });
+}

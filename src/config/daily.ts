@@ -86,3 +86,7 @@ export const DAILY_TIME_SOURCE_URL = "https://www.google.com/generate_204";
 /** After a successful time check, no other is made for this long while the
  *  phone stays switched on: the time since then is counted on the phone. */
 export const DAILY_TIME_CHECK_INTERVAL_MS = 30 * 60_000;
+
+/** A Daily try still open after midnight can be finished until this hour of
+ *  the next day and counts for its own date. */
+export const DAILY_TRY_GRACE_HOUR = 3;
