@@ -39,10 +39,12 @@ export type GameSession = {
    *  a Daily practice try. */
   loaded: LoadedRun;
   /** Hold the scored Daily try: the one in progress, or a new one for today.
-   *  Does nothing when no scored try can be opened. */
-  openDaily: () => Promise<void>;
-  /** Hold a practice try of a Daily whose scored try is recorded. Never saved. */
-  openPractice: () => Promise<void>;
+   *  Does nothing when no scored try can be opened. Resolves to whether the
+   *  scored try is now held. */
+  openDaily: () => Promise<boolean>;
+  /** Hold a practice try of a Daily whose scored try is recorded. Never saved.
+   *  Resolves to whether one is now held. */
+  openPractice: () => Promise<boolean>;
   /** Hold the normal run again, saving the Daily try first. */
   openNormal: () => Promise<void>;
   /** Monotonic app-lifetime identity for transient UI isolation. Hydrating an
@@ -164,39 +166,41 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
   const recordScoredTry = daily?.recordScoredTry;
   const switchingRef = useRef(false);
 
-  const openDaily = useCallback(async (): Promise<void> => {
+  const openDaily = useCallback(async (): Promise<boolean> => {
     const held = controller.state.daily;
     if (switchingRef.current || scoredTryDate === null || !noteTryStarted) {
-      return;
+      return false;
     }
     if (loaded === "daily" && held?.date === scoredTryDate) {
-      return;
+      return controller.state.status !== "gameOver";
     }
     switchingRef.current = true;
     try {
       const saved = await readDailySlot();
       if (saved?.daily?.date === scoredTryDate && saved.status !== "gameOver") {
         await loadDaily(saved, "daily");
-        return;
+        return true;
       }
       const puzzle = dailyPuzzleFor(scoredTryDate);
       await loadDaily(createDailyGameState(puzzle, false, Date.now()), "daily");
       noteTryStarted(scoredTryDate);
       track({ name: "daily_start", verified: puzzle.verified });
+      return true;
     } finally {
       switchingRef.current = false;
     }
   }, [controller, loadDaily, loaded, noteTryStarted, readDailySlot, scoredTryDate, track]);
 
-  const openPractice = useCallback(async (): Promise<void> => {
+  const openPractice = useCallback(async (): Promise<boolean> => {
     if (switchingRef.current || practiceDate === null) {
-      return;
+      return false;
     }
     switchingRef.current = true;
     try {
       const puzzle = dailyPuzzleFor(practiceDate);
       await loadDaily(createDailyGameState(puzzle, true, Date.now()), "practice");
       track({ name: "daily_practice_start" });
+      return true;
     } finally {
       switchingRef.current = false;
     }

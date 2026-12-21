@@ -2,15 +2,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import { useRouter } from "expo-router";
 
+import { HomeDailyCard, dailyCardIsPrimary } from "../src/components/DailyCard";
 import { HomeScreenView } from "../src/components/HomeScreen";
 import { RunConfirmationCard } from "../src/components/modals/RunConfirmationCard";
 import { useEffectiveReducedMotion } from "../src/hooks/useEffectiveReducedMotion";
+import { useOptionalDaily } from "../src/state/DailyProvider";
 import { useGameSession } from "../src/state/GameSessionProvider";
 import { useProfile } from "../src/state/ProfileProvider";
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { hydrated, canContinue, startNewRun } = useGameSession();
+  const { hydrated, canContinue, startNewRun, openNormal, openDaily, openPractice } =
+    useGameSession();
+  const daily = useOptionalDaily();
   const { profile, loaded } = useProfile();
   const reducedMotion = useEffectiveReducedMotion();
   const [newGameConfirmation, setNewGameConfirmation] = useState<"closed" | "open">("closed");
@@ -35,12 +39,34 @@ export default function HomeScreen() {
         return;
       }
       gameTransitionRef.current = true;
-      if (mode === "new") {
-        startNewRun();
-      }
-      router.replace("/game");
+      void (async () => {
+        // A Daily try held in the game is saved to its own slot first.
+        await openNormal();
+        if (mode === "new") {
+          startNewRun();
+        }
+        router.replace("/game");
+      })();
     },
-    [canContinue, hydrated, router, startNewRun],
+    [canContinue, hydrated, openNormal, router, startNewRun],
+  );
+
+  const openDailyGame = useCallback(
+    (kind: "daily" | "practice") => {
+      if (gameTransitionRef.current || !hydrated) {
+        return;
+      }
+      gameTransitionRef.current = true;
+      void (async () => {
+        const opened = kind === "daily" ? await openDaily() : await openPractice();
+        if (!opened) {
+          gameTransitionRef.current = false;
+          return;
+        }
+        router.replace("/game");
+      })();
+    },
+    [hydrated, openDaily, openPractice, router],
   );
 
   const handlePlay = useCallback(() => {
@@ -79,6 +105,16 @@ export default function HomeScreen() {
         onHowToPlay={() => router.push("/tutorial")}
         onPrivacy={() => router.push("/privacy")}
         reducedMotion={reducedMotion}
+        primaryOutlined={daily !== null && dailyCardIsPrimary(daily.status)}
+        dailyCard={
+          daily ? (
+            <HomeDailyCard
+              disabled={!hydrated}
+              onOpen={openDailyGame}
+              reducedMotion={reducedMotion}
+            />
+          ) : null
+        }
       />
       {newGameConfirmation === "open" ? (
         <RunConfirmationCard

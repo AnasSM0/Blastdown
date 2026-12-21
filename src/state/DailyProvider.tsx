@@ -24,6 +24,7 @@ import {
   type StreakView,
 } from "../domain/daily/streak";
 import type { GameState } from "../domain/gameTypes";
+import { dailyPiecesLeft } from "../domain/selectors";
 import { useDailyClock } from "../hooks/useDailyClock";
 import { useAnalytics } from "../services/analytics/AnalyticsServiceProvider";
 import { createDeviceClock, type ClockService } from "../services/clock";
@@ -54,6 +55,12 @@ export type DailyContextValue = {
   scoredTryDate: DailyDate | null;
   /** The date whose puzzle can be practised: one whose scored try is recorded. */
   practiceDate: DailyDate | null;
+  /** The last date the guard confirmed; shown while the date is in doubt. */
+  latestDate: DailyDate | null;
+  /** Every kept result, for the week row. */
+  results: Readonly<Record<DailyDate, DailyResult>>;
+  /** Pieces left in the scored try saved in its slot, as last read. */
+  tryPiecesLeft: number | null;
   /** Reads the clock and applies the guard. */
   refresh: () => Promise<void>;
   /** Restore the streak after an earned reward. `honour` is the offer shown
@@ -69,6 +76,7 @@ export type DailyContextValue = {
 const DailyContext = createContext<DailyContextValue | null>(null);
 
 const EMPTY_VIEW: StreakView = { current: 0, longest: 0, restore: null };
+const EMPTY_RESULTS: Readonly<Record<DailyDate, DailyResult>> = {};
 
 /** Whether a try for `tryDate` is past its grace on the local clock: past 03:00
  *  of the next day, or later. */
@@ -119,6 +127,7 @@ export function DailyProvider({
   const todayRef = useRef<DailyDate | null>(null);
   const offersLoggedRef = useRef(new Set<string>());
   const [openTry, setOpenTry] = useState<DailyDate | null>(null);
+  const [tryPiecesLeft, setTryPiecesLeft] = useState<number | null>(null);
   const notedTryRef = useRef<DailyDate | null>(null);
   const [puzzleReadyFor, setPuzzleReadyFor] = useState<DailyDate | null>(null);
   const doubtTrackedRef = useRef(false);
@@ -293,6 +302,7 @@ export function DailyProvider({
     // grace, or note one still open. Nothing is closed while the date is in
     // doubt.
     let slotTry: DailyDate | null = null;
+    let slotPiecesLeft: number | null = null;
     try {
       const saved = await loadActiveRun(storage, "daily");
       const run = saved?.state.daily;
@@ -305,6 +315,7 @@ export function DailyProvider({
           await clearActiveRun(storage, "daily");
         } else {
           slotTry = run.date;
+          slotPiecesLeft = dailyPiecesLeft(saved.state);
         }
       }
     } catch (error) {
@@ -315,6 +326,7 @@ export function DailyProvider({
     readingRef.current = reading;
     await syncReminders();
     if (!mountedRef.current) return;
+    setTryPiecesLeft(slotPiecesLeft);
     const open = slotTry ?? notedTryRef.current;
     setOpenTry(open && !recordRef.current?.results[open] ? open : null);
     setToday(todayDate);
@@ -391,7 +403,7 @@ export function DailyProvider({
     [commit, loadRecord, reminders, syncReminders, track],
   );
 
-  const results = record?.results ?? {};
+  const results = record?.results ?? EMPTY_RESULTS;
   const todayResult = today !== null ? (results[today] ?? null) : null;
   const status: DailyStatus =
     !checked || record === null
@@ -439,6 +451,9 @@ export function DailyProvider({
       reminder: record?.reminder ?? "unasked",
       scoredTryDate,
       practiceDate,
+      latestDate,
+      results,
+      tryPiecesLeft,
       refresh,
       restoreStreak,
       setReminder,
@@ -454,6 +469,9 @@ export function DailyProvider({
       record?.reminder,
       scoredTryDate,
       practiceDate,
+      latestDate,
+      results,
+      tryPiecesLeft,
       refresh,
       restoreStreak,
       setReminder,

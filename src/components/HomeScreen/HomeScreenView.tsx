@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -26,6 +27,10 @@ type HomeScreenViewProps = {
    *  so the buttons' press feedback honors the in-app Settings toggle. Read from
    *  the saved settings when omitted (isolated renders). */
   reducedMotion?: boolean;
+  /** The Daily card, shown between the best score and the buttons. */
+  dailyCard?: ReactNode;
+  /** The Daily card holds the amber button, so the main button is outlined. */
+  primaryOutlined?: boolean;
 };
 
 /** Below this screen height the block art shrinks so every button still fits. */
@@ -48,12 +53,19 @@ export function HomeScreenView({
   onHowToPlay,
   onPrivacy,
   reducedMotion,
+  dailyCard,
+  primaryOutlined = false,
 }: HomeScreenViewProps) {
   const theme = useTheme();
   const { height } = useWindowDimensions();
   const stars = starsFor(bestScore);
   const primaryLabel = canContinue ? "CONTINUE" : "PLAY";
   const primaryDetail = canContinue ? "PICK UP WHERE YOU LEFT OFF" : "NEW GAME";
+  const compact = height < COMPACT_HEIGHT;
+  // With the Daily card, the picture and title shrink to about two thirds so
+  // Home never scrolls; on a short screen the picture goes first.
+  const blockSize = dailyCard ? (compact ? 0 : 34) : compact ? 34 : 50;
+  const primaryText = primaryOutlined ? theme.onSurface : theme.onAccent;
 
   return (
     <View style={styles.screen} testID="home-screen">
@@ -81,8 +93,12 @@ export function HomeScreenView({
         </View>
 
         <View style={styles.hero}>
-          <HomeBlocks size={height < COMPACT_HEIGHT ? 34 : 50} />
-          <Text style={[styles.logo, { color: theme.onSurface }]}>BlastDown</Text>
+          {blockSize > 0 ? <HomeBlocks size={blockSize} /> : null}
+          <Text
+            style={[styles.logo, dailyCard ? styles.logoSmall : null, { color: theme.onSurface }]}
+          >
+            BlastDown
+          </Text>
 
           <View
             style={styles.scoreReadout}
@@ -129,11 +145,24 @@ export function HomeScreenView({
             ) : null}
           </View>
 
-          <View style={styles.primaryShell} testID="home-primary-action">
+          {dailyCard}
+
+          <View
+            style={[styles.primaryShell, primaryOutlined ? styles.primaryShellShort : null]}
+            testID="home-primary-action"
+          >
             <PressableFeedback
               reducedMotion={reducedMotion}
               pressStyle="scale"
-              style={[styles.primaryButton, { backgroundColor: theme.accent }]}
+              style={[
+                styles.primaryButton,
+                primaryOutlined
+                  ? [
+                      styles.primaryOutlined,
+                      { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceBg },
+                    ]
+                  : { backgroundColor: theme.accent },
+              ]}
               onPress={canContinue ? onContinue : onPlay}
               disabled={!actionsEnabled}
               accessibilityRole="button"
@@ -141,9 +170,9 @@ export function HomeScreenView({
               accessibilityState={{ disabled: !actionsEnabled }}
               testID={canContinue ? "continue-button" : "play-button"}
             >
-              <Text style={[styles.playText, { color: theme.onAccent }]}>{primaryLabel}</Text>
+              <Text style={[styles.playText, { color: primaryText }]}>{primaryLabel}</Text>
               <Text
-                style={[styles.playDetail, { color: theme.onAccent }]}
+                style={[styles.playDetail, { color: primaryText }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
               >
@@ -238,6 +267,10 @@ const styles = StyleSheet.create({
     lineHeight: 50,
     textAlign: "center",
   },
+  logoSmall: {
+    fontSize: 30,
+    lineHeight: 34,
+  },
   scoreReadout: {
     minWidth: 152,
     alignItems: "center",
@@ -267,6 +300,13 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 340,
     minHeight: 68,
+  },
+  primaryShellShort: {
+    minHeight: 56,
+  },
+  primaryOutlined: {
+    minHeight: 56,
+    borderWidth: 1,
   },
   primaryButton: {
     width: "100%",
