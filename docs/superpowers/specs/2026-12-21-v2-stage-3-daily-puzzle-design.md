@@ -1,6 +1,8 @@
 # V2 Stage 3a: Daily Puzzle and Streak — Design
 
-Date: 2026-12-21. Status: waiting for the owner's approval. Nothing is built.
+Date: 2026-12-21. Status: approved by the owner on 2026-12-21. Nothing is built;
+starting the build is a separate yes. Plan:
+`docs/superpowers/plans/2026-12-21-v2-stage-3-daily-puzzle.md`.
 
 ## Why
 

@@ -2677,3 +2677,11 @@ restore without play does not keep a streak.
 
 Still needed from the owner before any public release: a real advertisement
 unit for the restore, as for the paid Undo.
+
+**Design approved, 2026-12-21.** The owner approved the stage 3 design as it
+stands after the two changes above. The build plan is
+`docs/superpowers/plans/2026-12-21-v2-stage-3-daily-puzzle.md`. One call made in
+the plan, for the owner to overrule: a scored Daily try has no restart and no
+End Run, because only a try played to its end counts for the streak; leaving
+goes Home and keeps the try. The look of the Home card and the Daily results
+still needs the owner's pick on a mock page before those screens are built.
