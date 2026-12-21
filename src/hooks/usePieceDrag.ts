@@ -7,14 +7,10 @@ import { BOARD_SIZE } from "../domain/board";
 import type { HandPiece } from "../domain/gameTypes";
 import type { CellPosition } from "../domain/placement";
 import { getShapeById } from "../domain/shapes";
-import {
-  fingerPointForDragOrigin,
-  stableDragOriginFromFinger,
-  type BoardLayout,
-  type Point,
-} from "../ui/boardGeometry";
+import { stableDragOriginFromFinger, type BoardLayout, type Point } from "../ui/boardGeometry";
 import { dragLiftForCell, type TrayHome } from "../ui/pieceInteraction";
 import { spacing } from "../ui/theme";
+import type { PlacementPreview } from "../domain/selectors";
 import type { PlacementIntent } from "./useGameController";
 
 export type DragState = {
@@ -76,6 +72,7 @@ export type PieceDragController = {
   createPlacementIntent: (handId: string) => PlacementIntent | null;
   clearSelection: () => void;
   place: (intent: PlacementIntent, origin: CellPosition) => boolean;
+  previewFor: (intent: PlacementIntent, origin: CellPosition) => PlacementPreview | null;
 };
 
 type PieceDragOptions = {
@@ -92,6 +89,9 @@ type PieceDragOptions = {
   /** The piece was let go where it cannot land. `onBoard` is false for a drop
    *  outside the board. */
   onRejected?: (onBoard: boolean) => void;
+  /** The landing has moved to a new spot where the piece fits, the first one
+   *  included. Called from the gesture, never from a render. */
+  onLock?: (origin: CellPosition) => void;
 };
 
 /** Dragging a piece from the tray onto the board. The game screen and the
@@ -103,6 +103,7 @@ export function usePieceDrag({
   boardSize,
   onStart,
   onRejected,
+  onLock,
 }: PieceDragOptions) {
   const [drag, setDrag] = useState<DragState | null>(null);
   const [dragOrigin, setDragOrigin] = useState<CellPosition | null>(null);
@@ -119,10 +120,12 @@ export function usePieceDrag({
   const dragFinalizedRef = useRef(false);
   const onStartRef = useRef(onStart);
   const onRejectedRef = useRef(onRejected);
+  const onLockRef = useRef(onLock);
   useEffect(() => {
     cellSizeRef.current = cellSize;
     onStartRef.current = onStart;
     onRejectedRef.current = onRejected;
+    onLockRef.current = onLock;
   });
 
   const measureBoard = useCallback(() => {
@@ -163,15 +166,6 @@ export function usePieceDrag({
         return null;
       }
       return stableDragOriginFromFinger(point, bounds, visualLift, layout, previous);
-    },
-    [],
-  );
-
-  const ghostPointForOrigin = useCallback(
-    (shapeId: string, origin: CellPosition, visualLift: number): Point | null => {
-      const layout = boardLayoutRef.current;
-      const bounds = shapeBoundsFor(shapeId);
-      return layout && bounds ? fingerPointForDragOrigin(origin, bounds, visualLift, layout) : null;
     },
     [],
   );
@@ -219,10 +213,9 @@ export function usePieceDrag({
       }
       const last = lastDragOriginRef.current;
       const origin = originForPoint(activeDrag.shapeId, point, activeDrag.visualLift, last);
-      const snappedPoint = origin
-        ? ghostPointForOrigin(activeDrag.shapeId, origin, activeDrag.visualLift)
-        : null;
-      ghostRef.current?.moveTo(snappedPoint?.x ?? point.x, snappedPoint?.y ?? point.y, point.x);
+      // The held block follows the finger smoothly; the board's landing is
+      // what jumps from cell to cell.
+      ghostRef.current?.moveTo(point.x, point.y, point.x, origin !== null);
       const changed =
         (origin === null) !== (last === null) ||
         (origin !== null &&
@@ -231,9 +224,12 @@ export function usePieceDrag({
       if (changed) {
         lastDragOriginRef.current = origin;
         setDragOrigin(origin);
+        if (origin && controllerRef.current.previewFor(activeDrag.intent, origin)?.valid) {
+          onLockRef.current?.(origin);
+        }
       }
     },
-    [ghostPointForOrigin, originForPoint],
+    [controllerRef, originForPoint],
   );
 
   const clearDrag = useCallback((expectedId?: number) => {

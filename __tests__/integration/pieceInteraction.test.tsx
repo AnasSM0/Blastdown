@@ -121,7 +121,10 @@ describe("piece drag interaction lifecycle", () => {
       DeviceEventEmitter.emit("onGestureHandlerEvent", { ...base, state: State.ACTIVE });
     });
     expect(view.getByTestId("drag-ghost")).toBeTruthy();
-    expect(view.queryAllByTestId(/^preview-/)).toHaveLength(0);
+    // The board shows where the piece would land (owner, 2026-12-21).
+    expect(view.queryAllByTestId(/^preview-/).map((node) => node.props.testID)).toEqual([
+      "preview-valid-0-0",
+    ]);
     // Not over the board yet, so the held piece must not look rejected.
     expect(view.queryAllByTestId(/^drag-ghost-bad-/)).toHaveLength(0);
 
@@ -129,6 +132,7 @@ describe("piece drag interaction lifecycle", () => {
 
     expect(view.getByTestId("pause-overlay")).toBeTruthy();
     expect(view.queryByTestId("drag-ghost")).toBeNull();
+    expect(view.queryAllByTestId(/^preview-/)).toHaveLength(0);
     expect(view.getByTestId("tray-piece-hand-0-0").props.accessibilityState?.selected).toBe(false);
   });
 

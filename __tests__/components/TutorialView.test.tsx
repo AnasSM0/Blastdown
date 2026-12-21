@@ -1,8 +1,12 @@
 import { act, fireEvent, render, userEvent } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { DeviceEventEmitter, StyleSheet } from "react-native";
+import { State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 
 import { TutorialView } from "../../src/components/Tutorial";
+import { tutorialSteps } from "../../src/features/tutorial/tutorialContent";
+import { blockSurface } from "../../src/ui/blockSurface";
+import { blockColor, resolveTheme } from "../../src/ui/themes";
 import { cellSizeForBoard } from "../../src/ui/boardGeometry";
 import { trayMetrics } from "../../src/ui/pieceInteraction";
 import { spacing } from "../../src/ui/theme";
@@ -38,6 +42,50 @@ describe("TutorialView", () => {
     expect(result.getByTestId("tutorial-next-button").props.accessibilityState.disabled).toBe(
       false,
     );
+  });
+
+  it("shows where the held block will land, in its own colour, as in the game", async () => {
+    const result = await render(
+      <TutorialView onComplete={jest.fn()} onSkip={jest.fn()} boardSize={328} />,
+    );
+    const tray = result.getAllByTestId(/^tray-piece-/)[0];
+    const handId = String(tray.props.testID).replace("tray-piece-", "");
+    const piece = tutorialSteps()[0].interactiveHand?.find((held) => held.handId === handId);
+    const gesture = getByGestureTestId(`tray-drag-${handId}`);
+    const at = (absoluteX: number, absoluteY: number) => ({
+      handlerTag: gesture.handlerTag,
+      numberOfPointers: 1,
+      absoluteX,
+      absoluteY,
+      x: 20,
+      y: 20,
+      translationX: 0,
+      translationY: 0,
+      velocityX: 0,
+      velocityY: 0,
+    });
+    await act(() => {
+      DeviceEventEmitter.emit("onGestureHandlerStateChange", {
+        ...at(160, 640),
+        state: State.BEGAN,
+        oldState: State.UNDETERMINED,
+      });
+      DeviceEventEmitter.emit("onGestureHandlerStateChange", {
+        ...at(160, 640),
+        state: State.ACTIVE,
+        oldState: State.BEGAN,
+      });
+      DeviceEventEmitter.emit("onGestureHandlerEvent", { ...at(24, 78), state: State.ACTIVE });
+    });
+
+    const landing = result.queryAllByTestId(/^preview-/);
+    expect(landing.length).toBeGreaterThan(0);
+    const theme = resolveTheme(undefined);
+    const fill = blockSurface(theme, blockColor(theme, piece?.colorId ?? ""), "previewValid").fill;
+    for (const cell of landing) {
+      expect(String(cell.props.testID)).toMatch(/^preview-valid-/);
+      expect(StyleSheet.flatten(cell.props.style).backgroundColor).toBe(fill);
+    }
   });
 
   it("puts a block back in the tray when it is dropped off the board", async () => {

@@ -12,9 +12,10 @@ import type { CellPosition } from "../../domain/placement";
 import { getTimerBadgePlacements, type PlacementPreview } from "../../domain/selectors";
 import { useEffectiveReducedMotion } from "../../hooks/useEffectiveReducedMotion";
 import { useGameController } from "../../hooks/useGameController";
+import { useHoverTick } from "../../hooks/useHaptics";
 import { usePieceDrag } from "../../hooks/usePieceDrag";
 import { cellSizeForBoard, fitBoardSide } from "../../ui/boardGeometry";
-import { trayMetrics } from "../../ui/pieceInteraction";
+import { dragBoardPreview, trayMetrics } from "../../ui/pieceInteraction";
 import { tutorialSteps, TUTORIAL_STEP_COUNT } from "../../features/tutorial/tutorialContent";
 import { colors, radius, spacing, typography } from "../../ui/theme";
 import { ReactorBackground } from "../ReactorBackground";
@@ -115,6 +116,7 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
   });
   // The same drag as the game screen, so the first thing a player learns is the
   // real gesture. Tapping the block and then the board still works.
+  const hoverTick = useHoverTick();
   const {
     boardRef,
     ghostRef,
@@ -127,7 +129,7 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
     onDragMove,
     onDragEnd,
     onDragCancel,
-  } = usePieceDrag({ controllerRef, locked: false, cellSize, boardSize });
+  } = usePieceDrag({ controllerRef, locked: false, cellSize, boardSize, onLock: hoverTick });
   const handleCellSizeChange = useCallback(
     (next: number) => {
       noteCellSize(next);
@@ -186,7 +188,7 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
   const boardGrid = isInteractive ? controller.state.grid : step.grid;
   const boardBadges = isInteractive ? interactiveBadges : step.badges;
   const boardPreview = isInteractive
-    ? dragPreview && { ...dragPreview, cells: [], conflictCells: [] }
+    ? dragPreview && dragBoardPreview(dragPreview)
     : highlightPreview(step.highlightCells);
 
   return (
@@ -228,6 +230,7 @@ export function TutorialView({ onComplete, onSkip, onStepChange, boardSize }: Tu
               grid={boardGrid}
               badges={boardBadges}
               preview={boardPreview}
+              previewColorId={isInteractive ? drag?.colorId : undefined}
               boardSize={size}
               onCellPress={isInteractive ? handleCellPress : undefined}
               onCellSizeChange={handleCellSizeChange}

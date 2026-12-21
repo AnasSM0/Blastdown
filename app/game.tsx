@@ -58,6 +58,7 @@ import { useGameAnalytics } from "../src/hooks/useGameAnalytics";
 import { useGameFeedback } from "../src/hooks/useGameFeedback";
 import { usePowerUpHint } from "../src/hooks/usePowerUpHint";
 import { useRewardedAction } from "../src/hooks/useRewardedAction";
+import { useHoverTick } from "../src/hooks/useHaptics";
 import { usePieceDrag } from "../src/hooks/usePieceDrag";
 import { useRewardOutcome } from "../src/hooks/useRewardOutcome";
 import { AudioServiceProvider } from "../src/services/audio";
@@ -77,7 +78,7 @@ import { useTheme } from "../src/ui/ThemeProvider";
 import { cellSizeForBoard, fitBoardSide } from "../src/ui/boardGeometry";
 import { resolveDangerState } from "../src/ui/dangerState";
 import { resolveScoreImpactForTurn } from "../src/ui/scoreImpact";
-import { INVALID_PREVIEW_MS, trayMetrics } from "../src/ui/pieceInteraction";
+import { INVALID_PREVIEW_MS, dragBoardPreview, trayMetrics } from "../src/ui/pieceInteraction";
 import { hintText, markHintSeen, type PowerUpHintId, type SeenHints } from "../src/ui/powerUpHints";
 
 type GameViewProps = {
@@ -346,12 +347,14 @@ export function GameView({
   // The board's press handler and the drag both read the controller through a
   // ref, so their identity stays stable while they still see current values.
   const controllerRef = useRef(controller);
+  const hoverTick = useHoverTick();
   const pieceDrag = usePieceDrag({
     controllerRef,
     locked: otherwiseLocked,
     cellSize,
     boardSize,
     onStart: () => setPreviewOrigin(null),
+    onLock: hoverTick,
     onRejected: (onBoard) => {
       feedback.emit("invalidPlacement");
       // A drop onto the board that the rules refused counts as a rejected
@@ -401,11 +404,10 @@ export function GameView({
     () => (previewOrigin ? previewAt(previewOrigin) : null),
     [previewAt, previewOrigin],
   );
-  // During drag the native-backed ghost is the one placement silhouette. The
-  // board receives only the same prediction's clear lanes, preventing a second
-  // ghost from stacking underneath while preserving B-02 pre-clear semantics.
+  // During a drag the board shows the landing under the held block, in its
+  // colour, with the lanes that would clear; nothing where it does not fit.
   const preview = useMemo(
-    () => (dragPreview ? { ...dragPreview, cells: [], conflictCells: [] } : tapPreview),
+    () => (dragPreview ? dragBoardPreview(dragPreview) : tapPreview),
     [dragPreview, tapPreview],
   );
 

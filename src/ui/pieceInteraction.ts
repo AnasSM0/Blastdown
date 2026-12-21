@@ -1,4 +1,5 @@
 import type { CellPosition } from "../domain/placement";
+import type { PlacementPreview } from "../domain/selectors";
 
 /** Presentation-only interaction values approved for the B-07 tactile pass. */
 export const PICKUP_LIFT_PX = 4;
@@ -7,6 +8,12 @@ export const PICKUP_MS = 120;
 /** The held piece looks solid over a good landing and faded over a bad one. */
 export const DRAG_GHOST_OPACITY = 0.85;
 export const DRAG_GHOST_INVALID_OPACITY = 0.4;
+/** What the board shows while a piece is held over it: the cells it will land
+ *  in, in its colour, and the lanes that would clear. Where it does not fit
+ *  the board shows nothing; the held block itself fades. */
+export function dragBoardPreview(preview: PlacementPreview): PlacementPreview {
+  return preview.valid ? preview : { ...preview, cells: [], conflictCells: [] };
+}
 /** How long the board shows where a tapped piece does not fit. */
 export const INVALID_PREVIEW_MS = 180;
 export const PLACEMENT_START_SCALE = 0.85;

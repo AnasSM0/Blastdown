@@ -103,6 +103,67 @@ describe("the piece in the hand", () => {
     set.mockRestore();
   });
 
+  describe("over the board", () => {
+    // Every frame by hand, as above.
+    let frames: FrameRequestCallback[];
+    let ask: jest.SpyInstance;
+    let set: jest.SpyInstance;
+    beforeEach(() => {
+      frames = [];
+      ask = jest.spyOn(global, "requestAnimationFrame").mockImplementation((callback) => {
+        frames.push(callback);
+        return frames.length;
+      });
+      set = jest.spyOn(Animated.Value.prototype, "setValue");
+    });
+    afterEach(() => {
+      ask.mockRestore();
+      set.mockRestore();
+    });
+    const leanAfter = async (count: number) => {
+      set.mockClear();
+      await act(async () => {
+        for (let frame = 0; frame < count; frame += 1) frames.splice(0).forEach((run) => run(0));
+      });
+      const last = set.mock.calls.at(-1)?.[0];
+      return last === undefined ? 0 : Math.abs(last);
+    };
+
+    it("stands upright once it is over the grid, after leaning on the way", async () => {
+      const ghost = createRef<DragGhostHandle>();
+      await render(<DragGhost {...PIECE} ref={ghost} reducedMotion={false} />);
+      await act(async () => ghost.current?.moveTo(400, 500, 400));
+      expect(await leanAfter(8)).toBeGreaterThan(LEAN_LIMIT * 0.8);
+      await act(async () => ghost.current?.moveTo(420, 300, 420, true));
+      expect(await leanAfter(20)).toBeLessThan(0.002);
+    });
+
+    it("does not lean however fast the finger moves across the grid", async () => {
+      const ghost = createRef<DragGhostHandle>();
+      await render(<DragGhost {...PIECE} ref={ghost} reducedMotion={false} />);
+      for (const x of [100, 300, 500, 700, 900]) {
+        await act(async () => ghost.current?.moveTo(x, 300, x, true));
+        expect(await leanAfter(2)).toBeLessThan(0.002);
+      }
+    });
+
+    it("leans again when it leaves the grid", async () => {
+      const ghost = createRef<DragGhostHandle>();
+      await render(<DragGhost {...PIECE} ref={ghost} reducedMotion={false} />);
+      await act(async () => ghost.current?.moveTo(100, 300, 100, true));
+      await act(async () => ghost.current?.moveTo(700, 600, 700, false));
+      expect(await leanAfter(8)).toBeGreaterThan(LEAN_LIMIT * 0.8);
+    });
+
+    it("never leans under reduced motion, on or off the grid", async () => {
+      const ghost = createRef<DragGhostHandle>();
+      await render(<DragGhost {...PIECE} ref={ghost} reducedMotion />);
+      await act(async () => ghost.current?.moveTo(700, 600, 700, false));
+      await act(async () => ghost.current?.moveTo(100, 300, 100, true));
+      expect(frames).toHaveLength(0);
+    });
+  });
+
   it("shakes to both sides and ends in place", () => {
     const places = Array.from({ length: 21 }, (_, index) => returnShake(index / 20));
     expect(Math.max(...places)).toBeGreaterThan(2);

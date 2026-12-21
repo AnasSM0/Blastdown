@@ -34,9 +34,9 @@ const SHAKE_STEPS = Array.from({ length: 21 }, (_, index) => index / 20);
 
 export type DragGhostHandle = {
   /** Move the ghost so it floats above the given window-space finger point.
-   *  Over the board that point is snapped to a cell; `fingerX` is where the
-   *  finger really is, which is what the piece leans by. */
-  moveTo: (x: number, y: number, fingerX?: number) => void;
+   *  `fingerX` is what the piece leans by. Over the board it stands upright:
+   *  the board shows the landing, and a tilted block is hard to aim. */
+  moveTo: (x: number, y: number, fingerX?: number, overBoard?: boolean) => void;
 };
 
 type DragGhostProps = {
@@ -138,11 +138,15 @@ export const DragGhost = forwardRef<DragGhostHandle, DragGhostProps>(function Dr
     () => ({
       // Position is pushed straight into the native-backed value — no setState,
       // so following the finger costs zero React renders.
-      moveTo: (x: number, y: number, fingerX = x) => {
+      moveTo: (x: number, y: number, fingerX = x, overBoard = false) => {
         pos.setValue({ x, y });
         if (!reducedMotion) {
           const { speed, lean: leaning } = heldRef.current;
-          heldRef.current = { speed: speed + fingerX - fingerRef.current, lean: leaning };
+          // Over the board the lean only eases back to upright. The rotate stays
+          // in the style (Fabric): standing up is the value going to 0.
+          heldRef.current = overBoard
+            ? { speed: 0, lean: leaning }
+            : { speed: speed + fingerX - fingerRef.current, lean: leaning };
           leanOn();
         }
         fingerRef.current = fingerX;
