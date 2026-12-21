@@ -47,9 +47,10 @@ export type HandGenerationOptions = {
   grid?: readonly (readonly GridCell[])[];
 };
 
-type DrawnPiece = { shape: ShapeDefinition; colorId: string };
+export type DrawnPiece = { shape: ShapeDefinition; colorId: string };
 
-function drawPieces(
+/** Draw `handSize` pieces from `categories`; shared with the Daily deal. */
+export function drawPieces(
   rngState: number,
   handSize: number,
   categories: readonly ShapeCategory[],
