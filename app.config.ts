@@ -141,6 +141,8 @@ const config: ExpoConfig = {
       { backgroundColor: "#2B3BB5", image: "./assets/blocks/amber.png", imageWidth: 56 },
     ],
     ["react-native-google-mobile-ads", adMobPluginConfig],
+    // Local Daily reminders only; no push service is configured.
+    "expo-notifications",
   ],
   extra: {
     appEnv: APP_ENV,

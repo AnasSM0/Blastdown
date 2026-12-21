@@ -64,6 +64,7 @@ the settings keys). No free text.
 | `daily_date_doubt`               | —                                                                                                                          | The Daily's date is in doubt (once/launch)                       |
 | `streak_restore_offer`           | —                                                                                                                          | A streak restore offer is first seen (once per offer per launch) |
 | `streak_restore_result`          | `outcome` (`earned` / `closed` / `unavailable` / `failed`)                                                                 | The streak restore ad resolved                                   |
+| `reminder_answer`                | `answer` (`on` / `off` / `denied`)                                                                                         | The player answers the reminder question or changes it           |
 
 Reward `result` ∈ `earned` / `closed` / `unavailable` / `failed`
 (`rewardOutcome` maps the ad service's `error` → `failed`).

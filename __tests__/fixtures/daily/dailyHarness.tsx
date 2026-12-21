@@ -12,6 +12,7 @@ import {
   type MemoryAnalyticsService,
 } from "../../../src/services/analytics/MemoryAnalyticsService";
 import type { ClockService } from "../../../src/services/clock/ClockService";
+import type { ReminderService } from "../../../src/services/reminder/ReminderService";
 import { STORAGE_KEYS } from "../../../src/services/storage/keys";
 import {
   createMemoryStorageService,
@@ -37,11 +38,36 @@ export function fakeClock(patch: Partial<ClockReading> = {}): FakeClock {
   return clock;
 }
 
+export type FakeReminders = ReminderService & {
+  /** What `requestPermission` answers. */
+  grant: boolean;
+  asked: number;
+  /** Every list `replaceAll` was given, in order. */
+  replaced: number[][];
+};
+
+export function fakeReminders(grant = true): FakeReminders {
+  const reminders: FakeReminders = {
+    grant,
+    asked: 0,
+    replaced: [],
+    requestPermission: async () => {
+      reminders.asked += 1;
+      return reminders.grant;
+    },
+    replaceAll: async (times) => {
+      reminders.replaced.push([...times]);
+    },
+  };
+  return reminders;
+}
+
 export type Harness = {
   storage: MemoryStorageService;
   analytics: MemoryAnalyticsService;
   clock: FakeClock;
   ads: AdService;
+  reminders: FakeReminders;
 };
 
 export function makeHarness(patch: Partial<Harness> = {}): Harness {
@@ -50,6 +76,7 @@ export function makeHarness(patch: Partial<Harness> = {}): Harness {
     analytics: patch.analytics ?? createMemoryAnalyticsService(),
     clock: patch.clock ?? fakeClock(),
     ads: patch.ads ?? createMockAdService(),
+    reminders: patch.reminders ?? fakeReminders(),
   };
 }
 
@@ -72,7 +99,7 @@ export async function mountDailyWith<T>(harness: Harness, useExtra: () => T) {
       <AnalyticsServiceProvider service={harness.analytics}>
         <ProfileProvider now={() => harness.clock.reading.wallMs}>
           <AdServiceProvider service={harness.ads}>
-            <DailyProvider clock={harness.clock}>
+            <DailyProvider clock={harness.clock} reminders={harness.reminders}>
               <GameSessionProvider>{children}</GameSessionProvider>
             </DailyProvider>
           </AdServiceProvider>

@@ -28,6 +28,11 @@ import { useDailyClock } from "../hooks/useDailyClock";
 import { useAnalytics } from "../services/analytics/AnalyticsServiceProvider";
 import { createDeviceClock, type ClockService } from "../services/clock";
 import { reportCaught } from "../services/diagnostics/reportError";
+import {
+  getDefaultReminderService,
+  planReminders,
+  type ReminderService,
+} from "../services/reminder";
 import { clearActiveRun, loadActiveRun } from "../services/storage/activeRunStorage";
 import { loadDaily, saveDaily } from "../services/storage/dailyStorage";
 import type { DailyResult, PersistedDaily, ReminderChoice } from "../services/storage/schemas";
@@ -89,13 +94,18 @@ function latestFinished(results: Readonly<Record<DailyDate, DailyResult>>): Dail
 export function DailyProvider({
   children,
   clock: clockProp,
+  reminders: remindersProp,
 }: {
   children: ReactNode;
   clock?: ClockService;
+  reminders?: ReminderService;
 }) {
   const storage = useStorageService();
   const { track } = useAnalytics();
   const [clock] = useState<ClockService>(() => clockProp ?? createDeviceClock());
+  const [reminders] = useState<ReminderService>(() => remindersProp ?? getDefaultReminderService());
+  const readingRef = useRef<ClockReading | null>(null);
+  const reminderChainRef = useRef<Promise<void>>(Promise.resolve());
 
   const [record, setRecord] = useState<PersistedDaily | null>(null);
   const recordRef = useRef<PersistedDaily | null>(null);
@@ -146,6 +156,33 @@ export function DailyProvider({
     [storage],
   );
 
+  /** Bring the scheduled reminders in line with the choice and today's
+   *  result. Runs one at a time, so a cancel never lands inside a reschedule. */
+  const syncReminders = useCallback((): Promise<void> => {
+    const run = async (): Promise<void> => {
+      const current = recordRef.current;
+      if (!current || current.reminder === "unasked") return;
+      try {
+        if (current.reminder === "off") {
+          await reminders.replaceAll([]);
+          return;
+        }
+        const reading = readingRef.current;
+        const date = todayRef.current;
+        // While the date is in doubt the reminders already set are kept.
+        if (!reading || date === null) return;
+        const now = reading.netMs ?? reading.wallMs;
+        const done = current.results[date] !== undefined;
+        await reminders.replaceAll(planReminders(now, reading.utcOffsetMinutes, done));
+      } catch (error) {
+        reportCaught("persistence", error, { operation: "schedule_reminders" });
+      }
+    };
+    const next = reminderChainRef.current.then(run);
+    reminderChainRef.current = next;
+    return next;
+  }, [reminders]);
+
   const recordScoredTry = useCallback(
     async (state: GameState): Promise<void> => {
       const run = state.daily;
@@ -184,8 +221,9 @@ export function DailyProvider({
           missedDays: finish.broke.missedDays,
         });
       }
+      await syncReminders();
     },
-    [commit, loadRecord, track],
+    [commit, loadRecord, syncReminders, track],
   );
 
   /** Close a try whose grace has passed: its score as it stood, not finished,
@@ -274,12 +312,14 @@ export function DailyProvider({
     }
 
     todayRef.current = todayDate;
+    readingRef.current = reading;
+    await syncReminders();
     if (!mountedRef.current) return;
     const open = slotTry ?? notedTryRef.current;
     setOpenTry(open && !recordRef.current?.results[open] ? open : null);
     setToday(todayDate);
     setChecked(true);
-  }, [clock, closeExpiredTry, commit, loadRecord, recordScoredTry, storage, track]);
+  }, [clock, closeExpiredTry, commit, loadRecord, recordScoredTry, storage, syncReminders, track]);
 
   const refresh = useCallback((): Promise<void> => {
     const run = refreshChainRef.current.then(runRefresh, runRefresh);
@@ -326,12 +366,29 @@ export function DailyProvider({
 
   const setReminder = useCallback(
     async (choice: "on" | "off"): Promise<void> => {
-      const current = recordRef.current ?? (await loadRecord());
-      if (current.reminder !== choice) {
-        await commit({ ...current, reminder: choice });
+      await (recordRef.current ? Promise.resolve() : loadRecord());
+      let stored: "on" | "off" = choice;
+      let answer: "on" | "off" | "denied" = choice;
+      if (choice === "on") {
+        let granted = false;
+        try {
+          granted = await reminders.requestPermission();
+        } catch (error) {
+          reportCaught("persistence", error, { operation: "reminder_permission" });
+        }
+        if (!granted) {
+          stored = "off";
+          answer = "denied";
+        }
       }
+      const current = recordRef.current ?? (await loadRecord());
+      if (current.reminder !== stored) {
+        await commit({ ...current, reminder: stored });
+      }
+      track({ name: "reminder_answer", answer });
+      await syncReminders();
     },
-    [commit, loadRecord],
+    [commit, loadRecord, reminders, syncReminders, track],
   );
 
   const results = record?.results ?? {};

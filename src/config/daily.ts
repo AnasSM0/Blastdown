@@ -90,3 +90,13 @@ export const DAILY_TIME_CHECK_INTERVAL_MS = 30 * 60_000;
 /** A Daily try still open after midnight can be finished until this hour of
  *  the next day and counts for its own date. */
 export const DAILY_TRY_GRACE_HOUR = 3;
+
+/** The reminder, if the player turns it on: 19:00 local on each of the next
+ *  three days that still need one. */
+export const REMINDER_HOUR = 19;
+export const REMINDER_DAYS_AHEAD = 3;
+export const REMINDER_TITLE = "Today's puzzle is ready";
+export const REMINDER_BODY = "A new BlastDown Daily is waiting.";
+/** Android notification channel. The name is what the player sees in settings. */
+export const REMINDER_CHANNEL_ID = "daily-reminder";
+export const REMINDER_CHANNEL_NAME = "Daily reminder";

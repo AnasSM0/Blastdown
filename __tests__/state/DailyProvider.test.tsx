@@ -7,10 +7,15 @@ import {
   DEC_22_10H,
   HOUR,
   fakeClock,
+  fakeReminders,
   makeHarness,
   mountDaily,
+  playMoves,
   savedDaily,
 } from "../fixtures/daily/dailyHarness";
+import { playOut } from "../fixtures/daily/dailyTestPlayer";
+import { dailyPuzzleFor } from "../../src/domain/daily/dailyPuzzle";
+import { createDailyGameState } from "../../src/domain/game";
 
 const result = { score: 2700, stars: 1 as const, finished: true, allPlaced: true };
 
@@ -129,5 +134,90 @@ describe("DailyProvider", () => {
     });
     expect(mounted.result.current.session.loaded).toBe("normal");
     expect(harness.analytics.count("daily_start")).toBe(0);
+  });
+
+  describe("the reminder", () => {
+    const at = (day: number, hour: number) => Date.UTC(2026, 11, day, hour, 0);
+
+    function seedChoice(harness: ReturnType<typeof makeHarness>, reminder: "on" | "off") {
+      harness.storage.seed(STORAGE_KEYS.daily, JSON.stringify({ ...defaultDaily(), reminder }));
+    }
+
+    it("schedules nothing while the choice is off", async () => {
+      const harness = makeHarness();
+      seedChoice(harness, "off");
+      const mounted = await mountDaily(harness);
+      await act(async () => {
+        await mounted.result.current.daily.refresh();
+      });
+      expect(harness.reminders.replaced.length).toBeGreaterThan(0);
+      expect(harness.reminders.replaced.every((times) => times.length === 0)).toBe(true);
+    });
+
+    it("schedules nothing before the player has been asked", async () => {
+      const harness = makeHarness();
+      await mountDaily(harness);
+      expect(harness.reminders.replaced).toEqual([]);
+      expect(harness.reminders.asked).toBe(0);
+    });
+
+    it("a refused permission stores off and is logged as denied", async () => {
+      const harness = makeHarness({ reminders: fakeReminders(false) });
+      const mounted = await mountDaily(harness);
+      await act(async () => {
+        await mounted.result.current.daily.setReminder("on");
+      });
+      expect(harness.reminders.asked).toBe(1);
+      expect(savedDaily(harness.storage).reminder).toBe("off");
+      expect(mounted.result.current.daily.reminder).toBe("off");
+      expect(harness.analytics.byName("reminder_answer")).toEqual([
+        { name: "reminder_answer", answer: "denied" },
+      ]);
+      expect(harness.reminders.replaced.every((times) => times.length === 0)).toBe(true);
+    });
+
+    it("an allowed permission stores on and schedules today, tomorrow and the day after", async () => {
+      const harness = makeHarness();
+      const mounted = await mountDaily(harness);
+      await act(async () => {
+        await mounted.result.current.daily.setReminder("on");
+      });
+      expect(savedDaily(harness.storage).reminder).toBe("on");
+      expect(harness.analytics.byName("reminder_answer")).toEqual([
+        { name: "reminder_answer", answer: "on" },
+      ]);
+      expect(harness.reminders.replaced.at(-1)).toEqual([at(22, 19), at(23, 19), at(24, 19)]);
+    });
+
+    it("turning it off cancels every reminder", async () => {
+      const harness = makeHarness();
+      seedChoice(harness, "on");
+      const mounted = await mountDaily(harness);
+      await act(async () => {
+        await mounted.result.current.daily.setReminder("off");
+      });
+      expect(harness.reminders.replaced.at(-1)).toEqual([]);
+      expect(harness.analytics.byName("reminder_answer")).toEqual([
+        { name: "reminder_answer", answer: "off" },
+      ]);
+    });
+
+    it("finishing today's try replaces the list without today", async () => {
+      const harness = makeHarness();
+      seedChoice(harness, "on");
+      const mounted = await mountDaily(harness);
+      await waitFor(() => expect(mounted.result.current.daily.status).toBe("ready"));
+      expect(harness.reminders.replaced.at(-1)).toEqual([at(22, 19), at(23, 19), at(24, 19)]);
+
+      await act(async () => {
+        await mounted.result.current.session.openDaily();
+      });
+      const start = createDailyGameState(dailyPuzzleFor("2026-12-22"), false, DEC_22_10H);
+      await playMoves(mounted, playOut(start, { prefer: "last", powerUps: false }).moves);
+      await waitFor(() => expect(mounted.result.current.daily.status).toBe("done"));
+      await waitFor(() =>
+        expect(harness.reminders.replaced.at(-1)).toEqual([at(23, 19), at(24, 19), at(25, 19)]),
+      );
+    });
   });
 });

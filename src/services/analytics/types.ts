@@ -71,6 +71,8 @@ export type AnalyticsEvent =
   // offer per launch; the result once per ad shown.
   | { name: "streak_restore_offer" }
   | { name: "streak_restore_result"; outcome: RewardResultOutcome }
+  // The player's answer to the reminder question, or a later change.
+  | { name: "reminder_answer"; answer: "on" | "off" | "denied" }
   // Settings.
   | { name: "settings_changed"; setting: string; value: number };
 

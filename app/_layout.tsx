@@ -10,6 +10,8 @@ import { AnalyticsServiceProvider } from "../src/services/analytics";
 import { AnalyticsSessionTracker } from "../src/components/AnalyticsSessionTracker";
 import { AppErrorBoundary } from "../src/components/ErrorBoundary";
 import { ErrorReporterProvider } from "../src/services/diagnostics";
+import { getDefaultReminderService } from "../src/services/reminder";
+import { useReminderTapToHome } from "../src/hooks/useReminderTapToHome";
 import { AudioServiceProvider } from "../src/services/audio";
 import { createExpoAudioService } from "../src/services/audio/ExpoAudioService";
 import { StorageServiceProvider } from "../src/services/storage";
@@ -22,6 +24,11 @@ import { useAppFonts } from "../src/ui/fonts";
 import { resolvePlaytestObserver } from "../src/dev/playtest/playtestEntry";
 
 const PlaytestObserver = resolvePlaytestObserver();
+
+function ReminderTapToHome() {
+  useReminderTapToHome(getDefaultReminderService());
+  return null;
+}
 
 export default function RootLayout() {
   // Loads approved fonts; the tree renders immediately with a system fallback
@@ -45,6 +52,7 @@ export default function RootLayout() {
                             <GameSessionProvider>
                               {PlaytestObserver ? <PlaytestObserver /> : null}
                               <AnalyticsSessionTracker />
+                              <ReminderTapToHome />
                               <Stack
                                 screenOptions={{
                                   headerShown: false,
