@@ -2685,3 +2685,28 @@ the plan, for the owner to overrule: a scored Daily try has no restart and no
 End Run, because only a try played to its end counts for the streak; leaving
 goes Home and keeps the try. The look of the Home card and the Daily results
 still needs the owner's pick on a mock page before those screens are built.
+
+**Look picked, 2026-12-22.** On a mock page with drawn phone screens in each
+state, the owner picked the Home card with the last seven days as dots ("C ·
+Week dots"), the Daily results as a details card like the normal results ("B ·
+Details card"), and kept all six starting-board families shown (Mirror,
+Corners, Staircase, Ring, Islands, Pillars). The look is written down in
+`docs/superpowers/specs/2026-12-21-v2-stage-3-daily-look.md`. Calls made there
+by Claude, for the owner to overrule: one amber button at a time on Home, the
+Daily's while today's puzzle is unplayed; a day bridged by a restore shows as an
+empty dot, because the dots show days played; Home does not scroll, so the block
+picture and title shrink; when the reminder question and a restore offer both
+apply, the offer shows first; a practice try's results have no streak row and no
+Share.
+
+The first seven build tasks used five pattern families, one of which the owner
+has not seen. Because no date's puzzle has reached a player, the families are
+changed to the six the owner picked before the first build goes out; the
+puzzle's frozen record is replaced once and the star targets are worked out
+again. From the first build the owner plays, the freeze rule applies.
+
+Chosen in the build so far, for the owner to know: the time check asks
+Google's connectivity address for the date and sends nothing with it; the
+first star targets are 2,600, 2,900 and 3,350, taken from a test player whose
+scores sit in a narrow band, so they are a first guess until the owner has
+played several days.
