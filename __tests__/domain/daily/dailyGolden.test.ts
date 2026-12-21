@@ -19,14 +19,14 @@ const GOLDEN: Record<string, { candidate: number; board: string[]; pieces: strin
   "2026-12-22": {
     candidate: 0,
     board: [
-      "kuu...u.",
-      "u....k..",
-      "......a.",
-      "........",
-      "........",
       ".uu.....",
-      ".a...uu.",
-      "u.....cu",
+      "..uu....",
+      "...uu...",
+      "....uu..",
+      ".....uu.",
+      "......uu",
+      ".......a",
+      "........",
     ],
     pieces: [
       "tShape:cyan:true",
@@ -67,14 +67,14 @@ const GOLDEN: Record<string, { candidate: number; board: string[]; pieces: strin
   "2027-01-01": {
     candidate: 0,
     board: [
-      "g......g",
-      "...gg...",
+      ".......g",
+      "g.k.....",
+      "..a..gc.",
       "........",
-      ".g....g.",
       "........",
-      "..ckkc..",
-      "...gg...",
-      "........",
+      ".....uc.",
+      "g.......",
+      ".gg.....",
     ],
     pieces: [
       "lSmallMirrored:amber:true",
@@ -211,14 +211,14 @@ const GOLDEN: Record<string, { candidate: number; board: string[]; pieces: strin
   "2027-12-31": {
     candidate: 0,
     board: [
-      "..a..a.a",
-      "a....u..",
-      ".g......",
+      "......cc",
+      ".....aa.",
+      "....aa..",
+      "...aa...",
+      "..aa....",
+      ".uu.....",
       "........",
       "........",
-      "........",
-      "ag.....a",
-      "..a....a",
     ],
     pieces: [
       "line2h:cyan:false",

@@ -5,14 +5,17 @@ import type { GridCell } from "../gameTypes";
 import type { CellPosition } from "../placement";
 import { nextInt } from "../seededRandom";
 
-export type PatternFamily = "mirror" | "corners" | "stairs" | "rings" | "turned";
+/** The six starting-board families the owner saw and kept
+ *  (docs/superpowers/specs/2026-12-21-v2-stage-3-daily-look.md). */
+export type PatternFamily = "mirror" | "corners" | "stairs" | "rings" | "islands" | "pillars";
 
 export const PATTERN_FAMILIES: readonly PatternFamily[] = [
   "mirror",
   "corners",
   "stairs",
   "rings",
-  "turned",
+  "islands",
+  "pillars",
 ];
 
 type Rng = { state: number };
@@ -29,12 +32,123 @@ function colour(rng: Rng): string {
 
 const LAST = BOARD_SIZE - 1;
 
+/** Small clump shapes for islands, by size: offsets from the clump's corner. */
+const CLUMP_SHAPES: readonly (readonly (readonly [number, number])[])[][] = [
+  [],
+  [[[0, 0]]],
+  [
+    [
+      [0, 0],
+      [0, 1],
+    ],
+    [
+      [0, 0],
+      [1, 0],
+    ],
+  ],
+  [
+    [
+      [0, 0],
+      [0, 1],
+      [0, 2],
+    ],
+    [
+      [0, 0],
+      [1, 0],
+      [2, 0],
+    ],
+    [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+    ],
+    [
+      [0, 0],
+      [0, 1],
+      [1, 0],
+    ],
+  ],
+  [
+    [
+      [0, 0],
+      [0, 1],
+      [1, 0],
+      [1, 1],
+    ],
+    [
+      [0, 0],
+      [1, 0],
+      [2, 0],
+      [2, 1],
+    ],
+    [
+      [0, 0],
+      [0, 1],
+      [0, 2],
+      [1, 1],
+    ],
+  ],
+];
+
+/** Sizes an island clump is drawn from: mostly small. */
+const CLUMP_SIZES = [1, 2, 2, 3, 3, 4] as const;
+
+/**
+ * Two or three upright bars standing on the floor, of different heights, one
+ * or two columns wide, with a gap between them. Sized to land between
+ * `minBlocks` and `maxBlocks` and to keep every row and column within
+ * `maxLineFill`.
+ */
+function pillarGroups(rng: Rng, version: DailyVersion): CellPosition[][] {
+  const { minBlocks, maxBlocks, maxLineFill } = version.pattern;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const count = 2 + int(rng, 2);
+    const widths = Array.from({ length: count }, () => 1 + int(rng, 2));
+    const totalWidth = widths.reduce((sum, width) => sum + width, 0);
+    // The floor row holds every bar, so their widths share its limit.
+    if (totalWidth > maxLineFill || totalWidth + count - 1 > BOARD_SIZE) continue;
+    const heights: number[] = [];
+    while (heights.length < count) {
+      const height = 2 + int(rng, maxLineFill - 1);
+      if (!heights.includes(height)) heights.push(height);
+    }
+    const blocks = widths.reduce((sum, width, index) => sum + width * heights[index], 0);
+    if (blocks < minBlocks || blocks > maxBlocks) continue;
+    // Spread the spare columns as gaps before, between and after the bars.
+    let spare = BOARD_SIZE - totalWidth - (count - 1);
+    let column = int(rng, spare + 1);
+    spare -= column;
+    const groups: CellPosition[][] = [];
+    widths.forEach((width, index) => {
+      const bar: CellPosition[] = [];
+      for (let dc = 0; dc < width; dc++) {
+        for (let dr = 0; dr < heights[index]; dr++) {
+          bar.push({ row: LAST - dr, column: column + dc });
+        }
+      }
+      groups.push(bar);
+      const gap = int(rng, spare + 1);
+      spare -= gap;
+      column += width + 1 + gap;
+    });
+    return groups;
+  }
+  // Never reached with version 1's limits; kept so the board is always built.
+  return [
+    [0, 1, 2, 3, 4].flatMap((dr) => [
+      { row: LAST - dr, column: 1 },
+      { row: LAST - dr, column: 2 },
+    ]),
+    [0, 1, 2].map((dr) => ({ row: LAST - dr, column: 5 })),
+  ];
+}
+
 /**
  * Groups of cells a family offers, in the order it prefers them. Cells in one
  * group share a colour and are placed together or not at all, so a mirrored
  * pair never loses its twin.
  */
-function familyGroups(family: PatternFamily, rng: Rng): CellPosition[][] {
+function familyGroups(family: PatternFamily, rng: Rng, version: DailyVersion): CellPosition[][] {
   const groups: CellPosition[][] = [];
   switch (family) {
     case "mirror": {
@@ -105,16 +219,24 @@ function familyGroups(family: PatternFamily, rng: Rng): CellPosition[][] {
       }
       break;
     }
-    case "turned": {
-      // Cells with their twin turned half a circle around the centre.
-      for (let i = 0; i < 40; i++) {
+    case "islands": {
+      // Small clumps and single blocks spread over the board. Clumps that
+      // would touch one another are skipped when placed.
+      for (let i = 0; i < 60; i++) {
+        const size = CLUMP_SIZES[int(rng, CLUMP_SIZES.length)];
+        const shapes = CLUMP_SHAPES[size];
+        const shape = shapes[int(rng, shapes.length)];
         const row = int(rng, BOARD_SIZE);
         const column = int(rng, BOARD_SIZE);
-        groups.push([
-          { row, column },
-          { row: LAST - row, column: LAST - column },
-        ]);
+        const cells = shape.map(([dr, dc]) => ({ row: row + dr, column: column + dc }));
+        if (cells.every((cell) => cell.row <= LAST && cell.column <= LAST)) {
+          groups.push(cells);
+        }
       }
+      break;
+    }
+    case "pillars": {
+      groups.push(...pillarGroups(rng, version));
       break;
     }
   }
@@ -139,6 +261,21 @@ export function buildStartingPattern(
   const columnFill = new Array<number>(BOARD_SIZE).fill(0);
   let placed = 0;
 
+  /** Whether any of `cells` has a filled neighbour, corners included. */
+  const touchesOthers = (cells: readonly CellPosition[]): boolean =>
+    cells.some((cell) => {
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const row = cell.row + dr;
+          const column = cell.column + dc;
+          if (row < 0 || row > LAST || column < 0 || column > LAST) continue;
+          if (cells.some((own) => own.row === row && own.column === column)) continue;
+          if (board[row][column].kind !== "empty") return true;
+        }
+      }
+      return false;
+    });
+
   const tryGroup = (group: readonly CellPosition[], colorId: string): boolean => {
     const cells = group.filter(
       (cell, index) =>
@@ -147,6 +284,7 @@ export function buildStartingPattern(
     );
     if (placed + cells.length > maxBlocks) return false;
     if (cells.some((cell) => board[cell.row][cell.column].kind !== "empty")) return false;
+    if (family === "islands" && touchesOthers(cells)) return false;
     const rowAdd = new Array<number>(BOARD_SIZE).fill(0);
     const columnAdd = new Array<number>(BOARD_SIZE).fill(0);
     for (const cell of cells) {
@@ -167,15 +305,20 @@ export function buildStartingPattern(
   };
 
   const familyColour = colour(rng);
-  for (const group of familyGroups(family, rng)) {
-    if (placed >= target) break;
+  let clumpsPlaced = 0;
+  for (const group of familyGroups(family, rng, version)) {
+    // Pillars are sized to fit whole; every bar goes down.
+    if (placed >= target && family !== "pillars") break;
     // Most of a pattern is one colour, with a few accents.
-    tryGroup(group, int(rng, 3) === 0 ? colour(rng) : familyColour);
+    if (tryGroup(group, int(rng, 3) === 0 ? colour(rng) : familyColour)) {
+      clumpsPlaced += 1;
+    }
   }
 
-  // A family that ran out of room is topped up with scattered cells, keeping
-  // the twin of each cell in the families that have one.
-  for (let attempt = 0; placed < minBlocks && attempt < 400; attempt++) {
+  // A family that ran out of room is topped up with scattered cells that keep
+  // its shape: a mirrored twin, or a lone island. Islands need four clumps.
+  const short = () => placed < minBlocks || (family === "islands" && clumpsPlaced < 4);
+  for (let attempt = 0; family !== "pillars" && short() && attempt < 400; attempt++) {
     const row = int(rng, BOARD_SIZE);
     const column = int(rng, BOARD_SIZE);
     const group =
@@ -184,13 +327,10 @@ export function buildStartingPattern(
             { row, column },
             { row, column: LAST - column },
           ]
-        : family === "turned"
-          ? [
-              { row, column },
-              { row: LAST - row, column: LAST - column },
-            ]
-          : [{ row, column }];
-    tryGroup(group, colour(rng));
+        : [{ row, column }];
+    if (tryGroup(group, colour(rng))) {
+      clumpsPlaced += 1;
+    }
   }
 
   return { family, board };

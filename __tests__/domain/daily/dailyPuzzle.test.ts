@@ -1,5 +1,7 @@
 import { DAILY_VERSIONS, type DailyVersion } from "../../../src/config/daily";
 import { addDays } from "../../../src/domain/daily/dailyDate";
+import { dailyStreamSeed } from "../../../src/domain/daily/dailyCandidate";
+import { PATTERN_FAMILIES, buildStartingPattern } from "../../../src/domain/daily/dailyPattern";
 import { dailyPuzzleFor, dailyStars } from "../../../src/domain/daily/dailyPuzzle";
 
 const version = DAILY_VERSIONS[0];
@@ -27,6 +29,17 @@ describe("a date's puzzle", () => {
       if (!dailyPuzzleFor(date).verified) failed.push(date);
     }
     expect(failed).toEqual([]);
+  });
+
+  it("reaches every starting-board family over 400 dates", () => {
+    const families = new Set<string>();
+    for (let day = 0; day < 400; day++) {
+      const date = addDays("2026-12-01", day);
+      const { candidate } = dailyPuzzleFor(date);
+      const seed = dailyStreamSeed(date, version.id, candidate, "board");
+      families.add(buildStartingPattern(seed, version).family);
+    }
+    expect([...families].sort()).toEqual([...PATTERN_FAMILIES].sort());
   });
 
   it("gives stars by score at each target", () => {
