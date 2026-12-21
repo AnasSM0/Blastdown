@@ -2631,3 +2631,49 @@ and said the dragging "feels right". The landing shadow, the upright block and
 the tick stand as built. Build 26 before it was judged to play well. This is the
 owner's judgement of feel on one phone; speed and memory on the other test
 phones are still not measured.
+
+## 2026-12-21 — Owner's choices for the stage 3 Daily Puzzle
+
+The owner asked for stage 3 to be planned. Nothing is built. The design is
+`docs/superpowers/specs/2026-12-21-v2-stage-3-daily-puzzle-design.md`; it waits
+for the owner's approval, and starting the build is a further yes.
+
+The owner chose:
+
+- **Power-ups:** a free kit in every Daily (1 Freeze, 1 Defuse, 1 Undo) and no
+  advertisement buttons inside a Daily try.
+- **Length:** about 3 to 4 minutes.
+- **What counts for the streak:** finishing the scored try, with any score.
+- **Reminder:** optional, asked once after the first finished Daily. This
+  choice is also the owner's yes to one free notification library.
+- **Start:** a pre-set board, different each day, with fuses from the first
+  hand.
+- **No prizes** for a streak: a number and small celebrations only.
+
+**A standing promise is changed by the owner.** The approved scope said the
+streak forgives one missed day a week and "never asks for an advertisement or
+payment". The owner replaced that: there is no forgiven day, and a broken streak
+can be restored by watching one rewarded advertisement after 1 or 2 missed days.
+If no advertisement can be shown, the offer waits and nothing is restored for
+free. The streak still never asks for payment. `docs/PRD.md` is changed to
+match. Claude pointed out the reversal before the owner confirmed the details.
+
+**The date is guarded**, at the owner's request, because a changed phone clock
+could otherwise collect many days at once or reopen a missed day and avoid the
+advertisement. The owner chose a check against internet time whenever the phone
+is online, with a guard on the phone when it is offline. The Daily still plays
+offline. This is the first internet request the game makes apart from
+advertisements; the privacy policy text for it needs the owner's yes before it
+changes. What the guard cannot stop is listed in the design.
+
+**Decided by Claude**, for the owner to overrule: stage 3 is split into the
+Daily first and the sending of stats second; 33 pieces as the first length; a
+new day at midnight where the player is; a try belongs to the date it started
+on, with until 03:00 to finish; a puzzle is frozen once its date has come; the
+Daily keeps its own records; practice tries are not saved; the reminder is at
+19:00 and stops after 3 days without opening the game; the restore offer lasts
+until the end of the third day after the streak's last finished Daily; a
+restore without play does not keep a streak.
+
+Still needed from the owner before any public release: a real advertisement
+unit for the restore, as for the paid Undo.

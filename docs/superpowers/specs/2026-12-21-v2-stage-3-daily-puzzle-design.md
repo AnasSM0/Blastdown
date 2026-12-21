@@ -6,7 +6,8 @@ Date: 2026-12-21. Status: waiting for the owner's approval. Nothing is built.
 
 The owner's complaint about V1 was "no reason to return", and the owner picked
 "daily puzzle with a forgiving streak" as the main reason to come back
-(2026-12-17). Stages 1 and 2 made one run feel good. Stage 3 gives a reason to
+(2026-12-17). On 2026-12-21 the owner replaced the forgiven day with a streak
+that is restored by watching one advertisement. Stages 1 and 2 made one run feel good. Stage 3 gives a reason to
 open the game tomorrow.
 
 Stage 3 has two parts that do not depend on each other. This document covers
@@ -22,19 +23,22 @@ the first:
 
 From the approved scope (`docs/PRD.md`, stage 3) and the owner's answers:
 
-| Topic             | Decision                                                                                                           | Source                  |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------- |
-| Same for everyone | Everyone gets the same pieces in the same order each day.                                                          | Scope, 2026-12-17       |
-| Always ends       | A fixed number of pieces.                                                                                          | Scope                   |
-| Tries             | One scored try a day, then free practice.                                                                          | Scope                   |
-| Stars             | Three stars to earn.                                                                                               | Scope                   |
-| Streak            | Forgives one missed day a week. Never asks for an advertisement or payment.                                        | Scope, standing promise |
-| Offline           | Works offline, needs no account.                                                                                   | Scope                   |
-| Power-ups         | Free kit: 1 Freeze, 1 Defuse, 1 Undo per Daily. No advertisement buttons inside the Daily.                         | Owner, 2026-12-21       |
-| Length            | About 3 to 4 minutes.                                                                                              | Owner, 2026-12-21       |
-| Counts for streak | Finishing the scored try, any score.                                                                               | Owner, 2026-12-21       |
-| Reminder          | Optional, asked once after the first finished Daily. One free library download approved.                           | Owner, 2026-12-21       |
-| Start             | Pre-set board: each day opens with blocks already placed, in a pattern set by the date; fuses from the first hand. | Owner, 2026-12-21       |
+| Topic             | Decision                                                                                                                         | Source                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Same for everyone | Everyone gets the same pieces in the same order each day.                                                                        | Scope, 2026-12-17                              |
+| Always ends       | A fixed number of pieces.                                                                                                        | Scope                                          |
+| Tries             | One scored try a day, then free practice.                                                                                        | Scope                                          |
+| Stars             | Three stars to earn.                                                                                                             | Scope                                          |
+| Streak            | No forgiven day. A broken streak can be restored by one rewarded advertisement after 1 or 2 missed days. Never asks for payment. | Owner, 2026-12-21, replacing the earlier scope |
+| Offline           | The Daily plays offline and needs no account. Restoring a streak needs a connection, because it needs an advertisement.          | Scope; owner, 2026-12-21                       |
+| Power-ups         | Free kit: 1 Freeze, 1 Defuse, 1 Undo per Daily. No advertisement buttons inside the Daily.                                       | Owner, 2026-12-21                              |
+| Length            | About 3 to 4 minutes.                                                                                                            | Owner, 2026-12-21                              |
+| Counts for streak | Finishing the scored try, any score.                                                                                             | Owner, 2026-12-21                              |
+| Reminder          | Optional, asked once after the first finished Daily. One free library download approved.                                         | Owner, 2026-12-21                              |
+| Start             | Pre-set board: each day opens with blocks already placed, in a pattern set by the date; fuses from the first hand.               | Owner, 2026-12-21                              |
+| No advertisement  | If no advertisement can be shown, the restore offer waits. Nothing is restored for free.                                         | Owner, 2026-12-21                              |
+| Prizes            | None. The streak is a number with small celebrations.                                                                            | Owner, 2026-12-21                              |
+| Clock             | The date is guarded: checked against internet time when online, and guarded on the phone when offline.                           | Owner, 2026-12-21                              |
 
 ## Goals
 
@@ -42,19 +46,26 @@ From the approved scope (`docs/PRD.md`, stage 3) and the owner's answers:
 - Two players on the same calendar date get the same puzzle, whatever they do
   in it and whether or not they are online.
 - A Daily takes 3 to 4 minutes and always ends.
-- Missing one day in a week does not break a streak. Nothing is ever sold to
-  keep one.
+- A streak means days really played. Changing the phone's clock does not earn
+  one.
+- A player who misses a day or two can win the streak back by choosing to
+  watch one advertisement. Nothing is ever sold for money to keep one.
 - Normal runs, saved runs, best scores and settings are untouched.
 
 ## Not in 3a
 
 Leaderboards, accounts, comparing with friends, a calendar of past days,
-currency or rewards with value, streak repair of any kind beyond the one
-forgiven day, sending stats, iOS.
+currency or rewards with value, prizes for a streak, a forgiven day, streak
+repair for money, sending stats, iOS.
 
 ## Things that would make it a failure even if it works
 
-- The Daily feels like a place where advertisements live.
+- An advertisement appears inside a Daily try, or the restore offer nags.
+  It is one plain button on the Home card and on the Daily results, never a
+  pop-up and never a notification.
+- The clock guard takes a day away from an honest player. It may remove a
+  result only when internet time proves that the result's date had not yet
+  come.
 - A player loses a streak they earned because of a bug, an update or a phone
   restart.
 - Two players get different pieces on the same date.
@@ -136,45 +147,93 @@ one place: the daily dealer.
   results, aiming for one star on an ordinary finished try and three on a
   strong day, live in `src/config/`, and are provisional until the owner has
   played several days.
-- **A new day** starts at midnight on the phone's own clock.
+- **A new day** starts at midnight where the player is, by the guarded date
+  below.
 - **A try belongs to the date it was started on.** A try still open at
   midnight can be finished until 03:00 and counts for its own date. After
   that an unfinished try from a past date is closed: its score is recorded as
   it stood, marked not finished, and it does not count for the streak.
-- **The clock.** Setting the clock back gains nothing: a date already played
-  stays played, and the streak counts each date once. Setting it forward lets
-  a player see later puzzles early and can raise their own streak. Nothing on
-  the phone can prevent that without a server. It is accepted because a streak
-  wins nothing and is compared with no one.
+
+## The guarded date
+
+The owner's concern (2026-12-21): a player can change the phone's clock to
+collect many days at once, or to go back and play a missed day instead of
+watching the advertisement. The Daily therefore never trusts the phone's clock
+alone.
+
+- **The date never goes back.** The game remembers the latest date it has
+  used. If the phone's clock shows an earlier date, the Daily stays on the
+  remembered date. A missed day cannot be reopened.
+- **Online, internet time decides.** Whenever the phone is online, the game
+  asks a public time source for the current time and uses that, with the
+  phone's time zone, as today's date. The request carries nothing about the
+  player or the game's progress. If results exist for dates that internet time
+  shows had not yet come, those results are removed and the streak is counted
+  again from what is left.
+- **Offline, the phone is watched.** The phone keeps a counter of time since
+  it was last switched on, which the clock setting does not change. If the
+  clock has moved forward by much more than that counter, the date is in
+  doubt. The same holds after a restart with no connection, when the date has
+  moved on by more than one day since the game last ran.
+- **A date in doubt locks the new puzzle, and punishes nothing.** The Daily
+  shows one plain line asking the player to connect once so the date can be
+  confirmed. Results already recorded stay. Practice of the last confirmed
+  puzzle stays open.
+- **Honest limits.** Changing the phone's time zone can open the next puzzle
+  up to about a day early, never more, and each date still counts once. A
+  player who stays offline for good and restarts the phone each day can still
+  move one day at a time ahead of real time; those days are removed the first
+  time the phone is online. A phone whose own clock was wrong and is then
+  corrected may be asked to connect once.
 
 ## The streak
 
-- The streak is the number of finished scored tries in an unbroken run of
-  days. A forgiven day keeps the run unbroken but adds nothing to the number:
-  finish days 1 and 2, miss day 3, finish day 4, and the streak is 3.
-- **One forgiven day a week.** If exactly one day is missed and the player
-  finishes the next day's Daily, the streak carries on and shows that the
-  forgiven day was used. A missed day is forgiven only if no other day was
-  forgiven in the 6 days before it. Missing two days in a row, or a second day
-  too soon after a forgiven one, ends the streak.
-- On the morning after a missed day that can still be forgiven, Home shows the
-  streak as alive, with a plain line that today's puzzle keeps it.
-- When a streak ends, the next finished Daily starts a new one at 1. The
-  longest streak is kept and shown.
+- The streak is the number of finished scored tries on days in a row. There is
+  no forgiven day.
+- **A missed day breaks the streak.** The broken streak is held aside for a
+  short time and can be restored.
+- **Restore by one rewarded advertisement.** If the player comes back after
+  missing 1 or 2 days, the Home card and the Daily results offer to restore
+  the streak by watching one advertisement. The offer can be used until the
+  end of the third day after the streak's last finished Daily. After that the
+  old streak is gone.
+- **What restoring does.** It joins the old streak to the days finished since.
+  Missed days add nothing to the number: a streak of 12, one missed day,
+  restored, and today finished, is 13. A player who does not restore simply
+  starts again at 1; if they restore later, inside the time allowed, the days
+  finished meanwhile are joined on.
+- **Advertisements alone cannot keep a streak.** The gap is always counted
+  from the last finished Daily, never from the last restore. Someone who
+  restores but does not play finds the streak gone once three days have been
+  missed.
+- **No advertisement, no restore.** If no advertisement can be shown (offline,
+  or it fails to load), the offer stays until its time runs out and the player
+  can try again. Nothing is restored for free. The streak is restored only
+  after the advertisement reports that the reward was earned, and at most once
+  for each watch, as for the other rewarded advertisements.
+- There is no limit on how often a streak may be restored.
+- The longest streak is kept and shown.
 - Reaching 7, 30 and 100 days gets a small celebration with the existing
-  effects. No currency, no prize.
-- Nothing is offered, shown or sold to save a streak.
+  effects. No currency, no prize (owner, 2026-12-21).
+- Nothing is sold for money to save a streak. The game never causes a streak
+  to break: a try that gets stuck early counts as finished, and a date in
+  doubt removes nothing.
+- The restore uses a new rewarded placement. Development and test builds use
+  test advertisements. A real advertisement unit is needed before any public
+  release, and that is a separate yes from the owner.
 
 ## What the player sees
 
 - **Home.** A Daily card above NEW GAME: the date, the streak with a flame,
   and one of three states: play today's puzzle; continue it; or done, with
-  today's stars, a Practice button and the time until the next puzzle.
+  today's stars, a Practice button and the time until the next puzzle. When a
+  broken streak can still be restored, the card also shows the old streak,
+  the restore button marked as an advertisement, and how long the offer lasts.
 - **In the Daily.** The game screen as it is, with "pieces left" where a
   normal run shows its score target, and the three free power-ups without AD
   marks.
 - **Daily results.** Score, stars, the streak going up (or starting again),
-  a note when the forgiven day was used, Practice, and Share.
+  the restore offer when one is open, Practice, and Share.
 - **Share** (proposal, the owner can cut it). The phone's own share sheet with
   one line of text, for example "BlastDown Daily, 22 Dec: 2 of 3 stars, 4,120.
   Streak 5." No picture and no link in 3a.
@@ -194,8 +253,9 @@ mock page with options is shown before those screens are built.
 ## What is kept on the phone
 
 - A new, separate record for the Daily: results by date (score, stars), the
-  streak (current, longest, last finished date, when a day was last forgiven),
-  and the reminder choice. Results older than 60 days are dropped.
+  streak (current, longest, last finished date, a broken streak still open to
+  restore), what the date guard needs (the latest date used, the last
+  confirmed time), and the reminder choice. Results older than 60 days are dropped.
 - The Daily try in progress is saved apart from a normal run in progress, so
   both can be open at once.
 - Practice tries are not saved. Leaving a practice try ends it.
@@ -205,27 +265,37 @@ mock page with options is shown before those screens are built.
 - The existing profile, best scores, settings and saved runs keep their
   formats. A game updated from stage 2 opens with no streak and loses nothing.
 
-## Reminder and privacy
+## Reminder, time check and privacy
 
 The reminder is made on the phone itself. Nothing is sent to a server, and no
 identifier is created or shared. On Android 13 and later the phone asks the
-player for notification permission. The privacy policy gets one sentence saying
-so; that text is shown to the owner before it changes.
+player for notification permission.
+
+The time check is the first request the game itself makes to the internet
+apart from advertisements. It asks a public time source what time it is and
+sends nothing else. As with any internet request, that source sees the
+phone's internet address.
+
+The restore advertisement is handled as the existing rewarded advertisements
+are, under the same consent.
+
+The privacy policy gets a sentence for each of these. That text is shown to
+the owner before it changes.
 
 ## Events (sent nowhere until 3b)
 
 Added to the game's typed event list: Daily started, Daily finished (stars,
 whether all pieces were placed, power-ups used), practice started, streak
-length reached, reminder answered. Counts and fixed choices only, as the list
+length reached, streak broken, restore offered and its outcome, date put in
+doubt, reminder answered. Counts and fixed choices only, as the list
 requires.
 
 ## Decided here, by Claude, for the owner to overrule
 
 - The Daily is split from stats (3a, 3b), Daily first.
 - 33 pieces as the first length.
-- New day at the phone's midnight, not one moment worldwide.
+- New day at midnight where the player is, not one moment worldwide.
 - The streak shows as a flame and a number; celebrations at 7, 30, 100.
-- "One forgiven day a week" means at most one in any 7 days in a row.
 - A try that ends early because nothing fits still counts as finished.
 - Practice gives the same free kit and records nothing.
 - Share is text only.
@@ -235,10 +305,16 @@ requires.
 - A try belongs to its starting date, with until 03:00 to finish it.
 - The starting pattern's first settings: 10 to 16 blocks, no fuse or rubble on
   the board at the start, no line more than 5 of 8 full.
-- A forgiven day does not add to the streak number.
+- Missed days add nothing to a restored streak's number.
+- The restore offer lasts until the end of the third day after the streak's
+  last finished Daily, and sits on the Home card and the Daily results only.
+- Advertisements alone cannot keep a streak: the gap counts from the last
+  finished Daily.
+- A date in doubt locks the new puzzle until one connection, and removes
+  nothing.
 - The Daily keeps its own records and never changes the normal game's.
 - Practice tries are not saved.
-- Clock cheating on one's own phone is accepted, not prevented.
+- What the guard cannot stop is listed under "The guarded date".
 
 ## Left to the builder
 
@@ -248,6 +324,11 @@ requires.
   on the mock page before they are final.
 - The test player's strategy, the candidate limit, and what happens if no
   candidate passes (the last candidate is used and the case is counted).
+- Which public time source is asked, how often, and how long an answer is
+  trusted. It must send nothing about the player and fail silently.
+- How the phone's time-since-switched-on counter is read (the game already has
+  its own small Android module), and how far the clock may run ahead of it
+  before the date is in doubt.
 - Whether the game keeps one run open at a time and swaps between the normal
   run and the Daily, or keeps both loaded. Either way both resume correctly.
 - How long the check may take on a slow phone, and where it runs so the Home
@@ -262,13 +343,22 @@ requires.
 - A puzzle made under one Daily version is unchanged after a second version is
   added for later dates.
 - Over a year of dates, every chosen puzzle can be finished by the test player.
-- Streak cases, each by automated test: a first day; a normal run of days; one
-  missed day forgiven; a second miss inside 7 days; two days missed in a row;
-  the clock set back; the clock set forward; an update from stage 2.
+- Streak cases, each by automated test: a first day; a normal run of days;
+  one missed day and two missed days, each restored and not restored; three
+  missed days; a restore after today's Daily was already finished; a restore
+  with no play afterwards; the offer running out; an advertisement closed
+  early, failing, or unavailable (nothing restored); an update from stage 2.
+- Date guard cases, each by automated test: the clock set back; the clock set
+  forward with the phone left on; forward after a restart; internet time
+  behind the phone's date with results recorded ahead of it; a wrong clock
+  that is then corrected; a time zone change; no connection at all for a week
+  of honest play.
 - A scored try survives the app being closed mid-move, and cannot be restarted.
-- No advertisement button appears anywhere in the Daily.
+- No advertisement button appears inside a Daily try. The only advertisement
+  in the Daily is the restore offer on the Home card and the results.
 - A normal run plays exactly as before: the existing rules tests are unchanged
   and pass.
 - On the emulator: Home card in its three states, a full Daily, results,
-  practice, the reminder question, the notification itself, and the Settings
-  switch.
+  practice, the reminder question, the notification itself, the Settings
+  switch, a streak broken and restored with a test advertisement, and the
+  clock changed by hand in both directions.
