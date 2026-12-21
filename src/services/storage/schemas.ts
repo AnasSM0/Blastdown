@@ -5,9 +5,10 @@ import {
   PIECE_COLOR_IDS,
   REVIVE_TIMER_CAP,
 } from "../../config/balance";
-import { dailyVersionById } from "../../config/daily";
+import { DAILY_RESULT_KEEP_DAYS, dailyVersionById } from "../../config/daily";
 import { BOARD_SIZE } from "../../domain/board";
-import { isDailyDate } from "../../domain/daily/dailyDate";
+import { daysBetween, isDailyDate, type DailyDate } from "../../domain/daily/dailyDate";
+import { EMPTY_STREAK, type StreakState } from "../../domain/daily/streak";
 import { GAME_STATE_VERSION } from "../../domain/game";
 import type { DailyRun, GameState } from "../../domain/gameTypes";
 import type { CellPosition } from "../../domain/placement";
@@ -628,4 +629,138 @@ export function parseSettings(raw: string | null): PersistedSettings {
     merged.themeId = value.themeId;
   }
   return merged;
+}
+
+/** The record of one date's scored Daily try. */
+export type DailyResult = {
+  score: number;
+  stars: 0 | 1 | 2 | 3;
+  /** False when the try was closed unfinished after its date passed. */
+  finished: boolean;
+  /** True when every piece of the deal was placed. */
+  allPlaced: boolean;
+};
+
+export type ReminderChoice = "unasked" | "on" | "off";
+
+/** The Daily's own record, kept apart from the profile: a Daily never touches
+ *  the normal game's best score or totals. */
+export type PersistedDaily = {
+  schemaVersion: 1;
+  results: Record<DailyDate, DailyResult>;
+  streak: StreakState;
+  /** What the date guard needs; given its shape by the guard itself. */
+  guard: Readonly<Record<string, unknown>>;
+  reminder: ReminderChoice;
+};
+
+export const DAILY_SCHEMA_VERSION = 1;
+
+export function defaultDaily(): PersistedDaily {
+  return {
+    schemaVersion: DAILY_SCHEMA_VERSION,
+    results: {},
+    streak: EMPTY_STREAK,
+    guard: {},
+    reminder: "unasked",
+  };
+}
+
+function parseDailyResult(value: unknown): DailyResult | null {
+  if (
+    !isRecord(value) ||
+    !isNonNegativeInteger(value.score) ||
+    !isIntegerInRange(value.stars, 0, 3) ||
+    typeof value.finished !== "boolean" ||
+    typeof value.allPlaced !== "boolean"
+  ) {
+    return null;
+  }
+  return {
+    score: value.score,
+    stars: value.stars as DailyResult["stars"],
+    finished: value.finished,
+    allPlaced: value.allPlaced,
+  };
+}
+
+function isDateOrNull(value: unknown): value is DailyDate | null {
+  return value === null || isDailyDate(value);
+}
+
+function parseStreak(value: unknown): StreakState {
+  if (
+    !isRecord(value) ||
+    !isNonNegativeInteger(value.count) ||
+    !isNonNegativeInteger(value.longest) ||
+    value.longest < value.count ||
+    !isDateOrNull(value.lastFinishedDate) ||
+    !isDateOrNull(value.bridgedThrough) ||
+    (value.count > 0 && value.lastFinishedDate === null)
+  ) {
+    return EMPTY_STREAK;
+  }
+  const held = value.held;
+  const validHeld =
+    held === null ||
+    (isRecord(held) && isNonNegativeInteger(held.count) && isDailyDate(held.lastFinishedDate));
+  if (!validHeld) {
+    return EMPTY_STREAK;
+  }
+  return {
+    count: value.count,
+    lastFinishedDate: value.lastFinishedDate,
+    longest: value.longest,
+    bridgedThrough: value.bridgedThrough,
+    held:
+      held === null
+        ? null
+        : { count: held.count as number, lastFinishedDate: held.lastFinishedDate as DailyDate },
+  };
+}
+
+/** Parse the Daily record. Anything missing or damaged falls back field by
+ *  field: a damaged result is dropped alone, a damaged streak starts again,
+ *  and an unreadable record is a fresh one. */
+export function parseDaily(raw: string | null): PersistedDaily {
+  const value = parseJson(raw);
+  const base = defaultDaily();
+  if (!isRecord(value) || value.schemaVersion !== DAILY_SCHEMA_VERSION) {
+    return base;
+  }
+  const results: Record<DailyDate, DailyResult> = {};
+  if (isRecord(value.results)) {
+    for (const [date, entry] of Object.entries(value.results)) {
+      const result = parseDailyResult(entry);
+      if (isDailyDate(date) && result) {
+        results[date] = result;
+      }
+    }
+  }
+  return {
+    schemaVersion: DAILY_SCHEMA_VERSION,
+    results,
+    streak: parseStreak(value.streak),
+    guard: isRecord(value.guard) ? value.guard : base.guard,
+    reminder:
+      value.reminder === "on" || value.reminder === "off" || value.reminder === "unasked"
+        ? value.reminder
+        : base.reminder,
+  };
+}
+
+/** Drop results more than `DAILY_RESULT_KEEP_DAYS` before the newest one. */
+export function pruneDailyResults(
+  results: Readonly<Record<DailyDate, DailyResult>>,
+): Record<DailyDate, DailyResult> {
+  const dates = Object.keys(results).sort();
+  const newest = dates[dates.length - 1];
+  if (!newest) {
+    return {};
+  }
+  return Object.fromEntries(
+    dates
+      .filter((date) => daysBetween(date, newest) <= DAILY_RESULT_KEEP_DAYS)
+      .map((date) => [date, results[date]]),
+  );
 }

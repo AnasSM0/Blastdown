@@ -61,3 +61,12 @@ export function dailyVersionById(
 
 /** Power-ups a Daily try gives, free. No rewarded uses inside a Daily. */
 export const DAILY_FREE_KIT = { freeze: 1, defuse: 1, undo: 1 } as const;
+
+/** A broken streak can be restored after this many missed days at most. */
+export const STREAK_RESTORE_MAX_MISSED_DAYS = 2;
+
+/** Streak lengths that get a small celebration. */
+export const STREAK_MILESTONES = [7, 30, 100] as const;
+
+/** Daily results older than this many days before the newest are dropped. */
+export const DAILY_RESULT_KEEP_DAYS = 60;
