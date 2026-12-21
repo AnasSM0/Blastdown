@@ -52,7 +52,16 @@ export function buildDailyCandidate(
   };
 }
 
-const dealCache = new Map<string, HandPiece[][]>();
+const dealCache = new Map<string, readonly HandPiece[][]>();
+
+/**
+ * Keep a built candidate's deal for the engine's refills. The engine would
+ * build the same hands from the saved version anyway; this saves the work, and
+ * lets a test version that is not in `DAILY_VERSIONS` be played.
+ */
+export function rememberDailyDeal(puzzle: Omit<DailyPuzzle, "verified">): void {
+  dealCache.set(dailyRunSeed(puzzle.date, puzzle.versionId, puzzle.candidate), puzzle.hands);
+}
 
 /** Every hand of a Daily try's deal, from the date, version and candidate it
  *  was started with. Empty for an unknown version. */

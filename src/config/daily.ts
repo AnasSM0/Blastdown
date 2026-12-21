@@ -32,7 +32,7 @@ export const DAILY_VERSIONS: readonly DailyVersion[] = [
     handSize: 3,
     fuses: 1,
     extraFuseChance: 0.35,
-    starScores: [1_000, 2_000, 3_000],
+    starScores: [2_600, 2_900, 3_350],
     pattern: { minBlocks: 10, maxBlocks: 16, maxLineFill: 5 },
     candidateLimit: 12,
   },
