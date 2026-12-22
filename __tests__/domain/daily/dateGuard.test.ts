@@ -120,14 +120,25 @@ describe("the guarded date", () => {
     expect(result.removeResultsAfter! >= "2026-12-22").toBe(true);
   });
 
-  it("confirmed online, then the clock changed offline: confirmed time still wins", () => {
+  it("confirmed online, then the clock moved 5 days offline: in doubt, nothing removed", () => {
     const confirmed = first({ netMs: WALL });
     expect(confirmed.confirmed).toEqual({ netMs: WALL, uptimeMs: UPTIME });
     const result = resolveDailyDate(
       confirmed,
       reading({ wallMs: WALL + 120 * HOUR, uptimeMs: UPTIME + 2 * HOUR }),
     );
-    expect(result.today).toBe("2026-12-22");
+    expect(result.today).toBeNull();
+    expect(result.removeResultsAfter).toBeNull();
+  });
+
+  it("confirmed online, honest clock offline later the same boot: counts on", () => {
+    const confirmed = first({ netMs: WALL });
+    const result = resolveDailyDate(
+      confirmed,
+      reading({ wallMs: WALL + 15 * HOUR, uptimeMs: UPTIME + 15 * HOUR }),
+    );
+    expect(result.today).toBe("2026-12-23");
+    expect(result.guard.confirmed).toEqual({ netMs: WALL, uptimeMs: UPTIME });
   });
 
   it("a doubt is cleared by one reading with internet time", () => {
@@ -165,5 +176,44 @@ describe("the guarded date", () => {
       reading({ wallMs: WALL + MINUTE, uptimeMs: UPTIME + MINUTE, utcOffsetMinutes: 14 * 60 }),
     );
     expect(result.today).toBe("2026-12-23");
+  });
+
+  // Seen on the emulator: internet time confirmed early in a boot, then the
+  // phone restarted twice offline. Once the new boot's uptime passed the old
+  // confirmed uptime, the old internet time came back and removed a result.
+  it("restart after a confirmed time: the old internet time is never counted on", () => {
+    const confirmed = first({ netMs: WALL, uptimeMs: 3 * MINUTE });
+    const restarted = resolveDailyDate(
+      confirmed,
+      reading({ wallMs: WALL + 24 * HOUR, uptimeMs: MINUTE }),
+    );
+    expect(restarted.today).toBe("2026-12-23");
+    expect(restarted.guard.confirmed).toBeNull();
+    const later = resolveDailyDate(
+      restarted.guard,
+      reading({ wallMs: WALL + 24 * HOUR + 5 * MINUTE, uptimeMs: 6 * MINUTE }),
+    );
+    expect(later.today).toBe("2026-12-23");
+    expect(later.removeResultsAfter).toBeNull();
+  });
+
+  it("a restart the app did not see (uptime already past the last reading) drops the old internet time", () => {
+    // 08:05, five minutes after switching on, online.
+    const morning = Date.UTC(2026, 11, 22, 8, 5);
+    const confirmed = first({ wallMs: morning, uptimeMs: 5 * MINUTE, netMs: morning });
+    // Restarted at 20:00; the app opens at 20:30, offline.
+    const evening = resolveDailyDate(
+      confirmed,
+      reading({ wallMs: Date.UTC(2026, 11, 22, 20, 30), uptimeMs: 30 * MINUTE }),
+    );
+    expect(evening.today).toBe("2026-12-22");
+    expect(evening.guard.confirmed).toBeNull();
+    // Next morning, same boot, honest clock: the next date opens.
+    const nextDay = resolveDailyDate(
+      evening.guard,
+      reading({ wallMs: Date.UTC(2026, 11, 23, 9, 0), uptimeMs: 13 * HOUR }),
+    );
+    expect(nextDay.today).toBe("2026-12-23");
+    expect(nextDay.removeResultsAfter).toBeNull();
   });
 });

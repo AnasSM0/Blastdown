@@ -46,12 +46,30 @@ function later(a: DailyDate, b: DailyDate): DailyDate {
   return daysBetween(a, b) > 0 ? b : a;
 }
 
+/**
+ * The confirmed internet time still belongs to this reading: the phone has not
+ * restarted and its clock has not been changed since the last accepted
+ * reading. The time since switched on did not go back, and the moment the
+ * phone was switched on, as its clock tells it (clock minus time since
+ * switched on), has not moved. After a restart the old pair would count on
+ * from the wrong start, and after a clock change it cannot be told from one.
+ */
+function confirmedStillHolds(guard: GuardState, reading: ClockReading): boolean {
+  const { confirmed, lastWallMs, lastUptimeMs } = guard;
+  if (confirmed === null || reading.uptimeMs === null) return false;
+  if (lastWallMs === null || lastUptimeMs === null) return false;
+  if (reading.uptimeMs < lastUptimeMs || reading.uptimeMs < confirmed.uptimeMs) return false;
+  const switchedOn = reading.wallMs - reading.uptimeMs;
+  const lastSwitchedOn = lastWallMs - lastUptimeMs;
+  return Math.abs(switchedOn - lastSwitchedOn) <= DAILY_CLOCK_TOLERANCE_MS;
+}
+
 function trustedTime(guard: GuardState, reading: ClockReading): number | null {
   if (reading.netMs !== null) {
     return reading.netMs;
   }
   const { confirmed } = guard;
-  if (confirmed && reading.uptimeMs !== null && reading.uptimeMs >= confirmed.uptimeMs) {
+  if (confirmed !== null && reading.uptimeMs !== null && confirmedStillHolds(guard, reading)) {
     return confirmed.netMs + (reading.uptimeMs - confirmed.uptimeMs);
   }
   return null;
@@ -59,7 +77,8 @@ function trustedTime(guard: GuardState, reading: ClockReading): number | null {
 
 /**
  * Today's date for the Daily, never trusting the phone's clock alone. Online
- * (or counting on from a confirmed internet time), internet time decides and
+ * (or counting on from an internet time confirmed earlier in the same switch-on,
+ * with the clock unchanged since), internet time decides and
  * results for dates that had not yet come anywhere are removed. Offline, the
  * date never goes back, and it moves forward only when the clock moved with
  * the time since switched on, or by at most a day across a restart.
@@ -75,7 +94,9 @@ export function resolveDailyDate(guard: GuardState, reading: ClockReading): Guar
         ? { netMs: reading.netMs, uptimeMs: reading.uptimeMs }
         : reading.netMs !== null
           ? null
-          : guard.confirmed,
+          : confirmedStillHolds(guard, reading)
+            ? guard.confirmed
+            : null,
   });
 
   const trusted = trustedTime(guard, reading);
