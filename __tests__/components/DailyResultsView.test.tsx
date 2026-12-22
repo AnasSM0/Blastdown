@@ -94,6 +94,16 @@ describe("DailyResultsView", () => {
     expect(background(view, "daily-results-practice")).toBe(colors.accent);
   });
 
+  // Seen on the emulator: alone in the column, the button took flex: 1 from the
+  // side-by-side style and grew to fill most of the screen.
+  it("PRACTICE AGAIN alone keeps its button height and does not fill the screen", async () => {
+    const { view } = await show({ practice: true, streak: null });
+    const style = StyleSheet.flatten(view.getByTestId("daily-results-practice").props.style);
+    expect(style.flex ?? 0).toBe(0);
+    expect(style.flexGrow ?? 0).toBe(0);
+    expect(style.minHeight).toBe(52);
+  });
+
   it("asks about the reminder with YES and NO THANKS", async () => {
     const { view, onReminder } = await show({ askReminder: true });
     expect(view.getByText("Remind me tomorrow?")).toBeTruthy();

@@ -191,7 +191,7 @@ export function DailyResultsView({
             <PressableFeedback
               onPress={onPractice}
               reducedMotion={reducedMotion}
-              style={[styles.button, styles.amber, styles.main]}
+              style={[styles.button, styles.alone, styles.amber, styles.main]}
               accessibilityRole="button"
               accessibilityLabel="Practice again"
               testID="daily-results-practice"
@@ -291,6 +291,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: spacing.md,
   },
+  /** Not in a row: keep the button's own height instead of filling the column. */
+  alone: { flex: 0 },
   amber: { backgroundColor: colors.accent },
   outlined: { borderWidth: 1, borderColor: colors.outlineVariant },
   buttonText: { ...typography.buttonText, color: colors.onSurface, letterSpacing: 1 },
