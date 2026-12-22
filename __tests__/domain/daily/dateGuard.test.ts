@@ -197,23 +197,65 @@ describe("the guarded date", () => {
     expect(later.removeResultsAfter).toBeNull();
   });
 
-  it("a restart the app did not see (uptime already past the last reading) drops the old internet time", () => {
+  it("a restart the app did not see (uptime already past the last reading): the old internet time is not used", () => {
     // 08:05, five minutes after switching on, online.
     const morning = Date.UTC(2026, 11, 22, 8, 5);
     const confirmed = first({ wallMs: morning, uptimeMs: 5 * MINUTE, netMs: morning });
-    // Restarted at 20:00; the app opens at 20:30, offline.
+    // Restarted at 20:00; the app opens at 20:30, offline. It cannot tell this
+    // from a changed clock, so it neither counts on from 08:05 nor moves on.
     const evening = resolveDailyDate(
       confirmed,
       reading({ wallMs: Date.UTC(2026, 11, 22, 20, 30), uptimeMs: 30 * MINUTE }),
     );
     expect(evening.today).toBe("2026-12-22");
-    expect(evening.guard.confirmed).toBeNull();
-    // Next morning, same boot, honest clock: the next date opens.
+    expect(evening.removeResultsAfter).toBeNull();
+    // Next morning, still offline: in doubt, nothing removed.
     const nextDay = resolveDailyDate(
       evening.guard,
       reading({ wallMs: Date.UTC(2026, 11, 23, 9, 0), uptimeMs: 13 * HOUR }),
     );
-    expect(nextDay.today).toBe("2026-12-23");
+    expect(nextDay.today).toBeNull();
     expect(nextDay.removeResultsAfter).toBeNull();
+    // Online again: the true date.
+    const online = resolveDailyDate(
+      nextDay.guard,
+      reading({
+        wallMs: Date.UTC(2026, 11, 23, 9, 1),
+        uptimeMs: 13 * HOUR + MINUTE,
+        netMs: Date.UTC(2026, 11, 23, 9, 1),
+      }),
+    );
+    expect(online.today).toBe("2026-12-23");
+  });
+
+  // Review finding 2: a reading on the same date was taken as the new
+  // starting point even when the clock had jumped, so the clock could be
+  // walked forward a day at a time: 23:59, then 00:01 a minute later.
+  it("cannot be walked forward a day at a time with the phone left on", () => {
+    const start = first();
+    const lateEvening = resolveDailyDate(
+      start,
+      reading({ wallMs: Date.UTC(2026, 11, 22, 23, 59), uptimeMs: UPTIME + MINUTE }),
+    );
+    expect(lateEvening.today).toBe("2026-12-22");
+    const nextMinute = resolveDailyDate(
+      lateEvening.guard,
+      reading({ wallMs: Date.UTC(2026, 11, 23, 0, 1), uptimeMs: UPTIME + 2 * MINUTE }),
+    );
+    expect(nextMinute.today).toBeNull();
+  });
+
+  it("a clock set back and corrected again keeps going honestly", () => {
+    const start = first();
+    const setBack = resolveDailyDate(
+      start,
+      reading({ wallMs: WALL - 24 * HOUR, uptimeMs: UPTIME + MINUTE }),
+    );
+    expect(setBack.today).toBe("2026-12-22");
+    const nextDay = resolveDailyDate(
+      setBack.guard,
+      reading({ wallMs: WALL + 15 * HOUR, uptimeMs: UPTIME + 15 * HOUR }),
+    );
+    expect(nextDay.today).toBe("2026-12-23");
   });
 });

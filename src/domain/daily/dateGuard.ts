@@ -116,21 +116,32 @@ export function resolveDailyDate(guard: GuardState, reading: ClockReading): Guar
   if (latest === null) {
     return { today: phoneDate, guard: accepted(phoneDate), removeResultsAfter: null };
   }
-  if (daysBetween(latest, phoneDate) <= 0) {
-    return { today: latest, guard: accepted(latest), removeResultsAfter: null };
-  }
-
   const restarted =
     reading.uptimeMs === null ||
     guard.lastUptimeMs === null ||
     guard.lastWallMs === null ||
     reading.uptimeMs < guard.lastUptimeMs;
+  // How far the clock moved beyond the time since switched on.
+  const drift = restarted
+    ? 0
+    : reading.wallMs -
+      (guard.lastWallMs as number) -
+      ((reading.uptimeMs as number) - (guard.lastUptimeMs as number));
+
+  if (daysBetween(latest, phoneDate) <= 0) {
+    // A changed clock is never the new starting point, or it could be walked
+    // forward a little at a time.
+    const steady = restarted || Math.abs(drift) <= DAILY_CLOCK_TOLERANCE_MS;
+    return {
+      today: latest,
+      guard: steady ? accepted(latest) : guard,
+      removeResultsAfter: null,
+    };
+  }
+
   const believable = restarted
     ? daysBetween(latest, phoneDate) <= 1
-    : reading.wallMs -
-        (guard.lastWallMs as number) -
-        ((reading.uptimeMs as number) - (guard.lastUptimeMs as number)) <=
-      DAILY_CLOCK_TOLERANCE_MS;
+    : drift <= DAILY_CLOCK_TOLERANCE_MS;
   if (believable) {
     return { today: phoneDate, guard: accepted(phoneDate), removeResultsAfter: null };
   }
