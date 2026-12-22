@@ -1,6 +1,7 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { toDailyDate } from "../../domain/daily/dailyDate";
 import { dailyPiecesLeft } from "../../domain/selectors";
 import { useStreakRestore } from "../../hooks/useStreakRestore";
 import { useDaily } from "../../state/DailyProvider";
@@ -13,6 +14,10 @@ type HomeDailyCardProps = {
   onOpen: (kind: "daily" | "practice") => void;
   reducedMotion?: boolean;
 };
+
+function localDate(epochMs: number): string {
+  return toDailyDate(epochMs, -new Date(epochMs).getTimezoneOffset());
+}
 
 /** The Daily card wired to the Daily, the game session and the restore ad. */
 export function HomeDailyCard({ disabled, onOpen, reducedMotion }: HomeDailyCardProps) {
@@ -30,10 +35,21 @@ export function HomeDailyCard({ disabled, onOpen, reducedMotion }: HomeDailyCard
       void refresh();
     }, [refresh]),
   );
+  // Left open across midnight, the card asks for the new date.
+  const shownDateRef = useRef<string | null>(null);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    shownDateRef.current = localDate(Date.now());
+    const timer = setInterval(() => {
+      const next = Date.now();
+      setNow(next);
+      const date = localDate(next);
+      if (date !== shownDateRef.current) {
+        shownDateRef.current = date;
+        void refresh();
+      }
+    }, 60_000);
     return () => clearInterval(timer);
-  }, []);
+  }, [refresh]);
 
   const date = daily.today ?? daily.latestDate;
   const piecesLeft =

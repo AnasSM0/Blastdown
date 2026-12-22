@@ -215,6 +215,46 @@ describe("Home with the Daily card", () => {
   });
 });
 
+// Review finding 8: left on Home across midnight, the card stayed on the old
+// date, and PLAY would have opened yesterday's puzzle.
+describe("Home left open across midnight", () => {
+  it("refreshes the Daily when the local date turns", async () => {
+    const realSetInterval = global.setInterval;
+    const minuteTicks: (() => void)[] = [];
+    const setIntervalSpy = jest.spyOn(global, "setInterval").mockImplementation(((
+      handler: () => void,
+      ms?: number,
+    ) => {
+      if (ms === 60_000) {
+        minuteTicks.push(handler);
+        return 0 as unknown as ReturnType<typeof setInterval>;
+      }
+      return realSetInterval(handler, ms);
+    }) as typeof setInterval);
+    const local = (hour: number, minute: number) => new Date(2026, 11, 22, hour, minute).getTime();
+    const nowSpy = jest.spyOn(Date, "now").mockReturnValue(local(23, 59));
+    try {
+      const harness = makeHarness();
+      const read = jest.spyOn(harness.clock, "read");
+      const { view } = await renderHome(harness);
+      await waitFor(() => expect(view.getByTestId("daily-week")).toBeTruthy());
+      expect(minuteTicks.length).toBeGreaterThan(0);
+      const before = read.mock.calls.length;
+      // Same day: no refresh.
+      nowSpy.mockReturnValue(local(23, 59) + 30_000);
+      await act(async () => minuteTicks.forEach((tick) => tick()));
+      expect(read.mock.calls.length).toBe(before);
+      // Past midnight: one refresh.
+      nowSpy.mockReturnValue(local(23, 59) + 90_000);
+      await act(async () => minuteTicks.forEach((tick) => tick()));
+      await waitFor(() => expect(read.mock.calls.length).toBe(before + 1));
+    } finally {
+      setIntervalSpy.mockRestore();
+      nowSpy.mockRestore();
+    }
+  });
+});
+
 function firstFit(session: GameSession) {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { legalMoves } = require("../fixtures/daily/dailyTestPlayer");
