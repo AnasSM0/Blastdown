@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { STAR_SCORES } from "../../config/balance";
@@ -65,6 +65,8 @@ export function HomeScreenView({
   // With the Daily card, the picture and title shrink to about two thirds so
   // Home never scrolls; on a short screen the picture goes first.
   const blockSize = dailyCard ? (compact ? 0 : 34) : compact ? 34 : 50;
+  // Then the best-score stars (look spec).
+  const showStars = !(dailyCard && compact);
   const primaryText = primaryOutlined ? theme.onSurface : theme.onAccent;
 
   return (
@@ -75,153 +77,167 @@ export function HomeScreenView({
         edges={["top", "bottom", "left", "right"]}
         testID="home-safe-area"
       >
-        <View style={styles.topRow}>
-          <PressableFeedback
-            reducedMotion={reducedMotion}
-            pressStyle="scale"
-            style={[
-              styles.iconButton,
-              { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceBg },
-            ]}
-            onPress={onSettings}
-            accessibilityRole="button"
-            accessibilityLabel="Settings"
-            testID="settings-button"
-          >
-            <Text style={[styles.iconGlyph, { color: theme.onSurfaceVariant }]}>⚙</Text>
-          </PressableFeedback>
-        </View>
-
-        <View style={styles.hero}>
-          {blockSize > 0 ? <HomeBlocks size={blockSize} /> : null}
-          <Text
-            style={[styles.logo, dailyCard ? styles.logoSmall : null, { color: theme.onSurface }]}
-          >
-            BlastDown
-          </Text>
-
-          <View
-            style={styles.scoreReadout}
-            accessibilityLabel={[
-              `Best score ${formatNumber(bestScore)}`,
-              stars > 0 ? `${stars} of 3 stars` : null,
-              classicBestScore > 0 ? `Classic best ${formatNumber(classicBestScore)}` : null,
-            ]
-              .filter(Boolean)
-              .join(". ")}
-            accessible
-            testID="home-score-readout"
-          >
-            <Text style={[styles.bestLabel, { color: theme.onSurfaceVariant }]}>BEST SCORE</Text>
-            <Text
-              style={[styles.bestValue, { color: theme.onSurface }]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              maxFontSizeMultiplier={1.4}
-              testID="best-score"
-            >
-              {formatNumber(bestScore)}
-            </Text>
-            <View style={styles.stars} testID="home-stars">
-              {STAR_SCORES.map((target, index) => (
-                <Text
-                  key={target}
-                  allowFontScaling={false}
-                  style={[styles.star, { color: index < stars ? theme.accent : theme.outline }]}
-                >
-                  {index < stars ? "★" : "☆"}
-                </Text>
-              ))}
-            </View>
-            {classicBestScore > 0 ? (
-              <Text
-                style={[styles.bestLabel, { color: theme.outline }]}
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.4}
-                testID="classic-best"
-              >
-                {`CLASSIC BEST ${formatNumber(classicBestScore)}`}
-              </Text>
-            ) : null}
-          </View>
-
-          {dailyCard}
-
-          <View
-            style={[styles.primaryShell, primaryOutlined ? styles.primaryShellShort : null]}
-            testID="home-primary-action"
-          >
+        {/* Home fits the screen and does not move. Only when it still cannot
+            fit (a short screen with large text and the restore offer open) does
+            it scroll, so that every button stays whole and reachable. */}
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          bounces={false}
+          overScrollMode="never"
+          showsVerticalScrollIndicator={false}
+          testID="home-scroll"
+        >
+          <View style={styles.topRow}>
             <PressableFeedback
               reducedMotion={reducedMotion}
               pressStyle="scale"
               style={[
-                styles.primaryButton,
-                primaryOutlined
-                  ? [
-                      styles.primaryOutlined,
-                      { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceBg },
-                    ]
-                  : { backgroundColor: theme.accent },
+                styles.iconButton,
+                { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceBg },
               ]}
-              onPress={canContinue ? onContinue : onPlay}
-              disabled={!actionsEnabled}
+              onPress={onSettings}
               accessibilityRole="button"
-              accessibilityLabel={canContinue ? "Continue your current game" : "Play a new game"}
-              accessibilityState={{ disabled: !actionsEnabled }}
-              testID={canContinue ? "continue-button" : "play-button"}
+              accessibilityLabel="Settings"
+              testID="settings-button"
             >
-              <Text style={[styles.playText, { color: primaryText }]}>{primaryLabel}</Text>
-              <Text
-                style={[styles.playDetail, { color: primaryText }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {primaryDetail}
-              </Text>
+              <Text style={[styles.iconGlyph, { color: theme.onSurfaceVariant }]}>⚙</Text>
             </PressableFeedback>
           </View>
 
-          {canContinue ? (
+          <View style={styles.hero}>
+            {blockSize > 0 ? <HomeBlocks size={blockSize} /> : null}
+            <Text
+              style={[styles.logo, dailyCard ? styles.logoSmall : null, { color: theme.onSurface }]}
+            >
+              BlastDown
+            </Text>
+
+            <View
+              style={styles.scoreReadout}
+              accessibilityLabel={[
+                `Best score ${formatNumber(bestScore)}`,
+                stars > 0 ? `${stars} of 3 stars` : null,
+                classicBestScore > 0 ? `Classic best ${formatNumber(classicBestScore)}` : null,
+              ]
+                .filter(Boolean)
+                .join(". ")}
+              accessible
+              testID="home-score-readout"
+            >
+              <Text style={[styles.bestLabel, { color: theme.onSurfaceVariant }]}>BEST SCORE</Text>
+              <Text
+                style={[styles.bestValue, { color: theme.onSurface }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                maxFontSizeMultiplier={1.4}
+                testID="best-score"
+              >
+                {formatNumber(bestScore)}
+              </Text>
+              {showStars ? (
+                <View style={styles.stars} testID="home-stars">
+                  {STAR_SCORES.map((target, index) => (
+                    <Text
+                      key={target}
+                      allowFontScaling={false}
+                      style={[styles.star, { color: index < stars ? theme.accent : theme.outline }]}
+                    >
+                      {index < stars ? "★" : "☆"}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
+              {classicBestScore > 0 ? (
+                <Text
+                  style={[styles.bestLabel, { color: theme.outline }]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.4}
+                  testID="classic-best"
+                >
+                  {`CLASSIC BEST ${formatNumber(classicBestScore)}`}
+                </Text>
+              ) : null}
+            </View>
+
+            {dailyCard}
+
+            <View
+              style={[styles.primaryShell, primaryOutlined ? styles.primaryShellShort : null]}
+              testID="home-primary-action"
+            >
+              <PressableFeedback
+                reducedMotion={reducedMotion}
+                pressStyle="scale"
+                style={[
+                  styles.primaryButton,
+                  primaryOutlined
+                    ? [
+                        styles.primaryOutlined,
+                        { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceBg },
+                      ]
+                    : { backgroundColor: theme.accent },
+                ]}
+                onPress={canContinue ? onContinue : onPlay}
+                disabled={!actionsEnabled}
+                accessibilityRole="button"
+                accessibilityLabel={canContinue ? "Continue your current game" : "Play a new game"}
+                accessibilityState={{ disabled: !actionsEnabled }}
+                testID={canContinue ? "continue-button" : "play-button"}
+              >
+                <Text style={[styles.playText, { color: primaryText }]}>{primaryLabel}</Text>
+                <Text
+                  style={[styles.playDetail, { color: primaryText }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  {primaryDetail}
+                </Text>
+              </PressableFeedback>
+            </View>
+
+            {canContinue ? (
+              <PressableFeedback
+                reducedMotion={reducedMotion}
+                style={[
+                  styles.newGameButton,
+                  { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceBg },
+                ]}
+                onPress={onPlay}
+                disabled={!actionsEnabled}
+                accessibilityRole="button"
+                accessibilityLabel="Start a new game"
+                accessibilityState={{ disabled: !actionsEnabled }}
+                testID="play-button"
+              >
+                <Text style={[styles.newGameText, { color: theme.onSurface }]}>NEW GAME</Text>
+              </PressableFeedback>
+            ) : null}
+          </View>
+
+          <View style={styles.footer} testID="home-footer">
             <PressableFeedback
               reducedMotion={reducedMotion}
-              style={[
-                styles.newGameButton,
-                { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceBg },
-              ]}
-              onPress={onPlay}
-              disabled={!actionsEnabled}
+              style={styles.howToButton}
+              onPress={onHowToPlay}
               accessibilityRole="button"
-              accessibilityLabel="Start a new game"
-              accessibilityState={{ disabled: !actionsEnabled }}
-              testID="play-button"
+              accessibilityLabel="How to play"
+              testID="how-to-play-button"
             >
-              <Text style={[styles.newGameText, { color: theme.onSurface }]}>NEW GAME</Text>
+              <Text style={[styles.menuLabel, { color: theme.onSurfaceVariant }]}>HOW TO PLAY</Text>
             </PressableFeedback>
-          ) : null}
-        </View>
-
-        <View style={styles.footer} testID="home-footer">
-          <PressableFeedback
-            reducedMotion={reducedMotion}
-            style={styles.howToButton}
-            onPress={onHowToPlay}
-            accessibilityRole="button"
-            accessibilityLabel="How to play"
-            testID="how-to-play-button"
-          >
-            <Text style={[styles.menuLabel, { color: theme.onSurfaceVariant }]}>HOW TO PLAY</Text>
-          </PressableFeedback>
-          <PressableFeedback
-            reducedMotion={reducedMotion}
-            style={styles.privacyHit}
-            onPress={onPrivacy}
-            accessibilityRole="link"
-            accessibilityLabel="Privacy policy"
-            testID="privacy-link"
-          >
-            <Text style={[styles.privacy, { color: theme.outline }]}>Privacy Policy</Text>
-          </PressableFeedback>
-        </View>
+            <PressableFeedback
+              reducedMotion={reducedMotion}
+              style={styles.privacyHit}
+              onPress={onPrivacy}
+              accessibilityRole="link"
+              accessibilityLabel="Privacy policy"
+              testID="privacy-link"
+            >
+              <Text style={[styles.privacy, { color: theme.outline }]}>Privacy Policy</Text>
+            </PressableFeedback>
+          </View>
+        </ScrollView>
       </SafeAreaView>
     </View>
   );
@@ -235,6 +251,12 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     paddingHorizontal: spacing.screenPadding,
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: "space-between",
   },
   topRow: {
