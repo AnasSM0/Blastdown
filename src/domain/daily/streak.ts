@@ -71,6 +71,11 @@ function pendingOffer(streak: StreakState, today: DailyDate): PendingOffer | nul
         }
       : null;
   }
+  // A record saved before the removal fix could hold a 0-day streak: nothing
+  // to bring back.
+  if (streak.count === 0) {
+    return null;
+  }
   return {
     kind: "gap",
     count: streak.count,
@@ -171,15 +176,28 @@ export function streakAfterRemoval(
   if (removedFinished.length === 0) {
     return streak;
   }
-  const count = latestRemaining === null ? 0 : Math.max(0, streak.count - removedFinished.length);
+  // A streak set aside on the day that is now the latest finished one is the
+  // streak again: the days after it that broke it are gone.
+  const heldIsBack =
+    streak.held !== null &&
+    latestRemaining !== null &&
+    streak.held.lastFinishedDate === latestRemaining;
+  // While a finished day remains, the streak ending on it is at least 1 day.
+  const count =
+    latestRemaining === null
+      ? 0
+      : heldIsBack && streak.held
+        ? streak.held.count
+        : Math.max(1, streak.count - removedFinished.length);
   const longest =
     streak.longest === streak.count
       ? Math.max(count, streak.longest - removedFinished.length)
-      : streak.longest;
+      : Math.max(count, streak.longest);
   const held =
     streak.held &&
+    !heldIsBack &&
     latestRemaining !== null &&
-    daysBetween(streak.held.lastFinishedDate, latestRemaining) >= 0
+    daysBetween(streak.held.lastFinishedDate, latestRemaining) > 0
       ? streak.held
       : null;
   return {

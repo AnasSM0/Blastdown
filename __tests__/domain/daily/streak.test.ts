@@ -167,4 +167,36 @@ describe("streak", () => {
     expect(result.count).toBe(0);
     expect(result.lastFinishedDate).toBeNull();
   });
+
+  // Seen on the emulator: day 0 finished, day 1 missed, day 2 finished after
+  // a clock moved forward, then internet time removed day 2. The count fell to
+  // 0 while day 0 stayed finished: the flame showed 0 and Home offered to
+  // restore a "0-day streak".
+  it("removal back to a day a held streak ended on brings that streak back", () => {
+    const afterGap = finish(finish(EMPTY_STREAK, D), day(2));
+    expect(afterGap.held).toEqual({ count: 1, lastFinishedDate: D });
+    const result = streakAfterRemoval(afterGap, [day(2)], D);
+    expect(result.count).toBe(1);
+    expect(result.lastFinishedDate).toBe(D);
+    expect(result.held).toBeNull();
+    expect(streakView(result, day(1))).toEqual({ current: 1, longest: 1, restore: null });
+  });
+
+  it("removal never leaves a 0-day streak while a finished day remains", () => {
+    const streak = streakOf(1, day(3));
+    const result = streakAfterRemoval(streak, [day(3)], day(1));
+    expect(result.count).toBe(1);
+    expect(result.lastFinishedDate).toBe(day(1));
+  });
+
+  it("never offers to restore a 0-day streak (a record saved before the fix)", () => {
+    const saved: StreakState = {
+      count: 0,
+      lastFinishedDate: D,
+      longest: 1,
+      bridgedThrough: null,
+      held: null,
+    };
+    expect(streakView(saved, day(2)).restore).toBeNull();
+  });
 });
