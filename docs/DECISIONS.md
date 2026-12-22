@@ -2710,3 +2710,67 @@ Google's connectivity address for the date and sends nothing with it; the
 first star targets are 2,600, 2,900 and 3,350, taken from a test player whose
 scores sit in a narrow band, so they are a first guess until the owner has
 played several days.
+
+## 2026-12-22 — Stage 3a built and reviewed; the date guard rewritten once
+
+Built on `feat/v2-stage-3-daily-puzzle` by the builder session and checked by
+Claude: the fixed daily deal and six starting-board families, the puzzle picker
+with its test player, the streak and its restore by advertisement, the date
+guard, the Daily's own save beside the normal run, the optional reminder, the
+Home card, the Daily play and results screens, and test build 32.
+
+**Reviews.** One fresh review of the whole build, then a second fresh review of
+the eight fixes that followed it. The second found that the guard, as first
+fixed, locked honest offline players for days after a restart the game did not
+see or a small clock correction, and that a clock set ahead while online and
+then set back a little opened future days. The guard's rules were rewritten
+(design, "The guard's rules, second version"): the phone's count of switch-ons
+tells a restart from a clock change, and within one switch-on the clock setting
+is not read at all. Home now asks for the date again once a minute while the
+card is locked or stale.
+
+**Checked.** By Claude at commit `e1642fb`: 203 test suites with 1,733 tests
+pass, and the type check and the lint are clean. By the builder on an emulator
+from cleared data, with captures 110 to 128 in
+`qa-evidence/V2-STAGE-3/daily/`, read by Claude: two days in a row give a
+2-day streak with no offer; a skipped day gives the offer, the restore keeps
+the streak and the next finish makes it 3; a clock set ahead online and set
+back offline does not move the date; a restart the game did not see does not
+lock the next day; a locked card unlocks by itself within about a minute of the
+network coming on.
+
+**Calls made by Claude, for the owner to overrule.** The reminder library
+brought in 18 permissions the game never uses (push messages, install
+referrer, launcher badges); they are blocked, so the build adds only
+notifications and start-after-boot. Home scrolls on the smallest phones with
+large text when hiding the picture and stars is not enough. A scored try's end
+card reads ALL PLACED! or NO MOVES LEFT with SEE RESULTS. First-use power-up
+hints are not shown inside a Daily, because recording them would write the
+profile. Gameplay events from a Daily are logged like a normal run's until
+stage 3b separates them.
+
+**Honest limits kept.** A player who stays offline and restarts the phone each
+time can move one day ahead per restart, or two with the clock set just before
+midnight; those days are removed the first time the phone is online. A clock
+corrected by hand while offline is noticed only after a restart or a
+connection. Where a phone cannot give its switch-on count, a changed clock is
+treated as a restart.
+
+**Not checked.** Any real phone. The restore with a real test advertisement
+(test builds use the stand-in that always pays). Reduced motion off on the
+Daily screens. A reminder after a phone restart re-books only when the game is
+next opened (seen on the emulator). iOS.
+
+**Left for later, small.** Try expiry reads the phone clock between internet
+checks; a reward landing after midnight on a held streak can be applied to the
+new streak; a finish just after midnight books no reminder for the new day; a
+damaged normal save with a Daily try held can show the Daily under CONTINUE;
+"Next puzzle in" counts from the phone clock; the longest streak survives a
+removal; a restore whose reward lands while the date is in doubt does nothing;
+a reminder booking that never returns blocks later ones until relaunch; the
+notification's small icon is the stock one; the first star targets (2,600,
+2,900, 3,300) come from the test player and may be too high for a first star.
+
+**Needs the owner.** Privacy policy sentences for the time check, the reminder
+and the restore advertisement; a real advertisement unit for the restore
+before any public release; play on a phone.

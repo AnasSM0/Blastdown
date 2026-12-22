@@ -185,3 +185,52 @@ Playable, not text-heavy, fixed board and piece sequence, no ads, replayable fro
 first instructional placement. Six scripted steps: place a simple piece →
 complete a row/column → introduce a timer → save a timer at one move → show
 a controlled explosion → clear rubble through a line.
+
+## Daily Puzzle (stage 3)
+
+One puzzle per date, the same for every player. The design, with its reasons,
+is `docs/superpowers/specs/2026-12-21-v2-stage-3-daily-puzzle-design.md`;
+values live in `src/config/daily.ts`.
+
+- **Start.** The board opens with 10 to 16 plain blocks already placed in a
+  pattern chosen by the date, from six families (mirror, corners, staircase,
+  ring, islands, pillars). No fuse or rubble at the start, and no row or column
+  more than 5 of 8 full.
+- **Deal.** 33 pieces in 11 hands of 3, fixed by the date. Every hand carries
+  one fuse and has a 35% chance of a second. The deal never changes with play;
+  rubble comes from its own random source, moved on only by the player's moves.
+- **Finishable.** A test player must place all 33 pieces before a date's
+  puzzle is used; otherwise the next candidate for that date is tried.
+- **Frozen.** Once a date has come its puzzle never changes. Tuning goes in a
+  new version entry with a later start date.
+- **End.** The try ends when every piece is placed or when no piece in the hand
+  fits. Both count as finished. There is no revive.
+- **Power-ups.** One Freeze, one Defuse and one Undo, all free. No
+  advertisement is offered inside a Daily try.
+- **One scored try a day.** It can be left and resumed, and has no restart. It
+  belongs to the date it started on and can be finished until 03:00 the next
+  morning; after that it is closed as not finished. Practice tries of a
+  finished day's puzzle are unlimited and are not saved.
+- **Stars** come from score alone, against the Daily's own three targets.
+- **A Daily never changes** the best score, the profile or the saved normal
+  run.
+
+### Streak
+
+- The streak counts finished scored tries on days in a row. There is no
+  forgiven day.
+- After 1 or 2 missed days the broken streak can be restored by one rewarded
+  advertisement, offered on the Home card and the Daily results only, until
+  the end of the third day after the last finished Daily. Missed days add
+  nothing to the count. An advertisement alone never keeps a streak going. If
+  no advertisement is ready the offer waits; nothing is restored for free.
+- Milestones at 7, 30 and 100 days play a celebration. There are no prizes.
+
+### Date
+
+The Daily never trusts the phone's clock alone. The date never goes back;
+internet time decides when it is available; within one switch-on the time is
+counted from the phone's own running counter and the clock setting is ignored;
+after a restart with no connection the clock may move the date on by one day
+at most. A date in doubt locks the new puzzle and removes nothing. The full
+rules and their honest limits are in the design under "The guarded date".
