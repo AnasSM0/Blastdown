@@ -2,32 +2,37 @@ import { DAILY_CLOCK_TOLERANCE_MS } from "../../config/daily";
 import { daysBetween, toDailyDate, type DailyDate } from "./dailyDate";
 
 /**
- * What the Daily remembers to guard its date. `lastWallMs` and `lastUptimeMs`
- * are the phone's clock and its time since switched on at the last reading the
- * guard accepted; `confirmed` pairs the last internet time with the time
- * since switched on when it arrived.
+ * A time the guard counts on from while the phone stays switched on: the time
+ * itself, the time since switched on and the boot count at that moment, and
+ * whether the time came from the internet. `wallMs` is the phone's clock at
+ * that moment, used only where the boot count cannot be read.
  */
-export type GuardState = {
-  latestDate: DailyDate | null;
-  lastWallMs: number | null;
-  lastUptimeMs: number | null;
-  confirmed: { netMs: number; uptimeMs: number } | null;
+export type GuardAnchor = {
+  timeMs: number;
+  uptimeMs: number | null;
+  bootCount: number | null;
+  wallMs: number;
+  fromInternet: boolean;
 };
 
-export const EMPTY_GUARD: GuardState = {
-  latestDate: null,
-  lastWallMs: null,
-  lastUptimeMs: null,
-  confirmed: null,
+/** What the Daily remembers to guard its date. */
+export type GuardState = {
+  latestDate: DailyDate | null;
+  anchor: GuardAnchor | null;
 };
+
+export const EMPTY_GUARD: GuardState = { latestDate: null, anchor: null };
 
 export type ClockReading = {
   /** The phone's clock. The player can change it. */
   wallMs: number;
   /** Time since the phone was switched on; null where it cannot be read. */
   uptimeMs: number | null;
+  /** How many times the phone has been switched on; null where it cannot be
+   *  read. Changing the clock does not touch it. */
+  bootCount: number | null;
   utcOffsetMinutes: number;
-  /** Internet time; null when offline, slow or failed. */
+  /** Internet time; null when offline, slow, failed or not asked. */
   netMs: number | null;
 };
 
@@ -47,105 +52,112 @@ function later(a: DailyDate, b: DailyDate): DailyDate {
 }
 
 /**
- * The confirmed internet time still belongs to this reading: the phone has not
- * restarted and its clock has not been changed since the last accepted
- * reading. The time since switched on did not go back, and the moment the
- * phone was switched on, as its clock tells it (clock minus time since
- * switched on), has not moved. After a restart the old pair would count on
- * from the wrong start, and after a clock change it cannot be told from one.
+ * Whether `reading` comes from the same switch-on as the anchor: the time
+ * since switched on has not gone back, and the boot count is the same. Where
+ * the boot count cannot be read on either side, the moment of switching on as
+ * the clock tells it (clock minus time since switched on) must not have moved
+ * by more than the tolerance.
  */
-function confirmedStillHolds(guard: GuardState, reading: ClockReading): boolean {
-  const { confirmed, lastWallMs, lastUptimeMs } = guard;
-  if (confirmed === null || reading.uptimeMs === null) return false;
-  if (lastWallMs === null || lastUptimeMs === null) return false;
-  if (reading.uptimeMs < lastUptimeMs || reading.uptimeMs < confirmed.uptimeMs) return false;
+function sameSwitchOn(anchor: GuardAnchor, reading: ClockReading): boolean {
+  if (anchor.uptimeMs === null || reading.uptimeMs === null) return false;
+  if (reading.uptimeMs < anchor.uptimeMs) return false;
+  if (anchor.bootCount !== null && reading.bootCount !== null) {
+    return anchor.bootCount === reading.bootCount;
+  }
   const switchedOn = reading.wallMs - reading.uptimeMs;
-  const lastSwitchedOn = lastWallMs - lastUptimeMs;
-  return Math.abs(switchedOn - lastSwitchedOn) <= DAILY_CLOCK_TOLERANCE_MS;
+  const anchorSwitchedOn = anchor.wallMs - anchor.uptimeMs;
+  return Math.abs(switchedOn - anchorSwitchedOn) <= DAILY_CLOCK_TOLERANCE_MS;
 }
 
-function trustedTime(guard: GuardState, reading: ClockReading): number | null {
-  if (reading.netMs !== null) {
-    return reading.netMs;
-  }
-  const { confirmed } = guard;
-  if (confirmed !== null && reading.uptimeMs !== null && confirmedStillHolds(guard, reading)) {
-    return confirmed.netMs + (reading.uptimeMs - confirmed.uptimeMs);
-  }
-  return null;
+/** Today from a time the guard trusts as coming from the internet: results
+ *  past the latest date anywhere on Earth go, and so does a latest date past
+ *  it. */
+function fromInternetTime(
+  latestDate: DailyDate | null,
+  timeMs: number,
+  utcOffsetMinutes: number,
+): { today: DailyDate; ceiling: DailyDate } {
+  const ceiling = toDailyDate(timeMs, LATEST_OFFSET_MINUTES);
+  const local = toDailyDate(timeMs, utcOffsetMinutes);
+  const latest = latestDate !== null && daysBetween(ceiling, latestDate) <= 0 ? latestDate : local;
+  return { today: later(latest, local), ceiling };
 }
 
 /**
- * Today's date for the Daily, never trusting the phone's clock alone. Online
- * (or counting on from an internet time confirmed earlier in the same switch-on,
- * with the clock unchanged since), internet time decides and
- * results for dates that had not yet come anywhere are removed. Offline, the
- * date never goes back, and it moves forward only when the clock moved with
- * the time since switched on, or by at most a day across a restart.
- * Otherwise the date is in doubt and nothing is taken away.
+ * Today's date for the Daily, never trusting the phone's clock alone (design:
+ * "The guard's rules, second version"). The date never goes back except where
+ * internet time proves it had not yet come.
+ *
+ * 1. Internet time decides, removes results past the latest date anywhere on
+ *    Earth, and becomes the anchor.
+ * 2. Without it, in the same switch-on as the anchor, the time is the anchor
+ *    plus the time since switched on that has passed. The clock is not read
+ *    and the anchor does not move.
+ * 3. Otherwise (a new switch-on, or no anchor) the clock is read: the
+ *    remembered date or an earlier one keeps the remembered date, the next day
+ *    is accepted, and more than a day ahead is in doubt with the guard kept
+ *    as it was. An accepted date anchors to the clock.
+ * 4. Where the boot count cannot be read, `sameSwitchOn` falls back to the
+ *    moment of switching on as the clock tells it.
  */
 export function resolveDailyDate(guard: GuardState, reading: ClockReading): GuardResult {
-  const accepted = (today: DailyDate): GuardState => ({
-    latestDate: today,
-    lastWallMs: reading.wallMs,
-    lastUptimeMs: reading.uptimeMs,
-    confirmed:
-      reading.netMs !== null && reading.uptimeMs !== null
-        ? { netMs: reading.netMs, uptimeMs: reading.uptimeMs }
-        : reading.netMs !== null
-          ? null
-          : confirmedStillHolds(guard, reading)
-            ? guard.confirmed
-            : null,
+  const anchorNow = (timeMs: number, fromInternet: boolean): GuardAnchor => ({
+    timeMs,
+    uptimeMs: reading.uptimeMs,
+    bootCount: reading.bootCount,
+    wallMs: reading.wallMs,
+    fromInternet,
   });
 
-  const trusted = trustedTime(guard, reading);
-  if (trusted !== null) {
-    const ceiling = toDailyDate(trusted, LATEST_OFFSET_MINUTES);
-    const local = toDailyDate(trusted, reading.utcOffsetMinutes);
-    const latest =
-      guard.latestDate !== null && daysBetween(ceiling, guard.latestDate) <= 0
-        ? guard.latestDate
-        : local;
-    const today = later(latest, local);
-    return { today, guard: accepted(today), removeResultsAfter: ceiling };
-  }
-
-  const phoneDate = toDailyDate(reading.wallMs, reading.utcOffsetMinutes);
-  const latest = guard.latestDate;
-  if (latest === null) {
-    return { today: phoneDate, guard: accepted(phoneDate), removeResultsAfter: null };
-  }
-  const restarted =
-    reading.uptimeMs === null ||
-    guard.lastUptimeMs === null ||
-    guard.lastWallMs === null ||
-    reading.uptimeMs < guard.lastUptimeMs;
-  // How far the clock moved beyond the time since switched on.
-  const drift = restarted
-    ? 0
-    : reading.wallMs -
-      (guard.lastWallMs as number) -
-      ((reading.uptimeMs as number) - (guard.lastUptimeMs as number));
-
-  if (daysBetween(latest, phoneDate) <= 0) {
-    // A changed clock is never the new starting point, or it could be walked
-    // forward a little at a time.
-    const steady = restarted || Math.abs(drift) <= DAILY_CLOCK_TOLERANCE_MS;
+  // Rule 1.
+  if (reading.netMs !== null) {
+    const { today, ceiling } = fromInternetTime(
+      guard.latestDate,
+      reading.netMs,
+      reading.utcOffsetMinutes,
+    );
     return {
-      today: latest,
-      guard: steady ? accepted(latest) : guard,
-      removeResultsAfter: null,
+      today,
+      guard: { latestDate: today, anchor: anchorNow(reading.netMs, true) },
+      removeResultsAfter: ceiling,
     };
   }
 
-  const believable = restarted
-    ? daysBetween(latest, phoneDate) <= 1
-    : drift <= DAILY_CLOCK_TOLERANCE_MS;
-  if (believable) {
-    return { today: phoneDate, guard: accepted(phoneDate), removeResultsAfter: null };
+  // Rule 2.
+  const { anchor } = guard;
+  if (anchor !== null && anchor.uptimeMs !== null && sameSwitchOn(anchor, reading)) {
+    const timeMs = anchor.timeMs + ((reading.uptimeMs as number) - anchor.uptimeMs);
+    if (anchor.fromInternet) {
+      const { today, ceiling } = fromInternetTime(
+        guard.latestDate,
+        timeMs,
+        reading.utcOffsetMinutes,
+      );
+      return { today, guard: { latestDate: today, anchor }, removeResultsAfter: ceiling };
+    }
+    const local = toDailyDate(timeMs, reading.utcOffsetMinutes);
+    const today = guard.latestDate === null ? local : later(guard.latestDate, local);
+    return { today, guard: { latestDate: today, anchor }, removeResultsAfter: null };
   }
-  // In doubt: keep the last accepted reading, so a changed clock that keeps
-  // running is never measured against itself.
+
+  // Rule 3.
+  const phoneDate = toDailyDate(reading.wallMs, reading.utcOffsetMinutes);
+  const latest = guard.latestDate;
+  const accept = (today: DailyDate): GuardResult => ({
+    today,
+    guard: { latestDate: today, anchor: anchorNow(reading.wallMs, false) },
+    removeResultsAfter: null,
+  });
+  if (latest === null) {
+    return accept(phoneDate);
+  }
+  const ahead = daysBetween(latest, phoneDate);
+  if (ahead <= 0) {
+    return accept(latest);
+  }
+  if (ahead === 1) {
+    return accept(phoneDate);
+  }
+  // In doubt: the old anchor is kept, so a corrected clock is judged afresh.
   return { today: null, guard, removeResultsAfter: null };
 }

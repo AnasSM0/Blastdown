@@ -72,12 +72,8 @@ describe("DailyProvider", () => {
       JSON.stringify({
         ...defaultDaily(),
         results: { "2026-12-22": result },
-        guard: {
-          latestDate: "2026-12-22",
-          lastWallMs: DEC_22_10H,
-          lastUptimeMs: HOUR,
-          confirmed: null,
-        },
+        // Last used on 22 Dec, in an earlier switch-on.
+        guard: { latestDate: "2026-12-22", anchor: null },
       }),
     );
     harness.clock.reading = {
@@ -117,12 +113,8 @@ describe("DailyProvider", () => {
       STORAGE_KEYS.daily,
       JSON.stringify({
         ...defaultDaily(),
-        guard: {
-          latestDate: "2026-12-22",
-          lastWallMs: DEC_22_10H,
-          lastUptimeMs: HOUR,
-          confirmed: null,
-        },
+        // Last used on 22 Dec, in an earlier switch-on.
+        guard: { latestDate: "2026-12-22", anchor: null },
       }),
     );
     harness.clock.reading = { ...harness.clock.reading, wallMs: DEC_22_10H + 120 * HOUR };

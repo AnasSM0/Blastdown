@@ -18,9 +18,11 @@ export type CandyStageNativeProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-const stage = requireOptionalNativeModule<{ state?: () => number; uptimeMs?: () => number }>(
-  "CandyStage",
-);
+const stage = requireOptionalNativeModule<{
+  state?: () => number;
+  uptimeMs?: () => number;
+  bootCount?: () => number | null;
+}>("CandyStage");
 
 /** Our own Android view that draws effects on one canvas. Null where a build
  *  does not have it: iOS, web, tests and older development clients. */
@@ -52,4 +54,19 @@ export function uptimeMs(): number | null {
   }
   const value = stage.uptimeMs();
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+/** How many times the phone has been switched on (Android's boot count),
+ *  which changing the clock does not touch. Null on any failure and where the
+ *  build does not have it: iOS, web, tests and older development clients. */
+export function bootCount(): number | null {
+  if (!stage || typeof stage.bootCount !== "function") {
+    return null;
+  }
+  try {
+    const value = stage.bootCount();
+    return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+  } catch {
+    return null;
+  }
 }

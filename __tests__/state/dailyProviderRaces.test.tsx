@@ -28,12 +28,8 @@ function seedBrokenStreak(harness: ReturnType<typeof makeHarness>) {
         bridgedThrough: null,
         held: null,
       },
-      guard: {
-        latestDate: "2026-12-22",
-        lastWallMs: DEC_22_10H,
-        lastUptimeMs: HOUR,
-        confirmed: null,
-      },
+      // Last used on 22 Dec, in an earlier switch-on.
+      guard: { latestDate: "2026-12-22", anchor: null },
     }),
   );
 }
@@ -59,17 +55,18 @@ describe("DailyProvider, final review fixes", () => {
       await mounted.result.current.daily.setReminder("on");
     });
     expect(savedDaily(harness.storage).reminder).toBe("on");
-    // A minute later: the guard moves, so the refresh saves.
+    // A minute later internet time arrives: the guard moves, so the refresh saves.
     harness.clock.reading = {
       ...harness.clock.reading,
       wallMs: DEC_22_10H + MINUTE,
       uptimeMs: HOUR + MINUTE,
+      netMs: DEC_22_10H + MINUTE,
     };
     await act(async () => {
       release?.();
       await pending;
     });
-    expect(savedDaily(harness.storage).guard.lastWallMs).toBe(DEC_22_10H + MINUTE);
+    expect(savedDaily(harness.storage).guard.anchor?.timeMs).toBe(DEC_22_10H + MINUTE);
     expect(savedDaily(harness.storage).reminder).toBe("on");
     expect(mounted.result.current.daily.reminder).toBe("on");
   });

@@ -2,7 +2,7 @@ import { DAILY_TIME_CHECK_TIMEOUT_MS, DAILY_TIME_SOURCE_URL } from "../../../src
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { uptimeMs } from "../../../modules/candy-stage";
+import { bootCount, uptimeMs } from "../../../modules/candy-stage";
 import { createDeviceClock } from "../../../src/services/clock/deviceClock";
 import { fetchInternetTime } from "../../../src/services/clock/internetTime";
 
@@ -74,12 +74,14 @@ describe("the device clock", () => {
     const clock = createDeviceClock({
       now: () => 9_000,
       uptimeMs: () => uptime,
+      bootCount: () => 3,
       utcOffsetMinutes: () => 60,
       internetTime,
     });
     expect(await clock.read()).toEqual({
       wallMs: 9_000,
       uptimeMs: 1_000,
+      bootCount: 3,
       utcOffsetMinutes: 60,
       netMs: 5_000,
     });
@@ -95,6 +97,7 @@ describe("the device clock", () => {
     const clock = createDeviceClock({
       now: () => 1,
       uptimeMs: () => null,
+      bootCount: () => null,
       utcOffsetMinutes: () => 0,
       internetTime,
     });
@@ -112,6 +115,46 @@ describe("the device clock", () => {
       "utf8",
     );
     expect(kotlin).toContain('Function("uptimeMs") { SystemClock.elapsedRealtime().toDouble() }');
+  });
+
+  // The internet wait can take seconds: the clock, the time since switched on
+  // and the boot count are read together after it, so they describe one moment.
+  it("reads the phone's clocks after the internet answer arrives", async () => {
+    let wall = 1_000;
+    let uptime = 50_000;
+    let boot = 4;
+    const clock = createDeviceClock({
+      now: () => wall,
+      uptimeMs: () => uptime,
+      bootCount: () => boot,
+      utcOffsetMinutes: () => 0,
+      internetTime: async () => {
+        wall += 4_000;
+        uptime += 4_000;
+        boot += 1;
+        return 77_000;
+      },
+    });
+    expect(await clock.read()).toEqual({
+      wallMs: 5_000,
+      uptimeMs: 54_000,
+      bootCount: 5,
+      utcOffsetMinutes: 0,
+      netMs: 77_000,
+    });
+  });
+
+  it("reads the boot count from the Android module, null on any failure", () => {
+    const kotlin = readFileSync(
+      join(
+        __dirname,
+        "../../../modules/candy-stage/android/src/main/java/com/blastdown/candystage/CandyStageModule.kt",
+      ),
+      "utf8",
+    );
+    expect(kotlin).toContain('Function("bootCount")');
+    expect(kotlin).toContain("Settings.Global.BOOT_COUNT");
+    expect(bootCount()).toBeNull();
   });
 
   it("has no uptime counter under test", () => {

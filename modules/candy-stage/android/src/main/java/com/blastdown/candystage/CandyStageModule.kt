@@ -1,6 +1,7 @@
 package com.blastdown.candystage
 
 import android.os.SystemClock
+import android.provider.Settings
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
@@ -40,6 +41,18 @@ class CandyStageModule : Module() {
     // clock setting does not change it, so the Daily can tell a changed clock
     // from time that really passed.
     Function("uptimeMs") { SystemClock.elapsedRealtime().toDouble() }
+
+    // How many times the phone has been switched on. The clock setting does
+    // not change it and reading it needs no permission, so the Daily can tell a
+    // restart from a changed clock. Null on any failure.
+    Function("bootCount") {
+      val context = appContext.reactContext ?: return@Function null
+      try {
+        Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT).toDouble()
+      } catch (error: Exception) {
+        null
+      }
+    }
 
     View(CandyStageView::class) {
       Prop("session") { view: CandyStageView, session: Int -> view.keepOnly(session) }

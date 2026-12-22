@@ -112,11 +112,52 @@ describe("the saved date guard", () => {
   it("round-trips", () => {
     const guard = {
       latestDate: "2026-12-22",
+      anchor: {
+        timeMs: 1_797_900_000_000,
+        uptimeMs: 3_600_000,
+        bootCount: 7,
+        wallMs: 1_797_900_060_000,
+        fromInternet: true,
+      },
+    };
+    expect(parseDaily(JSON.stringify({ ...defaultDaily(), guard })).guard).toEqual(guard);
+  });
+
+  it("round-trips an anchor without time since switched on or boot count", () => {
+    const guard = {
+      latestDate: "2026-12-22",
+      anchor: {
+        timeMs: 1_797_900_000_000,
+        uptimeMs: null,
+        bootCount: null,
+        wallMs: 1_797_900_000_000,
+        fromInternet: false,
+      },
+    };
+    expect(parseDaily(JSON.stringify({ ...defaultDaily(), guard })).guard).toEqual(guard);
+  });
+
+  // (m) A guard saved by the first version keeps its latest date and starts
+  // without an anchor.
+  it("loads a first-version guard with its latest date and no anchor", () => {
+    const guard = {
+      latestDate: "2026-12-22",
       lastWallMs: 1_797_900_000_000,
       lastUptimeMs: 3_600_000,
       confirmed: { netMs: 1_797_900_000_000, uptimeMs: 3_600_000 },
     };
-    expect(parseDaily(JSON.stringify({ ...defaultDaily(), guard })).guard).toEqual(guard);
+    expect(parseDaily(JSON.stringify({ ...defaultDaily(), guard })).guard).toEqual({
+      latestDate: "2026-12-22",
+      anchor: null,
+    });
+  });
+
+  it("drops a damaged anchor and keeps the latest date", () => {
+    const guard = { latestDate: "2026-12-22", anchor: { timeMs: "soon" } };
+    expect(parseDaily(JSON.stringify({ ...defaultDaily(), guard })).guard).toEqual({
+      latestDate: "2026-12-22",
+      anchor: null,
+    });
   });
 
   it("starts again when damaged, keeping the rest", () => {

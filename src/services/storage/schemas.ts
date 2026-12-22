@@ -8,7 +8,7 @@ import {
 import { DAILY_RESULT_KEEP_DAYS, dailyVersionById } from "../../config/daily";
 import { BOARD_SIZE } from "../../domain/board";
 import { daysBetween, isDailyDate, type DailyDate } from "../../domain/daily/dailyDate";
-import { EMPTY_GUARD, type GuardState } from "../../domain/daily/dateGuard";
+import { EMPTY_GUARD, type GuardAnchor, type GuardState } from "../../domain/daily/dateGuard";
 import { EMPTY_STREAK, type StreakState } from "../../domain/daily/streak";
 import { GAME_STATE_VERSION } from "../../domain/game";
 import type { DailyRun, GameState } from "../../domain/gameTypes";
@@ -724,26 +724,33 @@ function isFiniteOrNull(value: unknown): value is number | null {
   return value === null || isFiniteNumber(value);
 }
 
-function parseGuard(value: unknown): GuardState {
+function parseAnchor(value: unknown): GuardAnchor | null {
   if (
     !isRecord(value) ||
-    !isDateOrNull(value.latestDate) ||
-    !isFiniteOrNull(value.lastWallMs) ||
-    !isFiniteOrNull(value.lastUptimeMs)
+    !isFiniteNumber(value.timeMs) ||
+    !isFiniteOrNull(value.uptimeMs) ||
+    !isFiniteOrNull(value.bootCount) ||
+    !isFiniteNumber(value.wallMs) ||
+    typeof value.fromInternet !== "boolean"
   ) {
+    return null;
+  }
+  return {
+    timeMs: value.timeMs,
+    uptimeMs: value.uptimeMs,
+    bootCount: value.bootCount,
+    wallMs: value.wallMs,
+    fromInternet: value.fromInternet,
+  };
+}
+
+/** A guard saved by the first version (no anchor) keeps its latest date and
+ *  starts without an anchor; a damaged anchor is dropped the same way. */
+function parseGuard(value: unknown): GuardState {
+  if (!isRecord(value) || !isDateOrNull(value.latestDate)) {
     return EMPTY_GUARD;
   }
-  const confirmed = value.confirmed;
-  const parsedConfirmed =
-    isRecord(confirmed) && isFiniteNumber(confirmed.netMs) && isFiniteNumber(confirmed.uptimeMs)
-      ? { netMs: confirmed.netMs, uptimeMs: confirmed.uptimeMs }
-      : null;
-  return {
-    latestDate: value.latestDate,
-    lastWallMs: value.lastWallMs,
-    lastUptimeMs: value.lastUptimeMs,
-    confirmed: parsedConfirmed,
-  };
+  return { latestDate: value.latestDate, anchor: parseAnchor(value.anchor) };
 }
 
 /** Parse the Daily record. Anything missing or damaged falls back field by

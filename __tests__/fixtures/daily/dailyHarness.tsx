@@ -38,7 +38,14 @@ export type FakeClock = ClockService & { reading: ClockReading };
 
 export function fakeClock(patch: Partial<ClockReading> = {}): FakeClock {
   const clock: FakeClock = {
-    reading: { wallMs: DEC_22_10H, uptimeMs: HOUR, utcOffsetMinutes: 0, netMs: null, ...patch },
+    reading: {
+      wallMs: DEC_22_10H,
+      uptimeMs: HOUR,
+      bootCount: 1,
+      utcOffsetMinutes: 0,
+      netMs: null,
+      ...patch,
+    },
     read: async () => clock.reading,
   };
   return clock;
