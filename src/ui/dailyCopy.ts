@@ -1,7 +1,7 @@
 import { addDays, type DailyDate } from "../domain/daily/dailyDate";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
-const MONTHS = [
+export const MONTHS = [
   "January",
   "February",
   "March",

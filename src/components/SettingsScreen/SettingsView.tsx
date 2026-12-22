@@ -21,6 +21,8 @@ type SettingsViewProps = {
   reducedMotion?: boolean;
   /** The Daily's reminder switch; left out where there is no Daily. */
   dailyReminder?: { on: boolean; onChange: (on: boolean) => void };
+  /** Which version is running, one entry a line; the first is the build. */
+  version: string[];
 };
 
 const ROWS: { key: ToggleKey; label: string }[] = [
@@ -41,6 +43,7 @@ export function SettingsView({
   onEffectHarness,
   reducedMotion,
   dailyReminder,
+  version,
 }: SettingsViewProps) {
   const valueFor = (key: ToggleKey): boolean =>
     key === "reducedMotion" ? settings.reducedMotionOverride === true : settings[key];
@@ -162,6 +165,17 @@ export function SettingsView({
               ) : null}
             </View>
           </View>
+
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>VERSION</Text>
+            <View style={[styles.card, styles.version]} testID="settings-version">
+              {version.map((line, index) => (
+                <Text key={index} style={index === 0 ? styles.label : styles.versionDetail}>
+                  {line}
+                </Text>
+              ))}
+            </View>
+          </View>
         </ScrollView>
       </SafeAreaView>
     </View>
@@ -245,6 +259,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  version: {
+    paddingVertical: spacing.md,
+    gap: spacing.xs,
+  },
+  versionDetail: {
+    ...typography.body,
+    color: colors.onSurfaceVariant,
   },
   divider: {
     height: StyleSheet.hairlineWidth,

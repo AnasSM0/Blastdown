@@ -14,6 +14,11 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({ back: mockBack, push: mockPush, replace: jest.fn(), canGoBack: () => true }),
 }));
 
+const mockVersion = jest.fn();
+jest.mock("../../src/services/updates", () => ({ readRunningVersion: () => mockVersion() }));
+
+beforeEach(() => mockVersion.mockReturnValue({ build: "33", source: "updates-off" }));
+
 async function renderSettings(storage = createMemoryStorageService()) {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const SettingsScreen = require("../../app/settings").default;
@@ -62,6 +67,27 @@ describe("settings screen", () => {
     const { getByTestId } = await renderSettings();
     expect(getByTestId("reactor-background")).toBeTruthy();
     expect(getByTestId("settings-content")).toBeTruthy();
+  });
+});
+
+describe("settings screen: version", () => {
+  it("shows the build alone when updates are off", async () => {
+    const { getByTestId, getByText } = await renderSettings();
+    expect(getByText("Build 33")).toBeTruthy();
+    expect(getByTestId("settings-version").children).toHaveLength(1);
+  });
+
+  it("shows a pushed version's time and note", async () => {
+    mockVersion.mockReturnValue({
+      build: "33",
+      source: "pushed",
+      publishedAt: new Date(2026, 11, 23, 14, 5),
+      note: "emulator check 1",
+    });
+    const { getByText } = await renderSettings();
+    expect(getByText("Build 33")).toBeTruthy();
+    expect(getByText("Updated 23 Dec 2026, 14:05")).toBeTruthy();
+    expect(getByText("emulator check 1")).toBeTruthy();
   });
 });
 
