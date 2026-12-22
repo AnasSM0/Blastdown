@@ -184,9 +184,52 @@ alone.
 - **Honest limits.** Changing the phone's time zone can open the next puzzle
   up to about a day early, never more, and each date still counts once. A
   player who stays offline for good and restarts the phone each day can still
-  move one day at a time ahead of real time; those days are removed the first
-  time the phone is online. A phone whose own clock was wrong and is then
-  corrected may be asked to connect once.
+  move ahead of real time: one day per restart, or two if the clock is set to
+  just before midnight; those days are removed the first time the phone is
+  online. A phone whose own clock was wrong and is then corrected may be asked
+  to connect once.
+
+### The guard's rules, second version (2026-12-22)
+
+The first build's guard compared the clock with the time since switched on at
+every reading. A review found that this locked honest offline players for days
+after a restart the game did not see or a small clock correction, and that a
+clock set ahead while online and then set back a little opened future days.
+The rules below replace it. They use one more fact the phone keeps: a count of
+how many times it has been switched on (Android's boot count), which changing
+the clock does not touch and which needs no permission.
+
+The guard remembers the latest date it has used and an **anchor**: a time, the
+time since switched on at that moment, the boot count at that moment, and
+whether the time came from the internet.
+
+1. **Internet time arrives.** It decides today's date. Results dated past the
+   latest date anywhere on Earth at that time are removed. The anchor becomes
+   that internet time.
+2. **No internet time, same switch-on as the anchor** (same boot count, and
+   the time since switched on has not gone back). The time is the anchor's
+   time plus the time since switched on that has passed. The clock setting is
+   not read at all, so changing it does nothing, in either direction and in
+   steps of any size. The anchor is not moved. Results are removed only if the
+   anchor came from the internet.
+3. **No internet time, a new switch-on** (or no anchor yet). Only now is the
+   clock read. If it shows the remembered date or an earlier one, the
+   remembered date stays. If it shows the next day, that day is accepted. If
+   it shows more than one day ahead, the date is in doubt: the new puzzle is
+   locked, nothing is removed, and the old anchor is kept so a corrected clock
+   is judged afresh. Whenever a date is accepted here the anchor becomes the
+   clock's time. The very first reading the game ever takes accepts the clock.
+4. **Where the boot count cannot be read**, a switch-on counts as the same one
+   only if the time since switched on has not gone back and the moment of
+   switching on, as the clock tells it, has not moved by more than ten
+   minutes.
+
+The date still never goes back, in every rule.
+
+What this costs an honest player: a clock corrected by hand while offline is
+not noticed until the phone is restarted or online, so the new day can turn up
+late by the size of the correction; and a player who stays offline, skips a
+day and restarts the phone is asked to connect once.
 
 ## The streak
 
