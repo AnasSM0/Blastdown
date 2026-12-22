@@ -1,7 +1,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { toDailyDate } from "../../domain/daily/dailyDate";
+import { daysBetween, toDailyDate } from "../../domain/daily/dailyDate";
 import { dailyPiecesLeft } from "../../domain/selectors";
 import { useStreakRestore } from "../../hooks/useStreakRestore";
 import { useDaily } from "../../state/DailyProvider";
@@ -28,28 +28,42 @@ export function HomeDailyCard({ disabled, onOpen, reducedMotion }: HomeDailyCard
   // The clock for "Next puzzle in", read on focus and once a minute.
   const [now, setNow] = useState(() => Date.now());
 
+  // What the timer needs from the latest render, without restarting it.
+  const latest = useRef({ status: daily.status, today: daily.today });
+  useEffect(() => {
+    latest.current = { status: daily.status, today: daily.today };
+  }, [daily.status, daily.today]);
+  const inFlight = useRef(false);
+  const ask = useCallback(() => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    void refresh()
+      .catch(() => undefined)
+      .finally(() => {
+        inFlight.current = false;
+      });
+  }, [refresh]);
+
   // A date that turned while the app sat on another screen shows on return.
+  // While Home is in front it keeps asking once a minute until the guard has
+  // given the phone's date, or while the date is in doubt, so a card left
+  // open across midnight turns over and a locked card unlocks once online.
   useFocusEffect(
     useCallback(() => {
       setNow(Date.now());
-      void refresh();
-    }, [refresh]),
+      ask();
+      const timer = setInterval(() => {
+        const next = Date.now();
+        setNow(next);
+        const { status, today } = latest.current;
+        const behind = today !== null && daysBetween(today, localDate(next)) > 0;
+        if (status === "locked" || behind) {
+          ask();
+        }
+      }, 60_000);
+      return () => clearInterval(timer);
+    }, [ask]),
   );
-  // Left open across midnight, the card asks for the new date.
-  const shownDateRef = useRef<string | null>(null);
-  useEffect(() => {
-    shownDateRef.current = localDate(Date.now());
-    const timer = setInterval(() => {
-      const next = Date.now();
-      setNow(next);
-      const date = localDate(next);
-      if (date !== shownDateRef.current) {
-        shownDateRef.current = date;
-        void refresh();
-      }
-    }, 60_000);
-    return () => clearInterval(timer);
-  }, [refresh]);
 
   const date = daily.today ?? daily.latestDate;
   const piecesLeft =

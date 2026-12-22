@@ -30,7 +30,14 @@ import {
 import { ProfileProvider } from "../../src/state/ProfileProvider";
 import { SettingsProvider } from "../../src/state/SettingsProvider";
 import { colors } from "../../src/ui/theme";
-import { DEC_22_10H, makeHarness, savedRun, type Harness } from "../fixtures/daily/dailyHarness";
+import {
+  DEC_22_10H,
+  HOUR,
+  fakeClock,
+  makeHarness,
+  savedRun,
+  type Harness,
+} from "../fixtures/daily/dailyHarness";
 
 function Probe({ onSession }: { onSession: (session: GameSession) => void }) {
   const session = useGameSession();
@@ -215,43 +222,155 @@ describe("Home with the Daily card", () => {
   });
 });
 
-// Review finding 8: left on Home across midnight, the card stayed on the old
-// date, and PLAY would have opened yesterday's puzzle.
-describe("Home left open across midnight", () => {
-  it("refreshes the Daily when the local date turns", async () => {
-    const realSetInterval = global.setInterval;
-    const minuteTicks: (() => void)[] = [];
-    const setIntervalSpy = jest.spyOn(global, "setInterval").mockImplementation(((
-      handler: () => void,
-      ms?: number,
-    ) => {
-      if (ms === 60_000) {
-        minuteTicks.push(handler);
-        return 0 as unknown as ReturnType<typeof setInterval>;
-      }
-      return realSetInterval(handler, ms);
-    }) as typeof setInterval);
-    const local = (hour: number, minute: number) => new Date(2026, 11, 22, hour, minute).getTime();
-    const nowSpy = jest.spyOn(Date, "now").mockReturnValue(local(23, 59));
-    try {
-      const harness = makeHarness();
-      const read = jest.spyOn(harness.clock, "read");
-      const { view } = await renderHome(harness);
-      await waitFor(() => expect(view.getByTestId("daily-week")).toBeTruthy());
-      expect(minuteTicks.length).toBeGreaterThan(0);
-      const before = read.mock.calls.length;
-      // Same day: no refresh.
-      nowSpy.mockReturnValue(local(23, 59) + 30_000);
-      await act(async () => minuteTicks.forEach((tick) => tick()));
-      expect(read.mock.calls.length).toBe(before);
-      // Past midnight: one refresh.
-      nowSpy.mockReturnValue(local(23, 59) + 90_000);
-      await act(async () => minuteTicks.forEach((tick) => tick()));
-      await waitFor(() => expect(read.mock.calls.length).toBe(before + 1));
-    } finally {
-      setIntervalSpy.mockRestore();
-      nowSpy.mockRestore();
+/** Capture Home's once-a-minute timer so a test can fire it by hand. */
+function captureMinuteTicks() {
+  const realSetInterval = global.setInterval;
+  const realClearInterval = global.clearInterval;
+  const ticks = new Map<number, () => void>();
+  let nextId = 9_000;
+  const setSpy = jest.spyOn(global, "setInterval").mockImplementation(((
+    handler: () => void,
+    ms?: number,
+  ) => {
+    if (ms === 60_000) {
+      nextId += 1;
+      ticks.set(nextId, handler);
+      return nextId as unknown as ReturnType<typeof setInterval>;
     }
+    return realSetInterval(handler, ms);
+  }) as typeof setInterval);
+  const clearSpy = jest.spyOn(global, "clearInterval").mockImplementation(((
+    id?: ReturnType<typeof setInterval>,
+  ) => {
+    if (typeof id === "number" && ticks.has(id)) {
+      ticks.delete(id);
+      return;
+    }
+    realClearInterval(id);
+  }) as typeof clearInterval);
+  return {
+    ticks,
+    async tick() {
+      await act(async () => [...ticks.values()].forEach((handler) => handler()));
+    },
+    restore() {
+      setSpy.mockRestore();
+      clearSpy.mockRestore();
+    },
+  };
+}
+
+/** A local time on 2026-12-`day` as the phone's own clock reads it. */
+function local(day: number, hour: number, minute: number, second = 0) {
+  return new Date(2026, 11, day, hour, minute, second).getTime();
+}
+
+// Review findings 8 and 13: Home left open must keep asking for the date
+// until the guard has given it, and a locked card must unlock by itself.
+describe("Home left open", () => {
+  let minute: ReturnType<typeof captureMinuteTicks>;
+  let nowSpy: jest.SpyInstance<number, []>;
+  beforeEach(() => {
+    minute = captureMinuteTicks();
+    nowSpy = jest.spyOn(Date, "now");
+  });
+  afterEach(() => {
+    minute.restore();
+    nowSpy.mockRestore();
+  });
+
+  it("refreshes the Daily when the local date turns, not before", async () => {
+    nowSpy.mockReturnValue(local(22, 23, 59));
+    const harness = makeHarness();
+    const read = jest.spyOn(harness.clock, "read");
+    const { view } = await renderHome(harness);
+    await waitFor(() => expect(view.getByTestId("daily-week")).toBeTruthy());
+    expect(minute.ticks.size).toBeGreaterThan(0);
+    const before = read.mock.calls.length;
+    // The guard says 22 Dec and so does the phone: no refresh.
+    nowSpy.mockReturnValue(local(22, 23, 59, 30));
+    await minute.tick();
+    expect(read.mock.calls.length).toBe(before);
+    nowSpy.mockReturnValue(local(23, 0, 0, 30));
+    await minute.tick();
+    await waitFor(() => expect(read.mock.calls.length).toBe(before + 1));
+  });
+
+  it("a phone a minute ahead of the trusted time turns the card over on a later tick", async () => {
+    // Trusted time (the guard's clock) 22 Dec 23:59:00; the phone's own clock
+    // reads 23 Dec 00:00:30.
+    nowSpy.mockReturnValue(local(23, 0, 0, 30));
+    const harness = makeHarness({
+      clock: fakeClock({ wallMs: Date.UTC(2026, 11, 22, 23, 59), uptimeMs: HOUR }),
+    });
+    const { view } = await renderHome(harness);
+    await waitFor(() => expect(view.getByTestId("daily-date-line")).toHaveTextContent(/22 Dec/));
+    // First tick: the guard still says 22 Dec.
+    await minute.tick();
+    await waitFor(() => expect(view.getByTestId("daily-date-line")).toHaveTextContent(/22 Dec/));
+    // A minute and a half later the counted time has passed midnight.
+    harness.clock.reading = {
+      ...harness.clock.reading,
+      wallMs: Date.UTC(2026, 11, 23, 0, 0, 30),
+      uptimeMs: HOUR + 90_000,
+    };
+    nowSpy.mockReturnValue(local(23, 0, 2));
+    await minute.tick();
+    await waitFor(() => expect(view.getByTestId("daily-date-line")).toHaveTextContent(/23 Dec/));
+  });
+
+  it("a locked card unlocks on a later tick once internet time arrives, with no focus change", async () => {
+    nowSpy.mockReturnValue(local(25, 10, 0));
+    // A new switch-on with the clock three days past the last date used.
+    const harness = makeHarness({
+      clock: fakeClock({ wallMs: Date.UTC(2026, 11, 25, 10), uptimeMs: HOUR, bootCount: 2 }),
+    });
+    harness.storage.seed(
+      STORAGE_KEYS.daily,
+      JSON.stringify({ ...defaultDaily(), guard: { latestDate: "2026-12-22", anchor: null } }),
+    );
+    const { view } = await renderHome(harness);
+    await waitFor(() => expect(view.getByTestId("daily-locked")).toBeTruthy());
+    await minute.tick();
+    expect(view.getByTestId("daily-locked")).toBeTruthy();
+    harness.clock.reading = { ...harness.clock.reading, netMs: Date.UTC(2026, 11, 23, 10) };
+    await minute.tick();
+    await waitFor(() => expect(view.queryByTestId("daily-locked")).toBeNull());
+    expect(view.getByTestId("daily-date-line")).toHaveTextContent(/23 Dec/);
+  });
+
+  it("never has two refreshes in flight from the timer", async () => {
+    nowSpy.mockReturnValue(local(25, 10, 0));
+    const harness = makeHarness({
+      clock: fakeClock({ wallMs: Date.UTC(2026, 11, 25, 10), uptimeMs: HOUR, bootCount: 2 }),
+    });
+    harness.storage.seed(
+      STORAGE_KEYS.daily,
+      JSON.stringify({ ...defaultDaily(), guard: { latestDate: "2026-12-22", anchor: null } }),
+    );
+    const { view } = await renderHome(harness);
+    await waitFor(() => expect(view.getByTestId("daily-locked")).toBeTruthy());
+    let release: (() => void) | null = null;
+    const read = jest.spyOn(harness.clock, "read").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(harness.clock.reading);
+        }),
+    );
+    await minute.tick();
+    await minute.tick();
+    await minute.tick();
+    expect(read).toHaveBeenCalledTimes(1);
+    await act(async () => release?.());
+  });
+
+  it("clears its timer when Home goes away", async () => {
+    nowSpy.mockReturnValue(local(22, 12, 0));
+    const { view } = await renderHome(makeHarness());
+    await waitFor(() => expect(view.getByTestId("daily-week")).toBeTruthy());
+    expect(minute.ticks.size).toBeGreaterThan(0);
+    await view.unmount();
+    expect(minute.ticks.size).toBe(0);
   });
 });
 
