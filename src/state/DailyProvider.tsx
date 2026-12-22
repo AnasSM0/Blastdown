@@ -230,7 +230,7 @@ export function DailyProvider({
           missedDays: finish.broke.missedDays,
         });
       }
-      await syncReminders();
+      void syncReminders();
     },
     [commit, loadRecord, syncReminders, track],
   );
@@ -264,7 +264,7 @@ export function DailyProvider({
   );
 
   const runRefresh = useCallback(async (): Promise<void> => {
-    const current = recordRef.current ?? (await loadRecord());
+    await (recordRef.current ? Promise.resolve() : loadRecord());
     let reading: ClockReading;
     try {
       reading = await clock.read();
@@ -272,6 +272,10 @@ export function DailyProvider({
       reportCaught("persistence", error, { operation: "daily_clock" });
       return;
     }
+    // Read the record only now: the clock may have waited seconds for internet
+    // time, and a restore, a reminder choice or a result saved meanwhile must
+    // not be written over by an older copy.
+    const current = recordRef.current ?? (await loadRecord());
     const guarded = resolveDailyDate(current.guard, reading);
     let next: PersistedDaily = { ...current, guard: guarded.guard };
     const ceiling = guarded.removeResultsAfter;
@@ -324,7 +328,8 @@ export function DailyProvider({
 
     todayRef.current = todayDate;
     readingRef.current = reading;
-    await syncReminders();
+    // The card never waits on the notification library.
+    void syncReminders();
     if (!mountedRef.current) return;
     setTryPiecesLeft(slotPiecesLeft);
     const open = slotTry ?? notedTryRef.current;
@@ -419,8 +424,12 @@ export function DailyProvider({
               : "ready";
   const latestDate = record?.guard.latestDate ?? null;
   const viewDate = today ?? latestDate;
-  const streak =
-    record && viewDate ? streakView(record.streak ?? EMPTY_STREAK, viewDate) : EMPTY_VIEW;
+  const streak = useMemo<StreakView>(() => {
+    const viewed =
+      record && viewDate ? streakView(record.streak ?? EMPTY_STREAK, viewDate) : EMPTY_VIEW;
+    // While the date is in doubt a restore could not be applied, so none is offered.
+    return today === null && viewed.restore ? { ...viewed, restore: null } : viewed;
+  }, [record, viewDate, today]);
   const practiceDate =
     today !== null
       ? todayResult !== null
