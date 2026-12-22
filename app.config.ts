@@ -1,7 +1,12 @@
 import type { ExpoConfig } from "expo/config";
 
+import testUpdates from "./src/config/testUpdates.json";
+
 const APP_ENV = process.env.EXPO_PUBLIC_APP_ENV ?? "development";
 const IS_PRODUCTION = APP_ENV === "production";
+/** The builds installed by hand for testing. Only they take updates over the
+ *  air; see docs/superpowers/specs/2026-12-23-test-updates-design.md. */
+const IS_TEST_BUILD = APP_ENV === "preview";
 const BUILD_PLATFORM = process.env.BLASTDOWN_BUILD_PLATFORM;
 
 if (BUILD_PLATFORM !== undefined && BUILD_PLATFORM !== "android" && BUILD_PLATFORM !== "ios") {
@@ -76,7 +81,28 @@ if (iosAppId) adMobPluginConfig.iosAppId = iosAppId;
  *  var. */
 const EAS_PROJECT_ID = "12dff6d2-1121-40b4-bc34-e0b481285266";
 
+/** The runtime version is written by hand rather than taken from Expo's
+ *  fingerprint policy: `android/` is git-ignored here, so that policy treats it
+ *  as generated and leaves it out, and a hand-made change to it would not be
+ *  noticed. `scripts/test-updates.cjs` compares the phone-level parts instead. */
+const updatesConfig: Pick<ExpoConfig, "updates" | "runtimeVersion"> = IS_TEST_BUILD
+  ? {
+      runtimeVersion: testUpdates.runtimeVersion,
+      updates: {
+        enabled: true,
+        url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
+        checkAutomatically: "ON_LOAD",
+        fallbackToCacheTimeout: testUpdates.launchWaitMs,
+        requestHeaders: { "expo-channel-name": testUpdates.channel },
+      },
+    }
+  : { updates: { enabled: false } };
+
+/** Set by the push script only, so Settings can say what a pushed version is. */
+const testUpdateNote = IS_TEST_BUILD ? process.env.BLASTDOWN_TEST_UPDATE_NOTE : undefined;
+
 const config: ExpoConfig = {
+  ...updatesConfig,
   name: "BlastDown",
   slug: "blastdown",
   version: "1.0.0",
@@ -170,6 +196,7 @@ const config: ExpoConfig = {
   ],
   extra: {
     appEnv: APP_ENV,
+    ...(testUpdateNote ? { testUpdateNote } : {}),
     adMobRewardedUnitIds: {
       rewarded_freeze: rewardedFreezeUnitId,
       rewarded_defuse: rewardedDefuseUnitId,

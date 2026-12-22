@@ -1,0 +1,5 @@
+{
+  "channel": "test",
+  "launchWaitMs": 4000,
+  "runtimeVersion": "test-33"
+}
