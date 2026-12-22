@@ -61,6 +61,41 @@ emulator; current Android version; one older supported Android version;
 offline mode; slow network; ad unavailable; ad closed; ad error; app
 backgrounded during an ad; app backgrounded during a run.
 
+## Test builds that update over the air
+
+Test builds (`EXPO_PUBLIC_APP_ENV=preview`) ask Expo's update service for a
+newer version when they open, on the `test` channel. Development and production
+builds do not. Settings shows the build number and, for a pushed version, its
+date, time and note. Design:
+`docs/superpowers/specs/2026-12-23-test-updates-design.md`.
+
+**To push a reviewed change:** commit it, then run
+
+```
+node scripts/test-updates.cjs push
+```
+
+The commit's summary becomes the note; `--note "..."` gives another. The script
+stops on uncommitted changes, compares the phone-level parts with the installed
+build, exports the game as a test version, publishes it, and then asks the
+server for it the way a phone does. It takes no channel: `test` is the only one.
+
+**When a new file is needed instead:** the script refuses if any phone-level
+part differs from the installed build: a library with Android code, a
+permission, the candy-stage module's Android code, the app icon or launch
+screen, the app configuration, or anything in `android/`. Then:
+
+1. Raise `versionCode` in `android/app/build.gradle`.
+2. Give the build a new `runtimeVersion` in `src/config/testUpdates.json` and
+   the same value in `android/app/src/main/res/values/strings.xml`
+   (`expo_runtime_version`). The build script refuses to reuse the old one.
+3. Run the build script `.local/tools/build-test-apk.ps1`, install the file by
+   hand, and commit `scripts/test-update-build.json`, which the build rewrites.
+
+`android/` is git-ignored and kept by hand, so its update settings are written
+there by hand too. A production build must be made from a fresh prebuild with
+the production environment, never from this folder: it is set up as a test build.
+
 ## Phase 0 status
 
 - `npm run test` currently runs one passing component test
