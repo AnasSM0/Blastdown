@@ -1,0 +1,13 @@
+# Untracked folders and files that stay on the owner's PC. The push script
+# leaves them out when it checks for uncommitted changes; anything else that is
+# untracked stops a push. They are not in .gitignore so that they stay visible
+# in `git status`.
+/.claude/launch.json
+/.idea/
+/BD2 phase 2 review pack/
+/BlastDown — VIS-001 Codex Handoff/
+/BlastDown_Phase1_Review/
+/blastdown reference/
+/blastdown/
+/docs/proposals/
+/grep.exe.stackdump
