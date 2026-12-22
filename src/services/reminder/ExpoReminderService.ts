@@ -1,5 +1,5 @@
 import * as Notifications from "expo-notifications";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 
 import {
   REMINDER_BODY,
@@ -8,6 +8,40 @@ import {
   REMINDER_TITLE,
 } from "../../config/daily";
 import type { ReminderService } from "./ReminderService";
+
+/**
+ * Shows the system prompt and gives its answer. On Android 16 the request's
+ * promise was seen never to settle after Allow, so the answer is also read
+ * again once the app is back in front after the prompt covered it; whichever
+ * comes first wins.
+ */
+function askOnce(): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    let left = false;
+    const finish = (granted: boolean) => {
+      if (settled) return;
+      settled = true;
+      subscription.remove();
+      resolve(granted);
+    };
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") {
+        left = true;
+        return;
+      }
+      if (!left) return;
+      Notifications.getPermissionsAsync().then(
+        (current) => finish(current.granted),
+        () => finish(false),
+      );
+    });
+    Notifications.requestPermissionsAsync().then(
+      (asked) => finish(asked.granted),
+      () => finish(false),
+    );
+  });
+}
 
 /** Local notifications through expo-notifications. Only scheduled reminders
  *  are used: no push token is requested, so nothing is sent anywhere. */
@@ -29,8 +63,7 @@ export function createExpoReminderService(): ReminderService {
       if (!current.canAskAgain) return false;
       // Android 13+ asks only once a channel exists.
       await ensureChannel();
-      const asked = await Notifications.requestPermissionsAsync();
-      return asked.granted;
+      return askOnce();
     },
     async replaceAll(atEpochMs) {
       await Notifications.cancelAllScheduledNotificationsAsync();
