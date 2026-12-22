@@ -2774,3 +2774,23 @@ notification's small icon is the stock one; the first star targets (2,600,
 **Needs the owner.** Privacy policy sentences for the time check, the reminder
 and the restore advertisement; a real advertisement unit for the restore
 before any public release; play on a phone.
+
+## 2026-12-23 — Test builds will update over the air
+
+The owner asked for changes to reach the phone without installing a file each
+time, and picked: Expo's update service now, with Play Store testing joining
+at the closed-test stage; a short wait at launch for a new version; and a
+standing permission for Claude to push each built, tested and reviewed change
+to the test channel without asking, saying what changed. The first pick is
+also the owner's yes to downloading `expo-updates` and to test builds
+contacting Expo's servers at start. A Play Console developer account exists
+and is ready.
+
+Decided by Claude, for the owner to overrule: only test builds check for
+updates, and production builds have them off until the owner decides
+otherwise (it would need a privacy policy sentence); the work lands on the
+stage 3 branch so the first build with updates is the stage 3 build; Settings
+shows which version is running. A change to a phone-level part of the app
+cannot be pushed and still needs a file installed by hand.
+
+Design: `docs/superpowers/specs/2026-12-23-test-updates-design.md`.
