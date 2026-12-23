@@ -52,6 +52,9 @@ engineering-readiness section; store/submission items land in Phase 9.
 - [ ] App icon, screenshots, feature graphic
 - [ ] Privacy policy + Play Data Safety form (matches the analytics taxonomy)
 - [ ] Production AAB build
+- [ ] Production AAB made from a fresh prebuild, never from the hand-kept
+      `android/` folder (that folder is a test build and listens to the `test`
+      update channel); its manifest shows `expo.modules.updates.ENABLED` false
 - [ ] Closed-testing track submission
 - [ ] Android vitals / Play Console crash-monitoring live check
 - [ ] Balance validated against the Phase-0 prototype gate

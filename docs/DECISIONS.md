@@ -2794,3 +2794,48 @@ shows which version is running. A change to a phone-level part of the app
 cannot be pushed and still needs a file installed by hand.
 
 Design: `docs/superpowers/specs/2026-12-23-test-updates-design.md`.
+
+## 2026-12-23 — Over-the-air test updates built and reviewed; build 33
+
+Built by the builder session on `feat/v2-stage-3-daily-puzzle` (commits
+`aeacdd9` to `a787eeb`) and checked by Claude. The owner also said yes to one
+more download: Expo's publishing tool, eas-cli 23.2.0, kept in the npm cache
+only.
+
+**How it ended up.** Test builds ask Expo's `test` channel for a newer version
+at launch and wait at most 4 seconds. The runtime version is a string written
+by hand (`test-33`), because Expo's own fingerprint leaves out the hand-kept
+`android/` folder. `node scripts/test-updates.cjs push` refuses uncommitted
+changes, any other channel, and any difference in 154 phone-level parts from
+the recorded build (Expo's fingerprint of the libraries, the candy-stage module
+and the configuration, plus a hash of every file in `android/`). Every new file
+installed by hand gets a new runtime version. Settings shows the build number
+and, for a pushed version, its date, time and note.
+
+**Checked by Claude.** At `a787eeb`: 206 test suites with 1,785 tests pass, and the type check and the lint are clean. The settings and the push script, read in full.
+Expo's server, asked the way a build 33 phone asks: it hands out the version
+published from the branch tip, marked as a test version with Google's public
+test advertisement ids and nothing private, and hands nothing to another
+runtime version. Captures 129 to 153 in `qa-evidence/V2-STAGE-3/updates/`.
+
+**Checked by the builder on the emulator.** Build 33 installs over build 32
+with the streak kept and the same 12 permissions. A push arrives within one
+open (3.4 seconds) once the script has fetched the new main file once the way a
+phone does; before that fix three pushes needed a second open. With the network
+off the game opens in 2.4 seconds with no fault. A second push replaces the
+first. The guard refuses a permission added in `android/`.
+
+**Honest notes.** Commit `97d2ba9` says its change made a push arrive at the
+first open; it did not, and `a787eeb` is the change that works. The message is
+left as it is. Whether a push shows at the first open on a real phone and a
+mobile connection is not known. Right after build 33 is installed by hand the
+first open shows the installed version and the push shows at the second.
+
+**Not checked.** A real phone. A pushed version that fails at start (Expo's
+going back to the last good one). A push made while the game is open. A real
+production build: updates are off in the production configuration and in the
+manifest Expo generates for it, and the release checklist now says a
+production build must come from a fresh prebuild.
+
+**Rule for Claude.** Push notes are written for the owner in plain words with
+`--note`, not left as the commit summary.
