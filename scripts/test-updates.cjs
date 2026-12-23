@@ -233,6 +233,16 @@ function git(...args) {
   return run("git", "git", args, { stdio: "pipe", encoding: "utf8" }).stdout;
 }
 
+/** The version in the server's multipart answer, which is what a phone reads. */
+function readServed(contentType, body) {
+  const boundary = /boundary="?([^";]+)/.exec(contentType)?.[1];
+  const part = (boundary ? body.split(`--${boundary}`) : []).find((text) =>
+    text.includes('name="manifest"'),
+  );
+  if (!part) throw new Error("The update server hands out no version.");
+  return JSON.parse(part.slice(part.indexOf("\r\n\r\n")));
+}
+
 /** Throws unless this is the version just pushed, made as a test version. */
 function checkServed(manifest, expected) {
   const extra = manifest.extra?.expoClient?.extra ?? {};
@@ -253,7 +263,7 @@ function checkServed(manifest, expected) {
 async function fetchServed(config) {
   const response = await fetch(config.updates.url, {
     headers: {
-      accept: "application/expo+json,application/json",
+      accept: "multipart/mixed,application/expo+json,application/json",
       "expo-platform": "android",
       "expo-protocol-version": "1",
       "expo-runtime-version": config.runtimeVersion,
@@ -261,7 +271,7 @@ async function fetchServed(config) {
     },
   });
   if (!response.ok) throw new Error(`The update server answered ${response.status}.`);
-  return response.json();
+  return readServed(response.headers.get("content-type") ?? "", await response.text());
 }
 
 async function push(args) {
@@ -323,8 +333,16 @@ async function push(args) {
     },
   );
 
-  const served = await fetchServed(config);
-  checkServed(served, { note, runtimeVersion: config.runtimeVersion });
+  const served = await fetchServed(config)
+    .then((manifest) => {
+      checkServed(manifest, { note, runtimeVersion: config.runtimeVersion });
+      return manifest;
+    })
+    .catch((error) => {
+      throw new Error(
+        `The version WAS published, but the check afterwards failed: ${error.message}`,
+      );
+    });
   console.log(
     [
       "",
@@ -386,6 +404,7 @@ module.exports = {
   checkTree,
   folderHashes,
   readPushArgs,
+  readServed,
   testBuildEnvironment,
   updateArgs,
 };

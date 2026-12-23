@@ -27,6 +27,7 @@ const tool = require("../../scripts/test-updates.cjs") as {
   testBuildEnvironment: (current: Record<string, string>, note?: string) => Record<string, string>;
   androidProblems: (input: { manifest: string; strings: string; config: object }) => string[];
   folderHashes: (root: string, folder: string) => Parts;
+  readServed: (contentType: string, body: string) => object;
   checkServed: (manifest: object, expected: { note: string; runtimeVersion: string }) => void;
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -255,6 +256,30 @@ describe("what the server hands a phone after a push", () => {
     extra: { expoClient: { extra: { appEnv: "preview", testUpdateNote: "emulator check 1" } } },
   };
   const expected = { note: "emulator check 1", runtimeVersion: "test-33" };
+
+  const answer = (name: string, json: object) =>
+    [
+      "--b-1",
+      `Content-Disposition: form-data; name="${name}"`,
+      "Content-Type: application/json",
+      "",
+      JSON.stringify(json),
+      "--b-1",
+      'Content-Disposition: form-data; name="extensions"',
+      "Content-Type: application/json",
+      "",
+      "{}",
+      "--b-1--",
+      "",
+    ].join("\r\n");
+
+  it("is read out of the server's multipart answer", () => {
+    const type = "multipart/mixed; boundary=b-1";
+    expect(tool.readServed(type, answer("manifest", served))).toEqual(served);
+    expect(() => tool.readServed(type, answer("directive", { type: "noUpdateAvailable" }))).toThrow(
+      /no version/,
+    );
+  });
 
   it("is the pushed test version", () => {
     expect(() => tool.checkServed(served, expected)).not.toThrow();
