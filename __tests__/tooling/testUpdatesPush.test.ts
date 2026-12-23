@@ -28,6 +28,10 @@ const tool = require("../../scripts/test-updates.cjs") as {
   androidProblems: (input: { manifest: string; strings: string; config: object }) => string[];
   folderHashes: (root: string, folder: string) => Parts;
   readServed: (contentType: string, body: string) => object;
+  mainFileRequest: (
+    contentType: string,
+    body: string,
+  ) => { url: string; headers: Record<string, string> };
   checkServed: (manifest: object, expected: { note: string; runtimeVersion: string }) => void;
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -257,7 +261,7 @@ describe("what the server hands a phone after a push", () => {
   };
   const expected = { note: "emulator check 1", runtimeVersion: "test-33" };
 
-  const answer = (name: string, json: object) =>
+  const answer = (name: string, json: object, extensions: object = {}) =>
     [
       "--b-1",
       `Content-Disposition: form-data; name="${name}"`,
@@ -268,7 +272,7 @@ describe("what the server hands a phone after a push", () => {
       'Content-Disposition: form-data; name="extensions"',
       "Content-Type: application/json",
       "",
-      "{}",
+      JSON.stringify(extensions),
       "--b-1--",
       "",
     ].join("\r\n");
@@ -279,6 +283,19 @@ describe("what the server hands a phone after a push", () => {
     expect(() => tool.readServed(type, answer("directive", { type: "noUpdateAvailable" }))).toThrow(
       /no version/,
     );
+  });
+
+  it("says where its main file is and how a phone may fetch it", () => {
+    const withFile = { ...served, launchAsset: { key: "main", url: "https://assets.test/main" } };
+    const headers = { authorization: "pass" };
+    const type = "multipart/mixed; boundary=b-1";
+    expect(
+      tool.mainFileRequest(
+        type,
+        answer("manifest", withFile, { assetRequestHeaders: { main: headers } }),
+      ),
+    ).toEqual({ url: "https://assets.test/main", headers });
+    expect(tool.mainFileRequest(type, answer("manifest", withFile)).headers).toEqual({});
   });
 
   it("is the pushed test version", () => {

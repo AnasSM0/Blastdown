@@ -80,6 +80,9 @@ stops on uncommitted changes, compares the phone-level parts with the installed
 build, exports the game as a test version, publishes it, and then asks the
 server for it the way a phone does. It takes no channel: `test` is the only one.
 
+A phone waits at most 4 seconds for a new version when the game opens. A slower
+download finishes behind the game and shows at the next open.
+
 **When a new file is needed instead:** the script refuses if any phone-level
 part differs from the installed build: a library with Android code, a
 permission, the candy-stage module's Android code, the app icon or launch

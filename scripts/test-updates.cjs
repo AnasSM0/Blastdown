@@ -233,14 +233,27 @@ function git(...args) {
   return run("git", "git", args, { stdio: "pipe", encoding: "utf8" }).stdout;
 }
 
-/** The version in the server's multipart answer, which is what a phone reads. */
-function readServed(contentType, body) {
+/** One JSON part of the server's multipart answer, or null. */
+function readPart(contentType, body, name) {
   const boundary = /boundary="?([^";]+)/.exec(contentType)?.[1];
   const part = (boundary ? body.split(`--${boundary}`) : []).find((text) =>
-    text.includes('name="manifest"'),
+    text.includes(`name="${name}"`),
   );
-  if (!part) throw new Error("The update server hands out no version.");
-  return JSON.parse(part.slice(part.indexOf("\r\n\r\n")));
+  return part ? JSON.parse(part.slice(part.indexOf("\r\n\r\n"))) : null;
+}
+
+/** The version the server hands out, which is what a phone reads. */
+function readServed(contentType, body) {
+  const manifest = readPart(contentType, body, "manifest");
+  if (!manifest) throw new Error("The update server hands out no version.");
+  return manifest;
+}
+
+/** Where the version's main file is, and the headers a phone fetches it with. */
+function mainFileRequest(contentType, body) {
+  const { key, url } = readServed(contentType, body).launchAsset;
+  const extensions = readPart(contentType, body, "extensions");
+  return { url, headers: extensions?.assetRequestHeaders?.[key] ?? {} };
 }
 
 /** Throws unless this is the version just pushed, made as a test version. */
@@ -271,7 +284,20 @@ async function fetchServed(config) {
     },
   });
   if (!response.ok) throw new Error(`The update server answered ${response.status}.`);
-  return readServed(response.headers.get("content-type") ?? "", await response.text());
+  const answer = [response.headers.get("content-type") ?? "", await response.text()];
+  return { manifest: readServed(...answer), mainFile: mainFileRequest(...answer) };
+}
+
+/** Downloads the main file once. The server needs about three seconds for the
+ *  first request after a push, which is most of the time a phone waits. */
+async function fetchMainFileOnce({ url, headers }) {
+  try {
+    const response = await fetch(url, { headers: { ...headers, "accept-encoding": "br,gzip" } });
+    await response.arrayBuffer();
+    if (!response.ok) throw new Error(`answer ${response.status}`);
+  } catch (error) {
+    console.log(`The first download failed (${error.message}); a phone may need a second open.`);
+  }
 }
 
 async function push(args) {
@@ -334,8 +360,9 @@ async function push(args) {
   );
 
   const served = await fetchServed(config)
-    .then((manifest) => {
+    .then(async ({ manifest, mainFile }) => {
       checkServed(manifest, { note, runtimeVersion: config.runtimeVersion });
+      await fetchMainFileOnce(mainFile);
       return manifest;
     })
     .catch((error) => {
@@ -403,6 +430,7 @@ module.exports = {
   checkServed,
   checkTree,
   folderHashes,
+  mainFileRequest,
   readPushArgs,
   readServed,
   testBuildEnvironment,
