@@ -249,11 +249,20 @@ function readServed(contentType, body) {
   return manifest;
 }
 
-/** Where the version's main file is, and the headers a phone fetches it with. */
-function mainFileRequest(contentType, body) {
-  const { key, url } = readServed(contentType, body).launchAsset;
+/** How a phone running the version before asks for the new main file. */
+function mainFileRequest(contentType, body, previousId) {
+  const { id, launchAsset } = readServed(contentType, body);
   const extensions = readPart(contentType, body, "extensions");
-  return { url, headers: extensions?.assetRequestHeaders?.[key] ?? {} };
+  return {
+    url: launchAsset.url,
+    headers: {
+      ...extensions?.assetRequestHeaders?.[launchAsset.key],
+      "accept-encoding": "gzip",
+      "a-im": "bsdiff",
+      "expo-requested-update-id": id,
+      ...(previousId ? { "expo-current-update-id": previousId } : {}),
+    },
+  };
 }
 
 /** Throws unless this is the version just pushed, made as a test version. */
@@ -273,7 +282,7 @@ function checkServed(manifest, expected) {
 }
 
 /** Asks for the newest version exactly as an installed test build does. */
-async function fetchServed(config) {
+async function fetchServed(config, previousId = null) {
   const response = await fetch(config.updates.url, {
     headers: {
       accept: "multipart/mixed,application/expo+json,application/json",
@@ -285,14 +294,15 @@ async function fetchServed(config) {
   });
   if (!response.ok) throw new Error(`The update server answered ${response.status}.`);
   const answer = [response.headers.get("content-type") ?? "", await response.text()];
-  return { manifest: readServed(...answer), mainFile: mainFileRequest(...answer) };
+  return { manifest: readServed(...answer), mainFile: mainFileRequest(...answer, previousId) };
 }
 
-/** Downloads the main file once. The server needs about three seconds for the
- *  first request after a push, which is most of the time a phone waits. */
+/** Downloads the main file once, exactly as a phone does. The first such request
+ *  after a push is slow (4 to 7 seconds measured, about 1 afterwards) and a phone
+ *  waits only 4. A plain download did not help. */
 async function fetchMainFileOnce({ url, headers }) {
   try {
-    const response = await fetch(url, { headers: { ...headers, "accept-encoding": "br,gzip" } });
+    const response = await fetch(url, { headers });
     await response.arrayBuffer();
     if (!response.ok) throw new Error(`answer ${response.status}`);
   } catch (error) {
@@ -341,6 +351,12 @@ async function push(args) {
     { env },
   );
 
+  // The version phones hold now; there is none before the first push.
+  const previousId = await fetchServed(config).then(
+    ({ manifest }) => manifest.id,
+    () => null,
+  );
+
   const { version } = require("../eas.json").cli;
   const npx = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js");
   run(
@@ -359,7 +375,7 @@ async function push(args) {
     },
   );
 
-  const served = await fetchServed(config)
+  const served = await fetchServed(config, previousId)
     .then(async ({ manifest, mainFile }) => {
       checkServed(manifest, { note, runtimeVersion: config.runtimeVersion });
       await fetchMainFileOnce(mainFile);

@@ -31,6 +31,7 @@ const tool = require("../../scripts/test-updates.cjs") as {
   mainFileRequest: (
     contentType: string,
     body: string,
+    previousId: string | null,
   ) => { url: string; headers: Record<string, string> };
   checkServed: (manifest: object, expected: { note: string; runtimeVersion: string }) => void;
 };
@@ -285,17 +286,28 @@ describe("what the server hands a phone after a push", () => {
     );
   });
 
-  it("says where its main file is and how a phone may fetch it", () => {
-    const withFile = { ...served, launchAsset: { key: "main", url: "https://assets.test/main" } };
-    const headers = { authorization: "pass" };
+  it("says how a phone on the version before fetches its main file", () => {
+    const withFile = {
+      ...served,
+      id: "new",
+      launchAsset: { key: "main", url: "https://assets.test/main" },
+    };
+    const extensions = { assetRequestHeaders: { main: { authorization: "pass" } } };
     const type = "multipart/mixed; boundary=b-1";
-    expect(
-      tool.mainFileRequest(
-        type,
-        answer("manifest", withFile, { assetRequestHeaders: { main: headers } }),
-      ),
-    ).toEqual({ url: "https://assets.test/main", headers });
-    expect(tool.mainFileRequest(type, answer("manifest", withFile)).headers).toEqual({});
+    const body = answer("manifest", withFile, extensions);
+    expect(tool.mainFileRequest(type, body, "old")).toEqual({
+      url: "https://assets.test/main",
+      headers: {
+        authorization: "pass",
+        "accept-encoding": "gzip",
+        "a-im": "bsdiff",
+        "expo-requested-update-id": "new",
+        "expo-current-update-id": "old",
+      },
+    });
+    expect(tool.mainFileRequest(type, body, null).headers).not.toHaveProperty(
+      "expo-current-update-id",
+    );
   });
 
   it("is the pushed test version", () => {
