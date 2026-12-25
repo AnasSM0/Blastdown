@@ -3019,3 +3019,27 @@ One thing the data showed about the game itself: that Daily was finished with
 every piece placed and a score of 1,923, which earns no star (the first star is
 at 2,600). One try proves little; noted for the star-target question left open
 in stage 3a.
+
+## 2026-12-26 — Stage 3b accepted
+
+The owner accepted stage 3b: "Accept stage 3b". Stage 3 (Daily Puzzle, streak,
+reminder, test updates over the air, anonymous statistics) is complete on
+`feat/v2-stage-3b-statistics`, which contains `feat/v2-stage-3-daily-puzzle`.
+Nothing is merged to `master`.
+
+Carried forward, none of it blocking:
+
+- Not yet seen from a real phone in PostHog: a normal run, the tutorial events,
+  the advertisement events, and a second day (`dayN` 1). Claude checks the
+  come-back chart after the owner's next-day open.
+- Before public release: the four charts need a filter on `kind` = `release`;
+  the privacy policy's public copy and the Play data form are the owner's to
+  publish and submit; real advertisement units; statistics and updates settings
+  for a production build checked on a real production build.
+- The small points listed under "Left for later" in the stage 3b review entry.
+- Star targets for the Daily Puzzle: one finished try with all pieces placed
+  scored 1,923 against a first star at 2,600. No decision; the owner has not
+  asked for a change.
+
+The builder's scratch folder for this stage was removed; its ledger is kept at
+`docs/superpowers/plans/2026-12-25-v2-stage-3b-build-ledger.md`.

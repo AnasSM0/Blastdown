@@ -2,7 +2,7 @@
 
 Status: approved by the owner on 2026-12-25, with its privacy text. The owner
 then made the PostHog project in the EU region and confirmed that it discards
-IP addresses. Built and reviewed on 2026-12-26 (see `docs/DECISIONS.md`).
+IP addresses. Built and reviewed on 2026-12-26, and accepted by the owner the same day after real events from the owner's phone were checked in PostHog (see `docs/DECISIONS.md`).
 
 ## Why
 
