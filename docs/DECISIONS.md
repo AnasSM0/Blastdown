@@ -2839,3 +2839,7 @@ production build must come from a fresh prebuild.
 
 **Rule for Claude.** Push notes are written for the owner in plain words with
 `--note`, not left as the commit summary.
+
+**Owner's phone, 2026-12-25.** The owner installed build 33 and answered
+"Update arrived": Settings showed the pushed version with its note. Whether it
+showed at the first or the second open was not asked.
