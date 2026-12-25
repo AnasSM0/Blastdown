@@ -2858,3 +2858,20 @@ Still open: the privacy policy sentences for the time check, the reminder and
 the restore advertisement; a real advertisement unit for the restore before a
 public release; stage 3b (sending basic statistics), which needs the owner's
 approval of a provider first; merging to `master`.
+
+## 2026-12-25 — Stage 3b choices: PostHog, no identifier, on with an off switch
+
+The owner asked for stage 3b to be planned and picked: PostHog on its servers
+in the European Union as the provider; no install or device number of any
+kind, not even a random one; statistics on from the start with a switch to
+turn them off. Limits checked on the providers' own pricing pages that day:
+PostHog free up to 1 million events a month with no card and no automatic
+charge.
+
+The design, with the list of what is sent and the privacy text for approval,
+is `docs/superpowers/specs/2026-12-25-v2-stage-3b-statistics-design.md`. An
+independent reader checked it for gaps; its twelve points were settled in the
+design (caps for long-time players and long streaks, sessions not cut by an
+advertisement, the privacy paragraph naming everything that is sent). Nothing
+is built or sent until the owner approves the design and its privacy text and
+has made the PostHog account.
