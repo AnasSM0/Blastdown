@@ -2973,3 +2973,27 @@ answer.
 Still not checked: a run or a Daily Puzzle played to the end on the phone, so
 `run_start`, `run_end` and the Daily events have not yet been seen in PostHog.
 The four charts are not made yet.
+
+## 2026-12-26 — Stage 3b: the four charts
+
+At the owner's word ("Build charts") Claude made one dashboard in the owner's
+PostHog project, "BlastDown player statistics", with four saved charts:
+
+- **Players who came back, by first-open week.** For each first-open week, the
+  count of `day_active` with `dayN` 1, and with `dayN` 7, divided by the count
+  with `dayN` 0. PostHog's own retention chart cannot be used: it follows
+  persons, and the game sends no identifier.
+- **Tutorial: how far players get.** Counts of `tutorial_start`, of
+  `tutorial_step` for steps 2 to 6, of `tutorial_complete` and of
+  `tutorial_skip`. If the tutorial's steps change, this chart's step list must
+  change with them.
+- **Daily Puzzle use per day.** `day_active`, `daily_start`, `daily_finish` and
+  `daily_practice_start` per day.
+- **Advertisement offers: shown and watched.** Each offer event beside its
+  result event where the result is `earned` (Freeze, Defuse, Undo, streak
+  restore).
+
+The charts count every event, `test` builds included; before public release
+they need a filter on `kind` = `release`. Only the come-back chart was run with
+a result (0%, as nobody has a second day yet); the other three saved without
+error and stay empty until their events arrive.
