@@ -19,9 +19,10 @@ state — the type system is the first line of the privacy contract.
   can't crash gameplay.
 - **`AnalyticsServiceProvider` + `useAnalytics`** — DI provider and hook. The
   hook wraps `track` in a guard (swallows any thrown error) and defaults to
-  no-op when no provider is mounted. A real vendor adapter (production phase)
-  implements `AnalyticsService`, queues events, and drops safely when the SDK or
-  network is unavailable; the app never awaits it.
+  no-op when no provider is mounted.
+- **`StatisticsProvider`** (`src/state/StatisticsProvider.tsx`) — in the root
+  layout; puts the statistics service behind the seam and holds the player's
+  choice. See "What leaves the phone".
 - **`useGameAnalytics`** — derives turn-scoped gameplay events **once per turn**
   from the domain event stream (same dedup key as `useGameAudio`), so a remount
   or re-render can't re-log a placement.
@@ -52,6 +53,7 @@ the settings keys). No free text.
 | `rubble_cleared`                 | `cellCount`                                                                                                                | Rubble removed                                                   |
 | `freeze_offer` / `freeze_result` | `result` on result                                                                                                         | Freeze ad requested / resolved                                   |
 | `defuse_offer` / `defuse_result` | `result` on result                                                                                                         | Defuse ad requested / resolved                                   |
+| `undo_offer` / `undo_result`     | `result` on result                                                                                                         | Undo ad requested / resolved; the free Undo is not logged        |
 | `run_end`                        | `score`, `turn`, `bestCombo`, `linesCleared`, `piecesPlaced`, `piecesDefused`, `explosions`, `rubbleCleared`, `durationMs` | Run settled (once)                                               |
 | `results_view`                   | —                                                                                                                          | Results screen shown (once)                                      |
 | `settings_changed`               | `setting`, `value` (0/1)                                                                                                   | A settings toggle changes                                        |
@@ -69,11 +71,66 @@ the settings keys). No free text.
 Reward `result` ∈ `earned` / `closed` / `unavailable` / `failed`
 (`rewardOutcome` maps the ad service's `error` → `failed`).
 
-Daily events (`daily_*`, `streak_*`) are typed and logged like every other
-event, so they reach no outside service until the stage 3b analytics work sends
-them anywhere. A Daily try never logs `run_start` or `run_end`, and never
-settles into the profile; its gameplay events (`piece_placed`, clears,
-power-ups) still log as in a normal run.
+A Daily try never logs `run_start` or `run_end`, and never settles into the
+profile; its gameplay events (`piece_placed`, clears, power-ups) still log as in
+a normal run.
+
+## What leaves the phone
+
+A small, closed part of these events goes to PostHog as anonymous statistics
+(design: `docs/superpowers/specs/2026-12-25-v2-stage-3b-statistics-design.md`).
+The list is `SENT_FIELDS` in `src/domain/statistics/sentEvents.ts`: an event, or
+a field of an event, that is not in it cannot be sent. **Changing that list
+changes what the privacy policy promises, so it is the owner's decision.** A
+test fails when a new event is neither sent nor named as not sent.
+
+**Sent:** `session_end`, the `tutorial_*` events, `run_start`, `run_end`, the
+Freeze, Defuse and Undo offers and results, the `daily_*` and `streak_*` events,
+`reminder_answer`, `settings_changed`, and `day_active`, which the statistics
+service records itself, once for each calendar date the game is used.
+
+**Not sent:** `piece_selected`, `piece_placed`, `piece_rejected`, `line_clear`,
+`piece_defused`, `explosion`, `rubble_cleared`, `app_open`, `session_start`,
+`results_view`.
+
+**On every sent event**, beside its own fields above:
+
+| Fact         | Meaning                                                                    |
+| ------------ | -------------------------------------------------------------------------- |
+| `dayN`       | Days since this phone first opened the game; 61 for anything above 60      |
+| `cohortWeek` | ISO week of that first open, as `2026-W52`; `older` once `dayN` is past 60 |
+| `build`      | The installed build number                                                 |
+| `kind`       | `test` or `release`                                                        |
+| `timestamp`  | When the event happened                                                    |
+
+Streak lengths above 100 are sent as 101. No device, install, account or
+advertising number is sent, nor the phone's model, Android version, language or
+country.
+
+What PostHog's request format needs besides (Capture v1,
+`src/services/statistics/postHogRequest.ts`):
+
+- `uuid` and `distinct_id`: one random id for that single event, forgotten once
+  it is sent. No two events share one.
+- `options.process_person_profile: false` and `$geoip_disable: true`: make no
+  person profile, work out no place.
+- Headers: the public project key, a random id for that one request, when it was
+  sent, `PostHog-Attempt: 1`, and `blastdown/<build>` as the sender's name.
+  Setting `User-Agent` also replaces the phone's own. No cookies.
+
+**How it is sent.** `createStatisticsService`
+(`src/services/statistics/StatisticsService.ts`) keeps waiting events in
+`blastdown/statistics/v1`: at most 200, none older than 7 days. It sends them in
+one request when a session starts or ends and when 20 are waiting; a request
+that fails is tried again at the next of those moments. A `session_end` is held
+for 30 seconds: a shorter break, such as a rewarded advertisement, does not end
+the session, and the lengths are added up. Limits and timings are in
+`src/config/statistics.ts`.
+
+**Nothing is recorded or sent** by development builds, on iOS, or while
+`projectKey` is null. The player turns it off with "Share anonymous statistics"
+on the Privacy & Ad Choices screen: that empties the waiting list at once, and
+nothing is sent to say so. The choice and the first-open date stay on the phone.
 
 ## Deduplication and safety
 
@@ -90,9 +147,7 @@ power-ups) still log as in a normal run.
 
 ## Not in this phase
 
-Production analytics/crash SDK wiring, ad-unit ids, and consent UI are the
-next phase (6B / production ads). The seam and taxonomy are ready for that
-adapter to drop in behind `AnalyticsService`.
+Crash reporting, purchase statistics, and statistics on iOS.
 
 Bolts, Themes/economy, Double Bolts, rewarded Revive, and interstitials are
 excluded from V1 and therefore have no current analytics events or required
