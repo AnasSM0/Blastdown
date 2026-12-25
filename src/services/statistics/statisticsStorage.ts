@@ -19,6 +19,9 @@ export type StatisticsRecord = {
 
 const SCHEMA_VERSION = 1;
 
+/** PostHog refuses a whole request for one id that is not a UUID. */
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -39,7 +42,7 @@ function isQueuedEvent(value: unknown): value is QueuedEvent {
       ([field, entry]) => fields.includes(field) && isSentValue(entry),
     ) &&
     typeof value.id === "string" &&
-    value.id !== "" &&
+    UUID.test(value.id) &&
     Number.isFinite(value.at) &&
     Number.isInteger(value.dayN) &&
     typeof value.cohortWeek === "string"

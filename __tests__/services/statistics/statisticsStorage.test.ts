@@ -12,7 +12,7 @@ const DEFAULTS: StatisticsRecord = {
   queue: { events: [], heldSessionEnd: null },
 };
 const event = {
-  id: "a",
+  id: "11111111-1111-4111-8111-111111111111",
   at: 1_700_000_000_000,
   name: "streak_broken",
   properties: { days: 3, missedDays: 1 },
@@ -24,7 +24,12 @@ const FULL: StatisticsRecord = {
   day: { firstOpenDate: "2026-12-25", lastRecordedDay: 4 },
   queue: {
     events: [event],
-    heldSessionEnd: { ...event, id: "b", name: "session_end", properties: { durationMs: 5 } },
+    heldSessionEnd: {
+      ...event,
+      id: "22222222-2222-4222-8222-222222222222",
+      name: "session_end",
+      properties: { durationMs: 5 },
+    },
   },
 };
 
@@ -78,6 +83,7 @@ describe("statistics storage", () => {
       (event) => ({ ...event, properties: { ...event.properties, phone: "x" } }),
     ],
     ["an event without an id", ({ id: _id, ...event }) => event],
+    ["an event whose id PostHog would refuse", (event) => ({ ...event, id: "a" })],
     ["an event with no time", (event) => ({ ...event, at: null })],
     ["an event with an odd value", (event) => ({ ...event, properties: { days: {} } })],
   ])("empties a waiting list that holds %s", async (_what, change) => {

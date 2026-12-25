@@ -1,10 +1,10 @@
+import { SENT_EVENT_NAMES, toSentEvent } from "../../../src/domain/statistics/sentEvents";
+import type { AnalyticsEvent, AnalyticsEventName } from "../../../src/services/analytics/types";
+
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { readFileSync } = require("fs") as { readFileSync: (path: string, enc: string) => string };
 const { join } = require("path") as { join: (...parts: string[]) => string };
 /* eslint-enable @typescript-eslint/no-require-imports */
-
-import { SENT_EVENT_NAMES, toSentEvent } from "../../../src/domain/statistics/sentEvents";
-import type { AnalyticsEvent, AnalyticsEventName } from "../../../src/services/analytics/types";
 
 /** Events the game notes but never sends (design, "What is sent"). A new event
  *  belongs here or in SENT_EVENT_NAMES: that is a decision about privacy, and
