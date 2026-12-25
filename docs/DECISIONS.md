@@ -2997,3 +2997,25 @@ The charts count every event, `test` builds included; before public release
 they need a filter on `kind` = `release`. Only the come-back chart was run with
 a result (0%, as nobody has a second day yet); the other three saved without
 error and stay empty until their events arrive.
+
+## 2026-12-26 — Stage 3b: a Daily Puzzle from the owner's phone, seen in PostHog
+
+The owner played a Daily Puzzle on the phone and left the game. PostHog then
+held `daily_start`, `daily_finish` and `reminder_answer`, all three sent in one
+request at the moment the game left the screen, without the game being opened
+again. So sending on leave works on a real phone. Each event holds only its
+approved fields (`verified`; `score`, `stars`, `allPlaced`, `freezeUsed`,
+`defuseUsed`, `undoUsed`; `answer`) beside the common ones. Still no IP address,
+no place, and no person profile in the project. The Daily Puzzle chart shows
+them.
+
+Seen so far from the phone: `day_active`, `session_end`, `daily_start`,
+`daily_finish`, `reminder_answer`. Not yet seen from a real phone: a normal run
+(`run_start`, `run_end`), the tutorial events, the advertisement events, and a
+second day (`dayN` 1). The project also holds one `day_active` Claude sent from
+this PC as a test; it counts as one extra new player in week `2026-W52`.
+
+One thing the data showed about the game itself: that Daily was finished with
+every piece placed and a score of 1,923, which earns no star (the first star is
+at 2,600). One try proves little; noted for the star-target question left open
+in stage 3a.
