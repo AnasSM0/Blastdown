@@ -14,3 +14,14 @@ export {
   type SentEvent,
   type SentValue,
 } from "./sentEvents";
+export {
+  dropExpired,
+  EMPTY_QUEUE,
+  enqueue,
+  holdSessionEnd,
+  removeSent,
+  resumeSession,
+  takeBatch,
+  type QueuedEvent,
+  type StatisticsQueue,
+} from "./queue";

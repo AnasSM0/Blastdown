@@ -9,6 +9,8 @@ export const STORAGE_KEYS = {
   daily: "blastdown/daily/v1",
   /** The scored Daily try in progress, apart from a normal run in progress. */
   dailyRun: "blastdown/daily-run/v1",
+  /** Anonymous statistics: the player's choice, the day count, waiting events. */
+  statistics: "blastdown/statistics/v1",
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
