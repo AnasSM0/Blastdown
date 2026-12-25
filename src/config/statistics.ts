@@ -15,7 +15,8 @@ export type StatisticsConfig = {
   sendAtCount: number;
   /** A shorter break, such as a rewarded advertisement, does not end a session. */
   sessionBreakMs: number;
-  /** The last day number sent as it is; later days go out as one more. */
+  /** The last day number, and the most missed days, sent as they are; anything
+   *  above goes out as one more. */
   dayCap: number;
   /** The longest streak sent as it is; longer ones go out as one more. */
   streakCap: number;

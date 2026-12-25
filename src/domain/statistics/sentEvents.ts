@@ -100,5 +100,8 @@ export function toSentEvent(event: AnalyticsEvent): SentEvent | null {
   if (event.name === "streak_milestone" || event.name === "streak_broken") {
     properties.days = Math.min(event.days, STATISTICS.streakCap + 1);
   }
+  if (event.name === "streak_broken") {
+    properties.missedDays = Math.min(event.missedDays, STATISTICS.dayCap + 1);
+  }
   return { name: event.name, properties };
 }

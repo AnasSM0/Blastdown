@@ -111,4 +111,16 @@ describe("the closed list of sent events", () => {
     expect(toSentEvent({ name: "streak_milestone", days: 100 })?.properties.days).toBe(100);
     expect(toSentEvent({ name: "streak_milestone", days: 101 })?.properties.days).toBe(101);
   });
+
+  it.each([
+    [1, 1],
+    [60, 60],
+    [61, 61],
+    [300, 61],
+  ])("sends %i missed days as %i, so a long absence does not stand out", (missedDays, sent) => {
+    expect(toSentEvent({ name: "streak_broken", days: 5, missedDays })?.properties).toEqual({
+      days: 5,
+      missedDays: sent,
+    });
+  });
 });

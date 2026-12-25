@@ -103,7 +103,7 @@ service records itself, once for each calendar date the game is used.
 | `kind`       | `test` or `release`                                                        |
 | `timestamp`  | When the event happened                                                    |
 
-Streak lengths above 100 are sent as 101. No device, install, account or
+Streak lengths above 100 are sent as 101, and `missedDays` above 60 as 61. No device, install, account or
 advertising number is sent, nor the phone's model, Android version, language or
 country.
 
