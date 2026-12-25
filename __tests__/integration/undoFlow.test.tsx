@@ -5,6 +5,7 @@ import { createInitialGameState } from "../../src/domain/game";
 import type { GameState, GridCell } from "../../src/domain/gameTypes";
 import { createMockAdService } from "../../src/services/ads/MockAdService";
 import type { AdService } from "../../src/services/ads/types";
+import { createMemoryAnalyticsService, type AnalyticsService } from "../../src/services/analytics";
 import { createNoOpAudioService, type AudioService } from "../../src/services/audio";
 
 const NOW = 1_752_800_000_000;
@@ -25,13 +26,14 @@ function singlesRun(): GameState {
   };
 }
 
-async function renderRun(adService: AdService, audio: AudioService) {
+async function renderRun(adService: AdService, audio: AudioService, analytics?: AnalyticsService) {
   const result = await render(
     <GameScreenContent
       controllerOptions={{ seed: "undo-flow", now: () => NOW, initialState: singlesRun() }}
       boardSize={328}
       adService={adService}
       audioService={audio}
+      analytics={analytics}
     />,
   );
   await waitFor(() => expect(result.getByTestId("undo-button")).toBeTruthy());
@@ -111,4 +113,26 @@ describe("Undo on the game screen", () => {
     await waitFor(() => expect(ads.shown).toEqual(["rewarded_undo"]));
     expect(result.queryByTestId("tray-piece-h1")).toBeNull();
   });
+
+  it.each(["earned", "closed", "unavailable", "error"] as const)(
+    "notes the ad offer once and its outcome once when the ad is %s, and the free undo not at all",
+    async (outcome) => {
+      const ads = createMockAdService({ rewarded: { rewarded_undo: outcome } });
+      const analytics = createMemoryAnalyticsService();
+      const result = await renderRun(ads, createNoOpAudioService(), analytics);
+      await place(result, "h1", "cell-5-5");
+      await fireEvent.press(result.getByTestId("undo-button"));
+      expect(analytics.count("undo_offer")).toBe(0);
+      expect(analytics.count("undo_result")).toBe(0);
+
+      await place(result, "h1", "cell-5-5");
+      await fireEvent.press(result.getByTestId("undo-button"));
+      await waitFor(() =>
+        expect(analytics.byName("undo_result")).toEqual([
+          { name: "undo_result", result: outcome === "error" ? "failed" : outcome },
+        ]),
+      );
+      expect(analytics.count("undo_offer")).toBe(1);
+    },
+  );
 });

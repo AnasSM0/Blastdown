@@ -607,6 +607,8 @@ export function GameView({
       return;
     }
     feedback.emit("uiTap");
+    // The free undo above is not logged: only the one that asks for an ad.
+    track({ name: "undo_offer" });
     undoOutcome.begin();
     // As with Freeze: an earned ad is not a granted undo until the domain
     // accepts it, and a rejected one is never reported as a success.
@@ -619,9 +621,10 @@ export function GameView({
         }
       })
       .then((result) => {
+        track({ name: "undo_result", result: rewardOutcome(result) });
         undoOutcome.settle(result, applied);
       });
-  }, [clearSelection, controller, feedback, inputLocked, reward, state, undoOutcome]);
+  }, [clearSelection, controller, feedback, inputLocked, reward, state, track, undoOutcome]);
 
   const handleDefuseOpen = useCallback(() => {
     if (inputLocked || !canApplyRewardedDefuse(state)) {

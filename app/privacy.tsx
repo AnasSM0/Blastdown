@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -8,22 +8,31 @@ import { PressableFeedback } from "../src/components/PressableFeedback";
 import { ReactorBackground } from "../src/components/ReactorBackground";
 import { useEffectiveReducedMotion } from "../src/hooks/useEffectiveReducedMotion";
 import { useAdService, type PrivacyOptionsResult } from "../src/services/ads";
+import { useStatisticsChoice } from "../src/state/StatisticsProvider";
 import { colors, radius, spacing, typography } from "../src/ui/theme";
 
 const PRIVACY_COPY = [
   [
     "ON THIS DEVICE",
-    "BlastDown stores your active run, settings, tutorial status, and best score locally. BlastDown has no account system or cloud save.",
+    "BlastDown stores your active run, settings, tutorial status, best score, Daily Puzzle results and streak locally. BlastDown has no account system or cloud save.",
   ],
   [
     "REWARDED ADS",
-    "Optional Freeze and Defuse ads use Google Mobile Ads. The advertising SDK may process device identifiers, approximate location derived from network information, diagnostics, interactions, and ad performance data under your consent choices and Google's policies.",
+    "Optional Freeze, Defuse, Undo and streak restore ads use Google Mobile Ads. The advertising SDK may process device identifiers, approximate location derived from network information, diagnostics, interactions, and ad performance data under your consent choices and Google's policies.",
   ],
   [
     "YOUR CHOICES",
     "Where required, Google's consent form appears before ads become eligible. You can revisit available advertising privacy choices below. Gameplay remains available if consent or advertising is unavailable.",
   ],
+  [
+    "DAILY PUZZLE",
+    "To confirm today's date the game asks a Google server for the time. The request says nothing about you. The optional reminder is scheduled on this device only.",
+  ],
 ] as const;
+
+const STATISTICS_COPY =
+  "Helps us see what works: how often the game is played, how runs end, which features are used. No name, account, advertising ID or device number is sent.";
+const STATISTICS_LABEL = "Share anonymous statistics";
 
 const RESULT_COPY: Record<PrivacyOptionsResult, string> = {
   shown: "Advertising privacy choices were updated.",
@@ -38,6 +47,7 @@ export default function PrivacyScreen() {
   const router = useRouter();
   const ads = useAdService();
   const reducedMotion = useEffectiveReducedMotion();
+  const statistics = useStatisticsChoice();
   const [result, setResult] = useState<PrivacyOptionsResult | null>(null);
 
   const handleBack = useCallback(() => {
@@ -77,6 +87,21 @@ export default function PrivacyScreen() {
               <Text style={styles.body}>{body}</Text>
             </View>
           ))}
+          <View style={styles.card}>
+            <Text style={styles.heading}>ANONYMOUS STATISTICS</Text>
+            <Text style={styles.body}>{STATISTICS_COPY}</Text>
+            <View style={styles.switchRow}>
+              <Text style={styles.switchLabel}>{STATISTICS_LABEL}</Text>
+              <Switch
+                value={statistics.enabled}
+                onValueChange={statistics.setEnabled}
+                accessibilityLabel={STATISTICS_LABEL}
+                testID="privacy-statistics-switch"
+                trackColor={{ false: colors.outlineVariant, true: `${colors.accent}80` }}
+                thumbColor={statistics.enabled ? colors.accent : colors.onSurfaceVariant}
+              />
+            </View>
+          </View>
           <PressableFeedback
             onPress={handleChoices}
             reducedMotion={reducedMotion}
@@ -124,6 +149,14 @@ const styles = StyleSheet.create({
   },
   heading: { ...typography.labelCaps, color: colors.accent },
   body: { ...typography.body, color: colors.onSurfaceVariant, lineHeight: 22 },
+  switchRow: {
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+  },
+  switchLabel: { ...typography.body, flex: 1, color: colors.onSurface },
   choiceButton: {
     minHeight: 52,
     borderRadius: radius.pill,

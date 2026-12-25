@@ -6,7 +6,6 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useMemo } from "react";
 
 import { AdServiceProvider } from "../src/services/ads";
-import { AnalyticsServiceProvider } from "../src/services/analytics";
 import { AnalyticsSessionTracker } from "../src/components/AnalyticsSessionTracker";
 import { AppErrorBoundary } from "../src/components/ErrorBoundary";
 import { ErrorReporterProvider } from "../src/services/diagnostics";
@@ -19,6 +18,7 @@ import { DailyProvider } from "../src/state/DailyProvider";
 import { GameSessionProvider } from "../src/state/GameSessionProvider";
 import { ProfileProvider } from "../src/state/ProfileProvider";
 import { SettingsProvider } from "../src/state/SettingsProvider";
+import { StatisticsProvider } from "../src/state/StatisticsProvider";
 import { ThemeProvider } from "../src/ui/ThemeProvider";
 import { useAppFonts } from "../src/ui/fonts";
 import { resolvePlaytestObserver } from "../src/dev/playtest/playtestEntry";
@@ -41,7 +41,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <StorageServiceProvider>
           <ErrorReporterProvider>
-            <AnalyticsServiceProvider>
+            <StatisticsProvider>
               <AppErrorBoundary>
                 <SettingsProvider>
                   <ProfileProvider>
@@ -66,7 +66,7 @@ export default function RootLayout() {
                   </ProfileProvider>
                 </SettingsProvider>
               </AppErrorBoundary>
-            </AnalyticsServiceProvider>
+            </StatisticsProvider>
           </ErrorReporterProvider>
         </StorageServiceProvider>
       </SafeAreaProvider>
