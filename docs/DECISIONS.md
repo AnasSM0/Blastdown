@@ -2843,3 +2843,18 @@ production build must come from a fresh prebuild.
 **Owner's phone, 2026-12-25.** The owner installed build 33 and answered
 "Update arrived": Settings showed the pushed version with its note. Whether it
 showed at the first or the second open was not asked.
+
+## 2026-12-25 — Stage 3a accepted by the owner
+
+After playing the Daily Puzzle in build 33 on their phone the owner answered
+"Feels right". Stage 3a (Daily Puzzle, streak, restore by advertisement,
+reminder, guarded date) is accepted as built. The star targets stay at 2,600,
+2,900 and 3,300; the owner raised no complaint about them.
+
+The builder's full ledger, with every ruling and its cost if wrong, is kept in
+`docs/superpowers/plans/2026-12-21-v2-stage-3-build-ledger.md`.
+
+Still open: the privacy policy sentences for the time check, the reminder and
+the restore advertisement; a real advertisement unit for the restore before a
+public release; stage 3b (sending basic statistics), which needs the owner's
+approval of a provider first; merging to `master`.
