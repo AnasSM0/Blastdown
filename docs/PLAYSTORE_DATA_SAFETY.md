@@ -50,10 +50,35 @@ BlastDown and its exact production SDK set do not collect/share the following:
 | Installed apps                                                                                                                | NO        | NO     | No installed-app inventory access                           |
 | Other user-generated content                                                                                                  | NO        | NO     | No UGC                                                      |
 
+## Anonymous statistics (PostHog), added 2026-12-26
+
+BlastDown's own code sends anonymous counts of in-game events to PostHog (EU
+region): game opened and days since first open, session length, tutorial
+progress, run and Daily Puzzle results, streak length, advertisement offers
+used, settings changed. No identifier of any kind is sent, and the PostHog
+project discards IP addresses.
+
+- **App activity → App interactions:** collected by the developer as well as by
+  Google's SDK. Purpose: Analytics. Not shared by this path (PostHog acts as a
+  service provider). Optional: the player can turn statistics off under Privacy
+  & Ad Choices. The row above already answers YES for this category.
+- **Device or other IDs, Location, Personal info, Diagnostics:** nothing added
+  by this path.
+- Encrypted in transit: yes (HTTPS). Deletion: the data cannot be tied to a
+  person, so there is nothing to look up; say so in the deletion answer.
+
+The Daily Puzzle's time check asks a Google server for the time and sends no
+user data. The Daily reminder is a local notification. Neither adds a data
+type.
+
+Recheck this section against the Play Console's current wording before
+submission; the owner submits the form.
+
 ## Local-only data and exemptions
 
-Active-run state, settings, tutorial status, and best score never leave the
-device through BlastDown. Google Play's guidance says data handled solely on the
+Active-run state, settings, tutorial status, best score, Daily results, the
+streak and the reminder choice never leave the device through BlastDown, except
+as the anonymous counts described above. Google Play's guidance says data handled solely on the
 device and never transmitted off-device is not “collected” for this form. Do
 not list these local records as collected. They are deleted by clearing app data
 or uninstalling.

@@ -2889,3 +2889,56 @@ project discards IP addresses has not been checked.
 
 Plan: `docs/superpowers/plans/2026-12-25-v2-stage-3b-statistics.md`. The build
 starts with no key, proving its requests against a local capture server.
+
+## 2026-12-26 — Stage 3b built and reviewed; region settled
+
+**Region.** The owner made the PostHog project again in the EU region and gave
+its key; checked without sending an event, the EU servers accept it and the US
+servers refuse it. The owner confirmed "Yes, it is on" for the project's
+setting that discards client IP addresses. The first, US-region key is used
+nowhere.
+
+**Built** by the builder session on `feat/v2-stage-3b-statistics` (commits
+`8b2b73f` to `7889618`): the game's own day count, the closed list of sent
+events and their fields, the saved waiting list with its limits, session
+merging across short breaks, the sender to PostHog's capture address, the
+switch on the Privacy & Ad Choices screen, and events for the Undo
+advertisement. No new library; all 154 phone-level parts equal build 33, so it
+reaches test phones by push.
+
+**Checked by Claude.** The full suite at `5c80886` (214 suites, 1,934 tests),
+the type check and the lint; after the fix pass the statistics tests and the
+type check again (the builder's full run at `7889618`: 1,938 tests). The 24
+events the builder captured from a real test build on the emulator, compared
+field by field with the approved list: only listed events, only listed fields,
+no cookie and no phone detail in the request headers. The request builder, the
+closed list, the configuration and the gates, read in full. The builder's own
+fresh review found nothing critical; its fix and its rulings were accepted.
+
+**Calls made, for the owner to overrule.** Missed days in `streak_broken` are
+capped at 61 like the day number. Events that PostHog refuses for good (answers
+400, 402, 413, 415) are dropped instead of waiting 7 days; in a month past the
+free limit those events are lost. With a wrong key (401) events wait and are
+tried again. Only Android sends. Any build that is not a production build is
+marked `test`. The build number and `test` or `release` are read when a request
+is made, so events that waited across an update count for the new build.
+
+**Left for later, small.** Switching statistics on after a launch whose storage
+could not be read counts the player as new. A phone that can never save counts
+every launch as day 0. A request already on its way is not cancelled when the
+switch goes off. After off and on within one session, that session's length
+includes the time it was off. An event whose answer was lost on the way may be
+counted twice. Saved events are not range-checked when loaded.
+
+**Not checked.** A real request to PostHog itself: the proof used a capture
+server on this PC, and PostHog answers "ok" even to a key of its other region.
+So after the first push one stored event must be looked at in PostHog, with the
+owner signed in: it must show no IP address, no place and no person profile.
+A real phone. iOS, which sends nothing.
+
+**Privacy documents.** `docs/PRIVACY_POLICY.md` and
+`docs/PLAYSTORE_DATA_SAFETY.md` now carry the text the owner approved with the
+design: the anonymous statistics section, the Daily's time check, the reminder
+and the streak-restore advertisement, with the lists of stored data and of
+services brought up to date. The public copy and the Play form are still the
+owner's to publish and submit.

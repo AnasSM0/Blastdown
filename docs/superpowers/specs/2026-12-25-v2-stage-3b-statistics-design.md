@@ -1,8 +1,8 @@
 # Stage 3b, basic anonymous statistics: design
 
-Status: approved by the owner on 2026-12-25, with its privacy text. One point
-is open again: the owner's PostHog project is in the US region, not the EU one
-the text names (see `docs/DECISIONS.md`). Nothing is sent until that is settled.
+Status: approved by the owner on 2026-12-25, with its privacy text. The owner
+then made the PostHog project in the EU region and confirmed that it discards
+IP addresses. Built and reviewed on 2026-12-26 (see `docs/DECISIONS.md`).
 
 ## Why
 
