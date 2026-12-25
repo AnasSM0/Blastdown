@@ -62,6 +62,8 @@ function sendingBuild() {
   developmentFlag.__DEV__ = false;
   undone.push(
     jest.replaceProperty(Platform, "OS", "android"),
+    // Never the real address, not even with fetch replaced.
+    jest.replaceProperty(STATISTICS, "host", "https://stats.example"),
     jest.replaceProperty(STATISTICS, "projectKey", "phc_dummy"),
   );
 }

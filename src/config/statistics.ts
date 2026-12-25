@@ -24,7 +24,7 @@ export type StatisticsConfig = {
 
 export const STATISTICS: StatisticsConfig = {
   host: "https://eu.i.posthog.com",
-  projectKey: null,
+  projectKey: "phc_kEVDWpgB3GdpzZMLgXVXpTqwDEoRBdHNP3o9KVtQoBzP",
   maxQueued: 200,
   maxAgeMs: 7 * 24 * 60 * 60 * 1000,
   sendAtCount: 20,
