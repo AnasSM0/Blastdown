@@ -1,10 +1,9 @@
 import { useCallback } from "react";
 
 import { useAnalytics } from "../services/analytics";
+import type { SettingToggleKey } from "../services/analytics/types";
 import type { PersistedSettings } from "../services/storage/schemas";
 import { useSettings } from "../state/SettingsProvider";
-
-export type SettingToggleKey = "soundEnabled" | "musicEnabled" | "hapticsEnabled" | "reducedMotion";
 
 /** Saves one switch from Settings or the pause menu, and counts the change. */
 export function useSettingToggle(): (key: SettingToggleKey, value: boolean) => void {

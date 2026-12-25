@@ -11,6 +11,9 @@
  *  requested; the `*_result` event records how it resolved. */
 export type RewardResultOutcome = "earned" | "closed" | "unavailable" | "failed";
 
+/** The settings a player can switch, as `settings_changed` names them. */
+export type SettingToggleKey = "soundEnabled" | "musicEnabled" | "hapticsEnabled" | "reducedMotion";
+
 /** The full set of events BlastDown emits. Discriminated on `name`. Properties
  *  are numbers, booleans, or enumerated ids only. */
 export type AnalyticsEvent =
@@ -37,6 +40,9 @@ export type AnalyticsEvent =
   | { name: "freeze_result"; result: RewardResultOutcome }
   | { name: "defuse_offer" }
   | { name: "defuse_result"; result: RewardResultOutcome }
+  // Undo that asks for an ad; the free Undo is not logged.
+  | { name: "undo_offer" }
+  | { name: "undo_result"; result: RewardResultOutcome }
   // Run end + results.
   | {
       name: "run_end";
@@ -74,7 +80,7 @@ export type AnalyticsEvent =
   // The player's answer to the reminder question, or a later change.
   | { name: "reminder_answer"; answer: "on" | "off" | "denied" }
   // Settings.
-  | { name: "settings_changed"; setting: string; value: number };
+  | { name: "settings_changed"; setting: SettingToggleKey; value: number };
 
 /** Convenience: the string literal names of every event, for docs/tests. */
 export type AnalyticsEventName = AnalyticsEvent["name"];
