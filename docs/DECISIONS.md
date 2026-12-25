@@ -2875,3 +2875,17 @@ design (caps for long-time players and long streaks, sessions not cut by an
 advertisement, the privacy paragraph naming everything that is sent). Nothing
 is built or sent until the owner approves the design and its privacy text and
 has made the PostHog account.
+
+## 2026-12-25 — Stage 3b design approved; the PostHog key is in the US region
+
+The owner answered "Approve design" for stage 3b, which also approves its
+privacy text, and gave a PostHog project key. Checked against PostHog's two
+regions without sending any event: the EU servers refuse the key and the US
+servers accept it, so the project was made in the US region. The approved
+choice and privacy text say the European Union. The key is kept out of the
+game until the owner chooses between making the project again in the EU
+region and keeping the US one with the text changed to match. Whether the
+project discards IP addresses has not been checked.
+
+Plan: `docs/superpowers/plans/2026-12-25-v2-stage-3b-statistics.md`. The build
+starts with no key, proving its requests against a local capture server.

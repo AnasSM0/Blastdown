@@ -1,7 +1,8 @@
 # Stage 3b, basic anonymous statistics: design
 
-Status: choices made by the owner on 2026-12-25. The design and the privacy
-text below wait for the owner's approval. Nothing is sent before that.
+Status: approved by the owner on 2026-12-25, with its privacy text. One point
+is open again: the owner's PostHog project is in the US region, not the EU one
+the text names (see `docs/DECISIONS.md`). Nothing is sent until that is settled.
 
 ## Why
 
