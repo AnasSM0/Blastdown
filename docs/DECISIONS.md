@@ -2942,3 +2942,34 @@ design: the anonymous statistics section, the Daily's time check, the reminder
 and the streak-restore advertisement, with the lists of stored data and of
 services brought up to date. The public copy and the Play form are still the
 owner's to publish and submit.
+
+## 2026-12-26 — Stage 3b: first real events checked in PostHog
+
+The reviewed build was pushed to the test channel (update
+`01a2aeb4-0788-7d22-b575-d216996d564c`, note "Anonymous statistics, with an off
+switch under Privacy & Ad Choices."). The owner's phone picked it up on a later
+open, not the first.
+
+The owner connected PostHog's own connector to Claude, and Claude read the
+stored records of the EU project directly:
+
+- The project's key is the one in `src/config/statistics.ts`, its address is
+  `https://eu.i.posthog.com`, and its setting that discards IP addresses is on.
+- Three events are stored: one `day_active` Claude sent from this PC in the
+  game's exact request form, and from the owner's phone one `day_active` and
+  one `session_end`.
+- Each stored event holds only `build`, `cohortWeek`, `dayN`, `kind` (`test`),
+  the event's own field (`durationMs`), and what PostHog adds from the request:
+  `$lib` ("blastdown"), `$lib_version` (the build number), `$sent_at`,
+  `$geoip_disable`, `$process_person_profile` (false). No IP address, no
+  country or city, and the project holds no person profile.
+
+The owner had reported the Activity page as empty. The events were there at the
+time Claude looked; the first phone event arrived only after the phone had the
+update. PostHog's capture answer "ok" proves nothing by itself: its
+documentation says a well-formed key that matches no project gets the same
+answer.
+
+Still not checked: a run or a Daily Puzzle played to the end on the phone, so
+`run_start`, `run_end` and the Daily events have not yet been seen in PostHog.
+The four charts are not made yet.
