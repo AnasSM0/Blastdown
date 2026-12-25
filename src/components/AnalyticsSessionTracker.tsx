@@ -7,7 +7,8 @@ import { useAnalytics } from "../services/analytics/AnalyticsServiceProvider";
  *  `session_start` once on mount, then `session_end` (with the elapsed session
  *  duration) when the app is backgrounded or the tree unmounts — exactly once
  *  per foreground session, and a fresh `session_start` on the next foreground.
- *  Duration is a coarse aggregate; no timestamps or identifiers are sent. */
+ *  The events carry no identifier. The statistics service adds the time of each
+ *  event it sends (docs/ANALYTICS.md). */
 export function AnalyticsSessionTracker({ now = Date.now }: { now?: () => number }): null {
   const { track } = useAnalytics();
   // Start-of-session wall clock; null while backgrounded (no active session).
