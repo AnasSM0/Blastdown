@@ -3,7 +3,9 @@
 export type StatisticsConfig = {
   /** PostHog's address for events, without a trailing slash. */
   host: string;
-  /** PostHog's public project key. Null: nothing is recorded or sent. */
+  /** PostHog's public project key. Null: nothing is recorded or sent.
+   *  Set it together with `host`: PostHog answers "ok" to a key of its other
+   *  region too, and stores nothing. */
   projectKey: string | null;
   /** Events waiting at most; the oldest is dropped first. */
   maxQueued: number;

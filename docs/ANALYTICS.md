@@ -122,7 +122,8 @@ What PostHog's request format needs besides (Capture v1,
 (`src/services/statistics/StatisticsService.ts`) keeps waiting events in
 `blastdown/statistics/v1`: at most 200, none older than 7 days. It sends them in
 one request when a session starts or ends and when 20 are waiting; a request
-that fails is tried again at the next of those moments. A `session_end` is held
+that fails is tried again at the next of those moments, unless PostHog says it
+never will be accepted (400, 402, 413, 415): those events are dropped. A `session_end` is held
 for 30 seconds: a shorter break, such as a rewarded advertisement, does not end
 the session, and the lengths are added up. Limits and timings are in
 `src/config/statistics.ts`.

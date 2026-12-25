@@ -48,13 +48,21 @@ function randomUuid(): string {
   });
 }
 
-/** The events PostHog asks for again; none when its answer cannot be read. */
-async function idsToRetry(response: Response): Promise<Set<string>> {
+/** Answers after which PostHog says never to send the same events again: a
+ *  request it cannot read (400, 413, 415), or the month's free events used up
+ *  (402). Kept, they would go out in vain at every session's start and end. */
+const FINAL_REFUSALS: readonly number[] = [400, 402, 413, 415];
+
+/** The events of an answered request to send again; null for all of them. */
+async function idsToRetry(response: Response): Promise<Set<string> | null> {
+  if (FINAL_REFUSALS.includes(response.status)) return new Set();
+  if (!response.ok) return null;
   try {
     const answer = (await response.json()) as { results?: Record<string, { result?: unknown }> };
     const results = Object.entries(answer.results ?? {});
     return new Set(results.filter(([, entry]) => entry.result === "retry").map(([id]) => id));
   } catch {
+    // Accepted, though the details cannot be read.
     return new Set();
   }
 }
@@ -157,7 +165,7 @@ export function createStatisticsService({
         { id: randomId(), at: now() },
       );
       const response = await send(url, { ...init, signal: controller.signal });
-      return response.ok ? idsToRetry(response) : null;
+      return idsToRetry(response);
     })();
     try {
       const retry = await Promise.race([request, timeout]);

@@ -330,6 +330,32 @@ describe("sending", () => {
     expect(await game.waiting()).toEqual([]);
   });
 
+  it.each([400, 402, 413, 415])(
+    "drops what was sent after a %i, which PostHog says to never send again",
+    async (status) => {
+      const game = await started();
+      game.world.respond = async () => {
+        game.track("tutorial_start"); // recorded while the request was on its way
+        return answer(status);
+      };
+      game.track("run_start", "session_start");
+      await settle();
+      expect(game.world.requests[0].batch.map((entry) => entry.event)).toEqual([
+        "day_active",
+        "run_start",
+      ]);
+      expect(await game.waiting()).toEqual(["tutorial_start"]);
+    },
+  );
+
+  it.each([401, 404, 408, 429, 503])("tries again later after a %i", async (status) => {
+    const game = await started();
+    game.world.respond = async () => answer(status);
+    game.track("run_start", "session_start");
+    await settle();
+    expect(await game.waiting()).toEqual(["day_active", "run_start"]);
+  });
+
   it("never holds more than 200 against a server that always refuses", async () => {
     const game = await started();
     game.world.respond = async () => answer(500);
