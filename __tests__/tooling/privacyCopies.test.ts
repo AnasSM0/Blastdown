@@ -69,4 +69,25 @@ describe("the privacy page script", () => {
   it("a third-level heading stops the script", () => {
     expect(() => renderPrivacyPage("# T\n\n### Deep\n")).toThrow();
   });
+
+  it.each([
+    ["a link with a bracket in its address", "# T\n\nSee [x](https://e.com/a_(b)).\n"],
+    ["an inline image", "# T\n\nSee ![alt](https://e.com/x.png) here.\n"],
+    ["underscore emphasis", "# T\n\nSome _emphasis_ here.\n"],
+    ["strike-through", "# T\n\nSome ~~gone~~ text.\n"],
+    ["an inline HTML comment", "# T\n\nText <!-- note --> more.\n"],
+    ["an inline HTML tag", "# T\n\nText<br>more.\n"],
+    ["a backslash hard break", "# T\n\nLine one\\\nline two.\n"],
+    ["a trailing-space hard break", "# T\n\nLine one  \nline two.\n"],
+    ["a short setext underline", "# T\n\nHeading\n--\n"],
+    ["a spaced rule", "# T\n\n- - -\n"],
+    ["a lazy list continuation", "# T\n\n- item\nlazy line\n"],
+    ["a link that is neither https nor mailto", "# T\n\n[x](javascript:alert)\n"],
+  ])("%s stops the script", (_name, input) => {
+    expect(() => renderPrivacyPage(input)).toThrow();
+  });
+
+  it("a plain less-than sign in text is still escaped, not refused", () => {
+    expect(renderPrivacyPage("# T\n\n3 < 4 > 2\n")).toContain("3 &lt; 4 &gt; 2");
+  });
 });

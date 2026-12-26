@@ -89,6 +89,10 @@ function unsupported(what, text) {
   return new Error(`build-privacy-page: unsupported markdown (${what}): ${JSON.stringify(text)}`);
 }
 
+/** Link addresses the page may carry: web pages over HTTPS and mail, with no
+ *  brackets, so an address is never cut short at a `)`. */
+const SAFE_HREF = /^(https:\/\/|mailto:)[^()\s]+$/;
+
 const INLINE = /`([^`]+)`|\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
 
 /** Inline markdown to HTML: code, bold and links; plain text is escaped. Any
@@ -97,7 +101,8 @@ function renderInline(text) {
   let html = "";
   let last = 0;
   const plain = (segment) => {
-    if (/[*`[\]]/.test(segment)) throw unsupported("inline mark", segment);
+    if (/[*`[\]_~\\]/.test(segment)) throw unsupported("inline mark", segment);
+    if (/<[!/a-zA-Z]/.test(segment)) throw unsupported("inline HTML", segment);
     return escapeHtml(segment);
   };
   for (const match of text.matchAll(INLINE)) {
@@ -105,7 +110,13 @@ function renderInline(text) {
     const [, code, bold, linkText, href] = match;
     if (code !== undefined) html += `<code>${escapeHtml(code)}</code>`;
     else if (bold !== undefined) html += `<strong>${plain(bold)}</strong>`;
-    else html += `<a href="${escapeHtml(href)}">${plain(linkText)}</a>`;
+    else {
+      if (text[match.index - 1] === "!") throw unsupported("image", match[0]);
+      if (!SAFE_HREF.test(href) || text[match.index + match[0].length] === ")") {
+        throw unsupported("link address", match[0]);
+      }
+      html += `<a href="${escapeHtml(href)}">${plain(linkText)}</a>`;
+    }
     last = match.index + match[0].length;
   }
   return html + plain(text.slice(last));
@@ -117,6 +128,9 @@ const META_LINE = /^\*\*[^*]+:\*\* \S/;
 
 /** Reject any line this script does not understand, before it is read. */
 function checkLine(line) {
+  if (/\s$/.test(line)) throw unsupported("trailing space or hard break", line);
+  if (/^[-*_]( *[-*_]){2,}$/.test(line)) throw unsupported("rule", line);
+  if (/^[-=]{2,}$/.test(line)) throw unsupported("setext heading", line);
   if (line === "" || /^## \S/.test(line) || LIST_ITEM.test(line) || CONTINUATION.test(line)) {
     return;
   }
@@ -137,6 +151,7 @@ function parse(markdown) {
   const blocks = [];
   let paragraph = null;
   let list = null;
+  let afterListLine = false;
   const endParagraph = () => {
     if (paragraph) blocks.push({ type: "paragraph", lines: paragraph });
     paragraph = null;
@@ -144,6 +159,8 @@ function parse(markdown) {
 
   for (const line of lines.slice(1)) {
     checkLine(line);
+    const previousWasList = afterListLine;
+    afterListLine = false;
     if (line === "") {
       endParagraph();
       continue;
@@ -162,10 +179,13 @@ function parse(markdown) {
         blocks.push(list);
       }
       list.items.push([item[1]]);
+      afterListLine = true;
     } else if (continuation) {
       if (!list || paragraph) throw unsupported("indented line outside a list", line);
       list.items[list.items.length - 1].push(continuation[1]);
+      afterListLine = true;
     } else {
+      if (previousWasList) throw unsupported("unindented line straight after a list", line);
       if (!paragraph) {
         list = null;
         paragraph = [];
