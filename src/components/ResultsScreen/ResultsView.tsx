@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { STAR_SCORES } from "../../config/balance";
 import { useCountUp } from "../../hooks/useCountUp";
 import { starsFor } from "../../ui/runGoal";
+import { runStanding } from "../../ui/runStanding";
 import { colors, radius, spacing, typography } from "../../ui/theme";
 import { PressableFeedback } from "../PressableFeedback";
 import { ReactorBackground } from "../ReactorBackground";
@@ -22,6 +23,9 @@ type ResultsViewProps = {
   stats: RunStats;
   /** Player best score after this run is settled. */
   bestScore: number;
+  /** The best this run was played against, before it was saved. Only beating
+   *  it is a new best. Defaults to `bestScore`. */
+  previousBest?: number;
   /** The run began under the rules before V2, so it earns no stars. */
   classic?: boolean;
   onPlayAgain: () => void;
@@ -39,29 +43,12 @@ function StatRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** The nearest thing to beat next time, so the run ends on a reason to replay. */
-function nextToBeat(score: number, best: number, classic: boolean): string {
-  if (score > 0 && score >= best) {
-    return "NEW BEST!";
-  }
-  const toBest = best > score ? best - score : Infinity;
-  const star = classic ? undefined : STAR_SCORES.find((target) => score < target);
-  const toStar = star === undefined ? Infinity : star - score;
-  if (toBest === Infinity && toStar === Infinity) {
-    return "";
-  }
-  const gap = Math.min(toBest, toStar).toLocaleString("en-US");
-  if (toBest <= toStar) {
-    return `${gap} to your best`;
-  }
-  return star === STAR_SCORES[0] ? `${gap} to your first star` : `${gap} to the next star`;
-}
-
 /** Canonical V1 end-of-run presentation. Settlement and route actions remain
  * owned by the caller; this view only presents them. */
 export function ResultsView({
   stats,
   bestScore,
+  previousBest,
   classic = false,
   onPlayAgain,
   onHome,
@@ -111,7 +98,7 @@ export function ResultsView({
               maxFontSizeMultiplier={1.4}
               testID="results-next"
             >
-              {nextToBeat(stats.score, bestScore, classic)}
+              {runStanding(stats.score, previousBest ?? bestScore, classic)}
             </Text>
             <Text style={styles.best} numberOfLines={1} testID="results-best">
               BEST: {n(bestScore)}

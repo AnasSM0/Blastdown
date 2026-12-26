@@ -19,7 +19,12 @@ import {
   type LoadedRun,
 } from "../hooks/useGamePersistence";
 import { useAnalytics } from "../services/analytics/AnalyticsServiceProvider";
-import { runId, settleRun } from "../services/profile/settlement";
+import {
+  bestScoreFor,
+  runId,
+  settleRun,
+  type BestAtSettlement,
+} from "../services/profile/settlement";
 import { useOptionalDaily } from "./DailyProvider";
 import { useProfile } from "./ProfileProvider";
 
@@ -61,6 +66,9 @@ export type GameSession = {
    *  cumulative V1 stats). Runs by itself when the run ends. Idempotent across remount/Back/repeat calls.
    *  A Daily try is never settled: it touches no profile. */
   settleCurrentRun: () => void;
+  /** The best the last run settled here was measured against, read just
+   *  before its score was saved. See `bestBeforeRun`. */
+  bestAtSettlement: BestAtSettlement | null;
 };
 
 const GameSessionContext = createContext<GameSession | null>(null);
@@ -114,6 +122,7 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
 
   const sessionGenerationRef = useRef(0);
   const [sessionGeneration, setSessionGeneration] = useState(0);
+  const [bestAtSettlement, setBestAtSettlement] = useState<BestAtSettlement | null>(null);
 
   const settleCurrentRun = useCallback((): void => {
     const state = controller.state;
@@ -125,7 +134,11 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
       return;
     }
     settledRunIdRef.current = id;
-    void updateProfile((profile) => settleRun(profile, state, Date.now()).profile);
+    void updateProfile((profile) => {
+      // Kept aside for the ending and the results: only beating it is a new best.
+      setBestAtSettlement({ runId: id, best: bestScoreFor(profile, state) });
+      return settleRun(profile, state, Date.now()).profile;
+    });
     // run_end fires from the same once-per-run guard as settlement, so restart /
     // Back / remount can never double-log the terminal event.
     track({
@@ -294,6 +307,7 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
       clearActiveRun,
       flushActiveRun,
       settleCurrentRun,
+      bestAtSettlement,
     }),
     [
       controller,
@@ -310,6 +324,7 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
       clearActiveRun,
       flushActiveRun,
       settleCurrentRun,
+      bestAtSettlement,
     ],
   );
 

@@ -297,6 +297,11 @@ describe("The Daily game route", () => {
     await playToEnd(refs);
     await waitFor(() => expect(view.getByTestId("daily-results-button")).toBeTruthy());
     expect(view.queryByTestId("end-run-button")).toBeNull();
+    // A Daily keeps its own ending: the normal run's panel never shows.
+    expect(view.getByTestId("game-over-overlay")).toBeTruthy();
+    expect(view.queryByTestId("run-end-label")).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    expect(view.queryByTestId("run-end-panel")).toBeNull();
     await act(async () => {
       await fireEvent.press(view.getByTestId("daily-results-button"));
     });

@@ -7,7 +7,7 @@ import { ResultsView } from "../src/components/ResultsScreen";
 import { useEffectiveReducedMotion } from "../src/hooks/useEffectiveReducedMotion";
 import { useAnalytics } from "../src/services/analytics";
 import { recordPlaytestAction } from "../src/services/playtest/signal";
-import { bestScoreFor } from "../src/services/profile/settlement";
+import { bestBeforeRun, bestScoreFor } from "../src/services/profile/settlement";
 import { useProfile } from "../src/state/ProfileProvider";
 import { useGameSession } from "../src/state/GameSessionProvider";
 
@@ -15,7 +15,8 @@ import { useGameSession } from "../src/state/GameSessionProvider";
  *  resumable snapshot, and exposes only canonical Play Again and Home exits. */
 export default function ResultsScreen() {
   const router = useRouter();
-  const { controller, startNewRun, clearActiveRun, settleCurrentRun } = useGameSession();
+  const { controller, startNewRun, clearActiveRun, settleCurrentRun, bestAtSettlement } =
+    useGameSession();
   const { profile } = useProfile();
   const { track } = useAnalytics();
   const reducedMotion = useEffectiveReducedMotion();
@@ -75,6 +76,7 @@ export default function ResultsScreen() {
           rubbleCleared: state.rubbleCleared,
         }}
         bestScore={bestScoreFor(profile, state)}
+        previousBest={bestBeforeRun(bestAtSettlement, profile, state)}
         classic={state.startedOnClassicRules === true}
         onPlayAgain={handlePlayAgain}
         onHome={handleHome}

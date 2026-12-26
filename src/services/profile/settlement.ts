@@ -20,6 +20,20 @@ export function bestScoreFor(profile: PersistedProfile, state: GameState): numbe
   return state.startedOnClassicRules ? profile.classicBestScore : profile.bestScore;
 }
 
+/** The best a run was measured against, kept aside as its settlement read it. */
+export type BestAtSettlement = { runId: string; best: number };
+
+/** The best a run was played against. Settling a run saves its score as the
+ *  new best at once, so a run already settled reads the best kept aside then;
+ *  any other run reads the saved best. */
+export function bestBeforeRun(
+  captured: BestAtSettlement | null | undefined,
+  profile: PersistedProfile,
+  state: GameState,
+): number {
+  return captured && captured.runId === runId(state) ? captured.best : bestScoreFor(profile, state);
+}
+
 /** Fold an ended run into the profile statistics. Settling the run that was
  *  settled last never counts twice; only its records (best score and combo) can
  *  still rise, for a run that went on after it was counted. Deprecated progression

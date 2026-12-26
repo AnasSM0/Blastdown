@@ -283,7 +283,7 @@ describe("gameplay effects pipeline", () => {
       <GameScreenContent controllerOptions={options(initialState)} boardSize={328} />,
     );
 
-    expect(result.getByTestId("game-over-overlay")).toBeTruthy();
+    expect(result.getByTestId("run-end-label")).toBeTruthy();
     await fireEvent.press(result.getByTestId("tray-piece-h-trigger"));
     await fireEvent.press(result.getByTestId("cell-0-0"));
 

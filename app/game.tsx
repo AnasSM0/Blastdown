@@ -13,6 +13,7 @@ import { PieceTray } from "../src/components/PieceTray";
 import { ReactorBackground } from "../src/components/ReactorBackground";
 import { ScoreHeader } from "../src/components/ScoreHeader";
 import { GameOverOverlay } from "../src/components/modals/GameOverOverlay";
+import { RunEndPanel } from "../src/components/modals/RunEndPanel";
 import { DefuseConfirmCard } from "../src/components/modals/DefuseConfirmCard";
 import { PauseOverlay } from "../src/components/modals/PauseOverlay";
 import { RunConfirmationCard } from "../src/components/modals/RunConfirmationCard";
@@ -70,7 +71,7 @@ import { usePieceDrag } from "../src/hooks/usePieceDrag";
 import { useRewardOutcome } from "../src/hooks/useRewardOutcome";
 import { AudioServiceProvider } from "../src/services/audio";
 import type { AudioService } from "../src/services/audio";
-import { bestScoreFor } from "../src/services/profile/settlement";
+import { bestBeforeRun, bestScoreFor } from "../src/services/profile/settlement";
 import { StorageServiceProvider, createMemoryStorageService } from "../src/services/storage";
 import { SettingsProvider, useSettings } from "../src/state/SettingsProvider";
 import { AdServiceProvider, REWARD_PLACEMENTS } from "../src/services/ads";
@@ -97,6 +98,9 @@ type GameViewProps = {
    *  path (the real route reads `useProfile`); defaults to 0 for the pre-load /
    *  default-profile state and for isolated renders. */
   best?: number;
+  /** The best this run is measured against at its end, kept aside before the
+   *  run's own score was saved. Defaults to `best`. */
+  previousBest?: number;
   /** Test seam: fixed board size, since onLayout doesn't fire in tests. */
   boardSize?: number;
   /** Invoked when the player leaves gameplay back to Home. */
@@ -126,6 +130,8 @@ const MAX_BOARD_SIZE = 420;
  *  hint is unseen it is kept whether or not one shows, so nothing below the
  *  board moves; once all are seen the board gets it back. */
 const HINT_ROW_HEIGHT = 24;
+/** How long the lost board shows on its own before the ending panel rises. */
+const RUN_END_BEAT_MS = 700;
 /** Height the power-up dock (≈ 70), the gaps around the piece shelf (12 + 8)
  *  and a little breathing room for large text need beneath the board. */
 const DOCK_AND_GAPS = 120;
@@ -189,6 +195,7 @@ const resolvedFlush = (): Promise<void> => Promise.resolve();
 export function GameView({
   controller,
   best = 0,
+  previousBest,
   boardSize,
   onExit,
   onResults,
@@ -775,6 +782,36 @@ export function GameView({
     (onRestart ?? controller.restart)();
   }, [clearPendingUi, controller.restart, feedback, onRestart]);
 
+  // The end of a normal run. A Daily keeps its own ending. For a short beat the
+  // lost board stays in full view with NO SPACE LEFT over the dimmed shelf;
+  // then the panel rises. Reduced motion skips the beat.
+  const endKey =
+    state.status === "gameOver" && !dailyRun
+      ? `${controller.sessionGeneration}:${state.seed}:${state.startedAt}`
+      : null;
+  const [panelFor, setPanelFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (endKey === null || reducedMotion) {
+      return;
+    }
+    const timer = setTimeout(() => setPanelFor(endKey), RUN_END_BEAT_MS);
+    return () => clearTimeout(timer);
+  }, [endKey, reducedMotion]);
+  const runEndPanelShown = endKey !== null && (reducedMotion || panelFor === endKey);
+  // PLAY AGAIN starts the next run in place, through the same path as Restart
+  // (the session's startNewRun on the real route). The ended run has already
+  // settled, so it counts once.
+  const playAgainForRef = useRef<string | null>(null);
+  const handlePlayAgain = useCallback(() => {
+    if (reward.pending || endKey === null || playAgainForRef.current === endKey) {
+      return;
+    }
+    playAgainForRef.current = endKey;
+    feedback.emit("uiTap");
+    clearPendingUi();
+    (onRestart ?? controller.restart)();
+  }, [clearPendingUi, controller.restart, endKey, feedback, onRestart, reward.pending]);
+
   const handleHome = useCallback(() => {
     if (homeTransitionRef.current) {
       return;
@@ -910,22 +947,35 @@ export function GameView({
             ) : null}
           </View>
           <View style={styles.trayZone} testID="gameplay-tray-zone">
-            <PieceTray
-              hand={state.hand}
-              selectedHandId={controller.selectedHandId}
-              onSelect={handleSelect}
-              onPickup={handlePickup}
-              onDragStart={pieceDrag.onDragStart}
-              onDragMove={pieceDrag.onDragMove}
-              onDragEnd={pieceDrag.onDragEnd}
-              onDragCancel={pieceDrag.onDragCancel}
-              draggingHandId={drag?.handId ?? null}
-              reducedMotion={reducedMotion}
-              boardCellSize={cellSize}
-              availableWidth={contentBox.width || boardSide || 320}
-              refillNonce={refillNonce}
-              fuseCountdown={getNextFuseCountdown(state)}
-            />
+            <View style={endKey !== null ? styles.shelfEnded : undefined}>
+              <PieceTray
+                hand={state.hand}
+                selectedHandId={controller.selectedHandId}
+                onSelect={handleSelect}
+                onPickup={handlePickup}
+                onDragStart={pieceDrag.onDragStart}
+                onDragMove={pieceDrag.onDragMove}
+                onDragEnd={pieceDrag.onDragEnd}
+                onDragCancel={pieceDrag.onDragCancel}
+                draggingHandId={drag?.handId ?? null}
+                reducedMotion={reducedMotion}
+                boardCellSize={cellSize}
+                availableWidth={contentBox.width || boardSide || 320}
+                refillNonce={refillNonce}
+                fuseCountdown={getNextFuseCountdown(state)}
+              />
+            </View>
+            {endKey !== null ? (
+              <View pointerEvents="none" style={styles.runEndLabelLayer}>
+                <Text
+                  style={[styles.runEndLabel, { color: theme.onSurface }]}
+                  accessibilityRole="header"
+                  testID="run-end-label"
+                >
+                  NO SPACE LEFT
+                </Text>
+              </View>
+            ) : null}
           </View>
           <View style={styles.actionZone} testID="gameplay-action-zone">
             {hintRow ? (
@@ -1033,7 +1083,18 @@ export function GameView({
             reducedMotion={reducedMotion}
           />
         ) : null}
-        {state.status === "gameOver" ? (
+        {runEndPanelShown ? (
+          <RunEndPanel
+            score={state.score}
+            previousBest={previousBest ?? best}
+            classic={state.startedOnClassicRules === true}
+            onPlayAgain={handlePlayAgain}
+            onResults={handleEndRun}
+            disabled={reward.pending}
+            reducedMotion={reducedMotion}
+          />
+        ) : null}
+        {state.status === "gameOver" && dailyRun ? (
           <GameOverOverlay
             score={state.score}
             onEndRun={handleEndRun}
@@ -1140,6 +1201,7 @@ export default function GameScreen() {
     clearActiveRun,
     flushActiveRun,
     openPractice,
+    bestAtSettlement,
   } = useGameSession();
   const daily = useOptionalDaily();
   // Single profile read path for the HUD best score; before load this is the
@@ -1212,6 +1274,7 @@ export default function GameScreen() {
       key={viewKey}
       controller={controller}
       best={bestScoreFor(profile, controller.state)}
+      previousBest={bestBeforeRun(bestAtSettlement, profile, controller.state)}
       flushActiveRun={flushActiveRun}
       onRestart={handleRestart}
       onExit={handleExit}
@@ -1252,6 +1315,23 @@ const styles = StyleSheet.create({
   trayZone: {
     justifyContent: "center",
     marginTop: spacing.md,
+  },
+  shelfEnded: {
+    opacity: 0.35,
+  },
+  runEndLabelLayer: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  runEndLabel: {
+    ...typography.labelCaps,
+    fontSize: 18,
+    letterSpacing: 2,
   },
   actionZone: {
     justifyContent: "center",

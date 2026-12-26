@@ -63,11 +63,12 @@ describe("ResultsView", () => {
     expect(result.getByTestId("results-best").props.numberOfLines).toBe(1);
   });
 
-  const ended = (score: number, bestScore: number, classic = false) =>
+  const ended = (score: number, bestScore: number, classic = false, previousBest?: number) =>
     render(
       <ResultsView
         stats={{ ...stats, score }}
         bestScore={bestScore}
+        previousBest={previousBest}
         classic={classic}
         onPlayAgain={jest.fn()}
         onHome={jest.fn()}
@@ -85,7 +86,15 @@ describe("ResultsView", () => {
     expect((await ended(2_950, 9_000)).getByTestId("results-next")).toHaveTextContent(
       "50 to the next star",
     );
-    expect((await ended(3_200, 3_200)).getByTestId("results-next")).toHaveTextContent("NEW BEST!");
+    expect((await ended(3_200, 3_200, false, 3_000)).getByTestId("results-next")).toHaveTextContent(
+      "NEW BEST!",
+    );
+  });
+
+  it("does not call a score that only equals the old best a new best", async () => {
+    expect(
+      (await ended(3_200, 3_200, false, 3_200)).getByTestId("results-next"),
+    ).not.toHaveTextContent("NEW BEST!");
   });
 
   it("gives a run from the old rules no stars", async () => {

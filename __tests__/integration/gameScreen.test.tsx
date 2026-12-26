@@ -70,7 +70,7 @@ describe("game screen vertical slice", () => {
     expect(result.getByTestId("preview-conflict-0-0")).toBeTruthy();
   });
 
-  it("shows the game-over overlay with revive and end-run actions when the domain reports game over", async () => {
+  it("shows the run's ending, with no revive, when the domain reports game over", async () => {
     // One empty cell at (0,0); hand: a single (fits) then a square (cannot).
     const grid = makeEmptyGrid(8);
     for (let row = 0; row < 8; row++) {
@@ -95,13 +95,14 @@ describe("game screen vertical slice", () => {
       <GameScreenContent controllerOptions={fixedOptions(initialState)} boardSize={328} />,
     );
 
-    expect(result.queryByTestId("game-over-overlay")).toBeNull();
+    expect(result.queryByTestId("run-end-label")).toBeNull();
 
     await user.press(result.getByTestId("tray-piece-h-single"));
     await user.press(result.getByTestId("cell-0-0"));
 
-    expect(result.getByTestId("game-over-overlay")).toBeTruthy();
+    expect(result.getByTestId("run-end-label")).toHaveTextContent("NO SPACE LEFT");
+    expect(result.queryByTestId("game-over-overlay")).toBeNull();
+    expect(await result.findByTestId("run-end-results", {}, { timeout: 3000 })).toBeTruthy();
     expect(result.queryByTestId("revive-button")).toBeNull();
-    expect(result.getByTestId("end-run-button")).toBeTruthy();
   });
 });

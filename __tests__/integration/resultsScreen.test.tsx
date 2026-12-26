@@ -9,6 +9,7 @@ import { createInitialGameState } from "../../src/domain/game";
 import type { GameState } from "../../src/domain/gameTypes";
 import { AudioServiceProvider } from "../../src/services/audio";
 import * as playtestSignal from "../../src/services/playtest/signal";
+import { runId } from "../../src/services/profile/settlement";
 import { StorageServiceProvider, createMemoryStorageService } from "../../src/services/storage";
 import { SettingsProvider } from "../../src/state/SettingsProvider";
 
@@ -18,6 +19,8 @@ const mockStartNewRun = jest.fn();
 const mockSettle = jest.fn();
 const mockClearActiveRun = jest.fn();
 const mockBack = jest.fn();
+let mockProfileBest = 20000;
+let mockBestAtSettlement: { runId: string; best: number } | null = null;
 
 const mockFinishedState: GameState = {
   ...createInitialGameState("results-seed", NOW),
@@ -40,12 +43,13 @@ jest.mock("../../src/state/GameSessionProvider", () => ({
     startNewRun: mockStartNewRun,
     clearActiveRun: mockClearActiveRun,
     settleCurrentRun: mockSettle,
+    bestAtSettlement: mockBestAtSettlement,
   }),
 }));
 
 jest.mock("../../src/state/ProfileProvider", () => ({
   useProfile: () => ({
-    profile: { bestScore: 20000, bolts: 500 },
+    profile: { bestScore: mockProfileBest, bolts: 500 },
     loaded: true,
     updateProfile: jest.fn(),
   }),
@@ -62,6 +66,8 @@ describe("results route", () => {
     mockSettle.mockClear();
     mockClearActiveRun.mockClear();
     mockBack.mockClear();
+    mockProfileBest = 20000;
+    mockBestAtSettlement = null;
     playtestActionSpy = jest.spyOn(playtestSignal, "recordPlaytestAction").mockImplementation();
     hardwareBack = undefined;
     backSubscription = jest
@@ -102,6 +108,21 @@ describe("results route", () => {
     expect(result.queryByTestId("double-bolts-button")).toBeNull();
     expect(result.getByText("x12")).toBeTruthy();
     expect(result.getByText("156")).toBeTruthy();
+  });
+
+  it("calls the run a new best when it beat the best it was played against", async () => {
+    // Settled: the saved best is already this run's score.
+    mockProfileBest = 14200;
+    mockBestAtSettlement = { runId: runId(mockFinishedState), best: 13000 };
+    const result = await renderResults();
+    expect(result.getByTestId("results-next")).toHaveTextContent("NEW BEST!");
+  });
+
+  it("does not call a run that only equalled the old best a new best", async () => {
+    mockProfileBest = 14200;
+    mockBestAtSettlement = { runId: runId(mockFinishedState), best: 14200 };
+    const result = await renderResults();
+    expect(result.getByTestId("results-next")).not.toHaveTextContent("NEW BEST!");
   });
 
   it("settles the finished run exactly once on mount", async () => {

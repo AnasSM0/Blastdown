@@ -83,7 +83,7 @@ describe("game-over route finalization", () => {
   it("finalizes the active run and replaces Game with Results", async () => {
     const result = await renderCompletedGame();
 
-    await fireEvent.press(result.getByTestId("end-run-button"));
+    await fireEvent.press(await result.findByTestId("run-end-results", {}, { timeout: 3000 }));
 
     expect(mockClearActiveRun).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith("/results");
@@ -91,9 +91,9 @@ describe("game-over route finalization", () => {
     expect(mockBack).not.toHaveBeenCalled();
   });
 
-  it("coalesces duplicate End Run transitions", async () => {
+  it("coalesces duplicate see results transitions", async () => {
     const result = await renderCompletedGame();
-    const endRun = result.getByTestId("end-run-button");
+    const endRun = await result.findByTestId("run-end-results", {}, { timeout: 3000 });
 
     await fireEvent.press(endRun);
     await fireEvent.press(endRun);

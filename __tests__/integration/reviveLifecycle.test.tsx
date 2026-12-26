@@ -53,7 +53,7 @@ describe("game-over V1 scope", () => {
     const service = createMockAdService();
     const result = await renderOver(service);
 
-    expect(result.getByTestId("game-over-overlay")).toBeTruthy();
+    expect(await result.findByTestId("run-end-panel", {}, { timeout: 3000 })).toBeTruthy();
     expect(result.queryByTestId("revive-button")).toBeNull();
     expect(result.queryByTestId("second-chance-banner")).toBeNull();
   });
@@ -62,17 +62,17 @@ describe("game-over V1 scope", () => {
     const service = createMockAdService();
     const result = await renderOver(service, jest.fn(), gameOverState({ reviveUsed: true }));
 
-    expect(result.getByTestId("game-over-overlay")).toBeTruthy();
+    expect(await result.findByTestId("run-end-panel", {}, { timeout: 3000 })).toBeTruthy();
     expect(result.queryByTestId("revive-button")).toBeNull();
-    expect(result.getByTestId("end-run-button")).toBeTruthy();
+    expect(result.getByTestId("run-end-results")).toBeTruthy();
   });
 
-  it("opens results on End Run", async () => {
+  it("opens results from see results", async () => {
     const service = createMockAdService();
     const onResults = jest.fn();
     const result = await renderOver(service, onResults);
 
-    await fireEvent.press(result.getByTestId("end-run-button"));
+    await fireEvent.press(await result.findByTestId("run-end-results", {}, { timeout: 3000 }));
 
     expect(onResults).toHaveBeenCalledTimes(1);
     expect(service.shown).toEqual([]);
