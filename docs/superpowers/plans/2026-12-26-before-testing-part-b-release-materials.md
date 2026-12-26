@@ -207,13 +207,13 @@ BlastDown is a block puzzle with a fuse. Fit shapes onto an 8×8 board, complete
 Some blocks carry a lit fuse and a number. Every move counts it down. Clear the block in time and it is defused. Let it reach zero and it blows, leaving rubble that you have to clear away.
 
 A NEW PUZZLE EVERY DAY
-The Daily Puzzle gives every player the same board and the same 33 pieces. Place them all, chase three stars and build your streak one day at a time. An optional reminder tells you when the next puzzle is ready.
+The Daily Puzzle gives every player the same board and the same 33 pieces. Place them all, chase three stars and build your streak one day at a time. An optional daily reminder helps you keep it going.
 
 HELP WHEN THE BOARD GETS TIGHT
 • Freeze stops every fuse for your next move.
 • Defuse makes the most urgent fuse safe.
 • Undo takes back your last move, even a blast.
-Every run includes one Freeze, one Defuse and one Undo without an advertisement. Further uses are unlocked by an optional video advertisement.
+A normal run gives you one Freeze, one Defuse and one Undo without an advertisement; further uses are unlocked by an optional video advertisement. The Daily Puzzle gives you one of each, with no advertisement.
 
 A FAIR DEAL
 The pieces you are dealt never depend on your score or on advertisements. The Fair Play page in the game says exactly how dealing works.
@@ -227,7 +227,7 @@ FEATURES
 • A Daily Puzzle with stars and a streak
 • My Progress: your streak, a calendar of your Daily results and your lifetime totals
 • Freeze, Defuse and Undo
-• A tutorial you play yourself and can replay at any time
+• A hands-on tutorial you can replay at any time
 • Pick up a run where you left it
 • Sound, music, vibration and reduced-motion settings
 • No account needed
@@ -277,6 +277,12 @@ No test; documentation only. Run `npx prettier --write` on the file.
     `docs/PRIVACY_POLICY.md is the one source; docs/privacy-policy.html is produced from it and a test keeps the two and the in-game date in step.`
   - The closing paragraph that calls the build "READY WITH OWNER ACTIONS" is
     removed.
+  - The "Allowed states" line also names **OPEN** and **DONE**.
+  - The row "Public privacy-policy URL": next action becomes
+    `Host the produced page on GitHub Pages after the owner's yes (row 3 of "Open before closed testing"), check it opens without sign-in, enter the address in Play Console.`
+  - The row "App name, short description, full description, category/tags":
+    status becomes **OWNER ACTION REQUIRED**, text
+    `New text in PLAYSTORE_LISTING.md (2026-12-26) waits for the owner's approval.`
 - [ ] **Step 2: Add a section "Open before closed testing (added 2026-12-26)"**
       as a table with columns Item, Owner of the item, Status, Next action,
       and these rows, all **OPEN** unless said:
@@ -327,14 +333,16 @@ No test; documentation only. Run `npx prettier --write` on the file.
 
 ## Stage 2: icon, build 34, store pictures (waits for the planner's go)
 
-The planner's go-ahead message names two files under `.local/tmp/`: the
-approved icon subject on a transparent background, and its background picture.
+The owner approved the icon on 2026-12-26: variant A, "Hero cluster". The
+planner's go-ahead message names three files under `.local/tmp/`: the approved
+picture as a whole, its subject on a transparent background, and its
+background alone.
 
 ### Task 4: The icon everywhere
 
 **Files:**
 
-- Create: `assets/store/source/icon-subject.png`, `assets/store/source/icon-background.png` (the two masters, copied in)
+- Create: `assets/store/source/icon-approved.png`, `assets/store/source/icon-subject.png`, `assets/store/source/icon-background.png` (the three masters, copied in)
 - Create: `scripts/make-icons.py`
 - Create: `assets/notification-icon.png`, `assets/store/icon-512.png`
 - Modify: `assets/icon.png`, `assets/android-icon-foreground.png`,
@@ -346,16 +354,16 @@ approved icon subject on a transparent background, and its background picture.
   `android/app/src/main/AndroidManifest.xml`
 - Test: `__tests__/tooling/iconFiles.test.ts`
 
-**What `scripts/make-icons.py` writes, all from the two masters:**
+**What `scripts/make-icons.py` writes, all from the masters:**
 
-| File                                 | Size | Content                                                                                                                        |
-| ------------------------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `assets/icon.png`                    | 1024 | background with the subject centred at 62% of the width; no transparency                                                       |
-| `assets/android-icon-background.png` | 1024 | the background alone                                                                                                           |
-| `assets/android-icon-foreground.png` | 1024 | the subject alone on transparency, its longer side 56% of the width, centred (inside Android's safe middle, 61%)               |
-| `assets/android-icon-monochrome.png` | 1024 | the subject's outline as one flat white shape on transparency, same placement, with the number cut out of it so it still reads |
-| `assets/notification-icon.png`       | 96   | the same white shape, filling the square with a 6-pixel margin                                                                 |
-| `assets/store/icon-512.png`          | 512  | `assets/icon.png` scaled down; no transparency                                                                                 |
+| File                                 | Size | Content                                                                                                                                                                                                                                             |
+| ------------------------------------ | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `assets/icon.png`                    | 1024 | the approved picture exactly as approved (`icon-approved.png`), unchanged; no transparency                                                                                                                                                          |
+| `assets/android-icon-background.png` | 1024 | the background alone                                                                                                                                                                                                                                |
+| `assets/android-icon-foreground.png` | 1024 | the subject alone on transparency, its longer side 56% of the width, centred (inside Android's safe middle, 61%)                                                                                                                                    |
+| `assets/android-icon-monochrome.png` | 1024 | a simple one-colour sign drawn by the script, not a cut-out of the cluster (which would read as a blob): one rounded block with the number 3 cut out of it and a short curved fuse with a spark, flat white on transparency, inside the safe middle |
+| `assets/notification-icon.png`       | 96   | the same sign, filling the square with a 6-pixel margin                                                                                                                                                                                             |
+| `assets/store/icon-512.png`          | 512  | `assets/icon.png` scaled down; no transparency                                                                                                                                                                                                      |
 
 Before using the subject, alpha below 32 of 255 is set to 0: the earlier
 master carried thousands of faint stray pixels.
@@ -386,7 +394,7 @@ in `build.gradle` and `test-34` in `strings.xml` (`expo_runtime_version`), as
 - [ ] **Step 3: Copy the masters in, write the script, run it.**
 - [ ] **Step 4: Look at every output picture** (open each one). The number
       must read in `assets/store/icon-512.png` scaled to 48 pixels; the
-      monochrome shape must read as the icon, not as a blob. Save a contact
+      one-colour sign must read as a block with a 3 and a fuse at 24 pixels. Save a contact
       sheet to `qa-evidence/V2-BEFORE-TESTING/icon-files-sheet.png`.
 - [ ] **Step 5: Change the settings and the `android/` folder.**
 - [ ] **Step 6: Run the test.** Expected: PASS. Run the whole suite.

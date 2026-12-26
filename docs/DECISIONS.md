@@ -3185,3 +3185,20 @@ section on children now states the audience the owner chose in discovery
 out of the store text until a run and a Daily Puzzle have been played in
 aeroplane mode on a real phone; the store text says advertisements "never
 interrupt a run", which stays true through the money stage.
+
+## 2026-12-26 — The icon picture: approved
+
+Three richer variants were drawn and shown side by side at phone sizes. The
+owner picked "A · Hero cluster": a large amber fuse block with the white 3 and
+a sparking fuse, four candy blocks packed behind it, on night blue with a glow.
+This is the game's icon. It goes into the game with build 34 (Part B, stage 2).
+
+Claude's calls: the main icon and the store icon are the approved picture
+unchanged; the themed (one-colour) launcher icon and the reminder icon are a
+simple drawn sign (a block with the 3 and a fuse), because a one-colour
+cut-out of the whole cluster reads as a blob at small sizes.
+
+The builder checked the store text against the code before writing it and
+found three sentences that were not exactly true (free uses differ in the
+Daily Puzzle, the reminder fires at a set hour, only two tutorial steps are
+played). The planner corrected the three sentences in the plan.
