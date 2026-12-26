@@ -3085,3 +3085,17 @@ helps the player, daily goals, monthly marks. Left for the money stage: the
 rewarded continue, advertisements between runs, Remove Ads. Not addressed:
 crash reporting, a speed check on the weaker phones, and records that survive a
 reinstall.
+
+## 2026-12-26 — Daily Puzzle version 2: stars before and after its date are not comparable
+
+From Daily version 2 (`fromDate` 2026-12-29 in `src/config/daily.ts`), the first
+star of a Daily try is earned by placing every piece; stars 2 and 3 stay score
+targets (2,900 and 3,300). Version 2 also draws new puzzles from that date.
+Days already played keep the stars they were given, and a try is starred by the
+version it started under (`run.versionId`), never by the date it ends on.
+
+`daily_finish` keeps reporting `stars`, unchanged, and nothing new is sent. Star
+counts from before 2026-12-29 and from that date on measure different things and
+are not comparable: a chart of Daily stars across that date must be read as two
+series. The date holds only if the update reaches phones at least two days
+before it, so the test update must go out on or before 2026-12-27.
