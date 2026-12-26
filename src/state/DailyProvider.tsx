@@ -200,10 +200,11 @@ export function DailyProvider({
       if (notedTryRef.current === run.date) notedTryRef.current = null;
       if (mountedRef.current) setOpenTry((open) => (open === run.date ? null : open));
       if (current.results[run.date]) return;
+      // The try's own version decides its stars, never the date it ends on.
       const version = dailyVersionById(run.versionId);
-      const stars = version ? dailyStars(state.score, version) : 0;
       const pieceCount = version ? version.handCount * version.handSize : 0;
       const allPlaced = state.piecesPlaced >= pieceCount && pieceCount > 0;
+      const stars = version ? dailyStars(state.score, allPlaced, version) : 0;
       const finish = streakAfterFinish(current.streak, run.date);
       const result: DailyResult = { score: state.score, stars, finished: true, allPlaced };
       await commit({
@@ -250,7 +251,7 @@ export function DailyProvider({
             ...current.results,
             [run.date]: {
               score: state.score,
-              stars: version ? dailyStars(state.score, version) : 0,
+              stars: version ? dailyStars(state.score, false, version) : 0,
               finished: false,
               allPlaced: false,
             },

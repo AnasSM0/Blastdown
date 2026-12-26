@@ -1,4 +1,5 @@
-import { dailyPuzzleFor } from "../../../src/domain/daily/dailyPuzzle";
+import { DAILY_VERSIONS } from "../../../src/config/daily";
+import { dailyPuzzleFor, type DailyPuzzle } from "../../../src/domain/daily/dailyPuzzle";
 
 /**
  * The exact puzzles of five dates under Daily version 1.
@@ -258,15 +259,28 @@ const GOLDEN: Record<string, { candidate: number; board: string[]; pieces: strin
   },
 };
 
+function pinned(puzzle: DailyPuzzle) {
+  return {
+    candidate: puzzle.candidate,
+    board: puzzle.board.map((row) =>
+      row.map((cell) => (cell.kind === "normal" ? LETTER[cell.colorId] : ".")).join(""),
+    ),
+    pieces: puzzle.hands.flat().map((piece) => `${piece.shapeId}:${piece.colorId}:${piece.live}`),
+  };
+}
+
+/** Version 1 alone, as the game used it before any later version. */
+const VERSION_ONE_ONLY = [DAILY_VERSIONS[0]];
+
 describe("Daily version 1 puzzles never change", () => {
   it.each(Object.keys(GOLDEN))("%s", (date) => {
-    const puzzle = dailyPuzzleFor(date);
-    expect({
-      candidate: puzzle.candidate,
-      board: puzzle.board.map((row) =>
-        row.map((cell) => (cell.kind === "normal" ? LETTER[cell.colorId] : ".")).join(""),
-      ),
-      pieces: puzzle.hands.flat().map((piece) => `${piece.shapeId}:${piece.colorId}:${piece.live}`),
-    }).toEqual(GOLDEN[date]);
+    expect(pinned(dailyPuzzleFor(date, VERSION_ONE_ONLY))).toEqual(GOLDEN[date]);
   });
+
+  it.each(Object.keys(GOLDEN).filter((date) => date < DAILY_VERSIONS[1].fromDate))(
+    "%s is still version 1's puzzle in the game",
+    (date) => {
+      expect(pinned(dailyPuzzleFor(date))).toEqual(GOLDEN[date]);
+    },
+  );
 });

@@ -18,6 +18,7 @@ import DailyResultsScreen from "../../app/daily-results";
 import { STORAGE_KEYS } from "../../src/services/storage/keys";
 import { defaultDaily } from "../../src/services/storage/schemas";
 import {
+  fakeClock,
   makeHarness,
   mountRoute,
   savedDaily,
@@ -155,5 +156,35 @@ describe("The Daily results route", () => {
     const mounted = await mountRoute(harness, DailyResultsScreen);
     await mounted.show();
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/"));
+  });
+
+  it("a version 2 try with every piece placed and 2,000 points shows one star and saves it", async () => {
+    const date = "2026-12-29";
+    const harness = makeHarness({ clock: fakeClock({ wallMs: Date.UTC(2026, 11, 29, 10, 0) }) });
+    const mounted = await mountRoute(harness, DailyResultsScreen);
+    await act(async () => {
+      expect(await mounted.refs.session!.openDaily()).toBe(true);
+    });
+    const start = mounted.refs.session!.controller.state;
+    expect(start.daily).toMatchObject({ date, versionId: 2 });
+    const played = playOut(start, { prefer: "first", powerUps: false }).state;
+    expect(played.hand).toHaveLength(0);
+    await act(async () => {
+      mounted.refs.session!.controller.hydrate({ ...played, score: 2_000 });
+    });
+    await waitFor(() => expect(savedDaily(harness.storage).results[date]?.stars).toBe(1));
+    await mounted.show();
+    await waitFor(() => expect(mounted.view.getByTestId("daily-results-screen")).toBeTruthy());
+    expect(mounted.view.getByTestId("daily-results-stars").props.accessibilityLabel).toBe(
+      "1 of 3 stars",
+    );
+    expect(mounted.view.getByTestId("daily-results-all-placed").props.children).toBe(
+      "All 33 placed",
+    );
+  });
+
+  it("a version 1 try shows no line about placing every piece", async () => {
+    const { view } = await finishedTry();
+    expect(view.queryByTestId("daily-results-all-placed")).toBeNull();
   });
 });

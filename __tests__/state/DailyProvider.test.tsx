@@ -212,4 +212,50 @@ describe("DailyProvider", () => {
       );
     });
   });
+
+  describe("the first star", () => {
+    const DEC_29_01H = Date.UTC(2026, 11, 29, 1, 0);
+
+    /** A scored try for `date` under `versionId` that ended with every piece placed. */
+    function allPlacedTry(date: string, versionId: number, score: number) {
+      const puzzle = dailyPuzzleFor(date);
+      return {
+        ...createDailyGameState(puzzle, false, DEC_29_01H - HOUR),
+        daily: { date, versionId, candidate: puzzle.candidate, practice: false },
+        status: "gameOver" as const,
+        hand: [],
+        turn: 33,
+        piecesPlaced: 33,
+        handRefills: 11,
+        score,
+      };
+    }
+
+    it("is given for placing every piece from version 2", async () => {
+      const harness = makeHarness({ clock: fakeClock({ wallMs: Date.UTC(2026, 11, 29, 10, 0) }) });
+      const mounted = await mountDaily(harness);
+      await act(async () => {
+        await mounted.result.current.daily.recordScoredTry(allPlacedTry("2026-12-29", 2, 2000));
+      });
+      expect(savedDaily(harness.storage).results["2026-12-29"]).toEqual({
+        score: 2000,
+        stars: 1,
+        finished: true,
+        allPlaced: true,
+      });
+      expect(harness.analytics.byName("daily_finish")[0]).toMatchObject({ stars: 1 });
+    });
+
+    it("follows the try's own version when it ends in the grace hours of a version 2 day", async () => {
+      const harness = makeHarness({ clock: fakeClock({ wallMs: DEC_29_01H }) });
+      const mounted = await mountDaily(harness);
+      await act(async () => {
+        await mounted.result.current.daily.recordScoredTry(allPlacedTry("2026-12-28", 1, 2000));
+      });
+      expect(savedDaily(harness.storage).results["2026-12-28"]).toMatchObject({
+        stars: 0,
+        allPlaced: true,
+      });
+    });
+  });
 });

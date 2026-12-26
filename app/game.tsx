@@ -18,7 +18,9 @@ import { PauseOverlay } from "../src/components/modals/PauseOverlay";
 import { RunConfirmationCard } from "../src/components/modals/RunConfirmationCard";
 import { RewardedActionBar } from "../src/components/RewardedActionButton";
 import { DragGhost } from "../src/components/DragGhost";
+import { dailyVersionById } from "../src/config/daily";
 import { BOARD_SIZE } from "../src/domain/board";
+import { dailyStars } from "../src/domain/daily/dailyPuzzle";
 import type { GameEvent } from "../src/domain/events";
 import type { CellPosition } from "../src/domain/placement";
 import {
@@ -240,7 +242,7 @@ export function GameView({
     reducedMotion,
     turnEffects: !onStage,
   });
-  const { goal, moment: goalMoment } = useRunGoal({
+  const { goal: scoreGoal, moment: goalMoment } = useRunGoal({
     score: state.score,
     // A Daily is not measured against the normal best score, only its stars.
     best: dailyRun ? 0 : best,
@@ -250,6 +252,19 @@ export function GameView({
     undone: controller.lastEvents.some((event) => event.type === "moveUndone"),
     targets: dailyStarTargets(state),
   });
+  // A Daily that has ended shows the stars its record gives, from the moment
+  // the last piece is placed: in a version where placing every piece earns the
+  // first star, that star shows here too.
+  const goal = useMemo(() => {
+    const version =
+      dailyRun && state.status === "gameOver" ? dailyVersionById(dailyRun.versionId) : undefined;
+    if (!version) {
+      return scoreGoal;
+    }
+    const pieceCount = version.handCount * version.handSize;
+    const stars = dailyStars(state.score, state.piecesPlaced >= pieceCount, version);
+    return stars > scoreGoal.stars ? { ...scoreGoal, stars } : scoreGoal;
+  }, [dailyRun, scoreGoal, state.piecesPlaced, state.score, state.status]);
   // A Daily with every piece placed ends on the biggest moment a turn has: the
   // star sound and the full celebration. It outranks a star passed that turn.
   const finishMoment = useMemo<GoalMoment | null>(

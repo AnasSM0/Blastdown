@@ -32,6 +32,9 @@ export type DailyResultsViewProps = {
   askReminder: boolean;
   /** A streak milestone (7, 30, 100) reached by this try; celebrated once. */
   milestone: number | null;
+  /** Every piece was placed in a Daily version where that earns the first
+   *  star: the screen says so under the stars. */
+  allPlacedStar: boolean;
   onRestore: () => void;
   onReminder: (yes: boolean) => void;
   onShare: () => void;
@@ -68,6 +71,7 @@ export function DailyResultsView({
   restorePending,
   askReminder,
   milestone,
+  allPlacedStar,
   onRestore,
   onReminder,
   onShare,
@@ -132,6 +136,11 @@ export function DailyResultsView({
                 </Text>
               ))}
             </View>
+            {allPlacedStar ? (
+              <Text style={styles.allPlaced} testID="daily-results-all-placed">
+                {`All ${n(pieceCount)} placed`}
+              </Text>
+            ) : null}
           </View>
 
           <View style={styles.card}>
@@ -263,6 +272,7 @@ const styles = StyleSheet.create({
   score: { ...typography.scoreMobile, fontSize: 52, lineHeight: 58, textAlign: "center" },
   stars: { flexDirection: "row", columnGap: spacing.sm },
   star: { fontSize: 34, lineHeight: 40 },
+  allPlaced: { ...typography.labelCaps, color: colors.accent, textTransform: "none" },
   card: {
     backgroundColor: colors.surfaceBg,
     borderColor: colors.outlineVariant,

@@ -9,8 +9,8 @@ import { useEffectiveReducedMotion } from "../src/hooks/useEffectiveReducedMotio
 import { useStreakRestore } from "../src/hooks/useStreakRestore";
 import { useDaily } from "../src/state/DailyProvider";
 import { useGameSession } from "../src/state/GameSessionProvider";
+import { dailyStars } from "../src/domain/daily/dailyPuzzle";
 import { shareLine } from "../src/ui/dailyCopy";
-import { starsAgainst } from "../src/ui/runGoal";
 
 /** The Daily's results. The scored try was recorded by the Daily when it
  *  ended; this screen only shows it, and never touches the profile. */
@@ -76,7 +76,10 @@ export default function DailyResultsScreen() {
 
   const version = dailyVersionById(run.versionId);
   const pieceCount = version ? version.handCount * version.handSize : 0;
-  const stars = starsAgainst(state.score, version?.starScores);
+  // The same rule the Daily record used: the try's own version decides.
+  const allPlaced = pieceCount > 0 && state.piecesPlaced >= pieceCount;
+  const stars = version ? dailyStars(state.score, allPlaced, version) : 0;
+  const allPlacedStar = version?.allPlacedStar === true && allPlaced;
   const practice = run.practice;
   const streakCount = daily.streak.current;
   const recorded = daily.results[run.date]?.finished === true;
@@ -113,6 +116,7 @@ export default function DailyResultsScreen() {
         restorePending={restore.pending}
         askReminder={!practice && daily.reminder === "unasked"}
         milestone={milestone}
+        allPlacedStar={allPlacedStar}
         onRestore={restore.restore}
         onReminder={handleReminder}
         onShare={handleShare}

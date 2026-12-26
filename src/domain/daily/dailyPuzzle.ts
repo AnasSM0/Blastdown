@@ -43,11 +43,16 @@ export function dailyPuzzleFor(
   return puzzle;
 }
 
-/** Stars for a Daily score: one for each of the version's targets reached. */
-export function dailyStars(score: number, version: DailyVersion): 0 | 1 | 2 | 3 {
+/** Stars for a Daily try: one for each of the version's targets reached and,
+ *  in a version with `allPlacedStar`, at least one when every piece was placed. */
+export function dailyStars(
+  score: number,
+  allPlaced: boolean,
+  version: DailyVersion,
+): 0 | 1 | 2 | 3 {
   const [one, two, three] = version.starScores;
   if (score >= three) return 3;
   if (score >= two) return 2;
   if (score >= one) return 1;
-  return 0;
+  return version.allPlacedStar && allPlaced ? 1 : 0;
 }

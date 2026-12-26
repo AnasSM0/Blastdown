@@ -26,6 +26,7 @@ function props(patch: Partial<DailyResultsViewProps> = {}): DailyResultsViewProp
     restorePending: false,
     askReminder: false,
     milestone: null,
+    allPlacedStar: false,
     onRestore: jest.fn(),
     onReminder: jest.fn(),
     onShare: jest.fn(),
@@ -131,6 +132,25 @@ describe("DailyResultsView", () => {
     const { view } = await show({ milestone: 7, streak: { count: 7, restarted: false } });
     expect(view.getByTestId("praise-text").props.children).toBe("7-DAY STREAK!");
     expect(view.getByTestId("daily-results-streak").props.children).toBe("7 days");
+  });
+});
+
+describe("the first star for placing every piece", () => {
+  it("says why under the stars when every piece earned it", async () => {
+    const { view } = await show({ stars: 1, score: 1_923, allPlacedStar: true });
+    expect(view.getByTestId("daily-results-all-placed").props.children).toBe("All 33 placed");
+    expect(view.getByTestId("daily-results-stars").props.accessibilityLabel).toBe("1 of 3 stars");
+  });
+
+  it("names the version's own piece count", async () => {
+    const { view } = await show({ stars: 1, pieceCount: 36, piecesPlaced: 36, allPlacedStar: true });
+    expect(view.getByTestId("daily-results-all-placed").props.children).toBe("All 36 placed");
+  });
+
+  it("shows no such line otherwise", async () => {
+    const { view } = await show({ allPlacedStar: false });
+    expect(view.queryByTestId("daily-results-all-placed")).toBeNull();
+    expect(view.queryByText(/^All \d+ placed$/)).toBeNull();
   });
 });
 

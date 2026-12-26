@@ -21,6 +21,8 @@ export type DailyVersion = {
   pattern: { minBlocks: number; maxBlocks: number; maxLineFill: number };
   /** Candidates the test player tries for a date before the last one is used anyway. */
   candidateLimit: number;
+  /** Placing every piece earns the first star, whatever the score. */
+  allPlacedStar: boolean;
 };
 
 /** Ascending by `fromDate`. Never edit an entry whose date has come. */
@@ -35,6 +37,22 @@ export const DAILY_VERSIONS: readonly DailyVersion[] = [
     starScores: [2_600, 2_900, 3_300],
     pattern: { minBlocks: 10, maxBlocks: 16, maxLineFill: 5 },
     candidateLimit: 12,
+    allPlacedStar: false,
+  },
+  // Version 1 with one change: placing all pieces earns the first star (owner,
+  // 2026-12-26). Its puzzles differ from version 1's from its date, because the
+  // version is part of what each puzzle is drawn from.
+  {
+    id: 2,
+    fromDate: "2026-12-29",
+    handCount: 11,
+    handSize: 3,
+    fuses: 1,
+    extraFuseChance: 0.35,
+    starScores: [2_600, 2_900, 3_300],
+    pattern: { minBlocks: 10, maxBlocks: 16, maxLineFill: 5 },
+    candidateLimit: 12,
+    allPlacedStar: true,
   },
 ];
 

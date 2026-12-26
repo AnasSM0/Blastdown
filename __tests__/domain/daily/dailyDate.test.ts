@@ -35,8 +35,10 @@ describe("daily dates", () => {
 });
 
 describe("daily versions", () => {
-  it("has one first version from 2026-12-01", () => {
-    expect(DAILY_VERSIONS).toHaveLength(1);
+  it("has a first version from 2026-12-01, kept as it was, and versions in date order", () => {
+    expect(DAILY_VERSIONS).toHaveLength(2);
+    expect(DAILY_VERSIONS.map((entry) => entry.fromDate)).toEqual(["2026-12-01", "2026-12-29"]);
+    expect(DAILY_VERSIONS.map((entry) => entry.id)).toEqual([1, 2]);
     expect(DAILY_VERSIONS[0]).toMatchObject({
       id: 1,
       fromDate: "2026-12-01",
@@ -46,6 +48,7 @@ describe("daily versions", () => {
       extraFuseChance: 0.35,
       pattern: { minBlocks: 10, maxBlocks: 16, maxLineFill: 5 },
       candidateLimit: 12,
+      allPlacedStar: false,
     });
   });
 

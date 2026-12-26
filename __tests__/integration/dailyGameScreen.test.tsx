@@ -169,6 +169,21 @@ describe("A Daily on the game screen", () => {
     expect(practice.view.getByTestId("best-value").props.children).toBe("22 Dec");
   });
 
+  it("a version 2 try that places every piece shows its first star as it ends", async () => {
+    const start = createDailyGameState(dailyPuzzleFor("2026-12-29"), false, DEC_22_10H);
+    const finished = playOut(start, { prefer: "first", powerUps: false }).state;
+    expect(finished.hand).toHaveLength(0);
+    const { view } = await renderState({ ...finished, score: 2_000 });
+    expect(view.getAllByTestId("goal-star-on")).toHaveLength(1);
+  });
+
+  it("a version 1 try that places every piece below the first target shows no star", async () => {
+    const finished = playOut(dailyStart(), { prefer: "first", powerUps: false }).state;
+    expect(finished.hand).toHaveLength(0);
+    const { view } = await renderState({ ...finished, score: 2_000 });
+    expect(view.queryAllByTestId("goal-star-on")).toHaveLength(0);
+  });
+
   it("stars use the Daily's own targets", async () => {
     const start = dailyStart();
     // The normal targets would give one star here; the Daily's give two.
