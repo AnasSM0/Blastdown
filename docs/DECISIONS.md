@@ -3202,3 +3202,9 @@ The builder checked the store text against the code before writing it and
 found three sentences that were not exactly true (free uses differ in the
 Daily Puzzle, the reminder fires at a set hour, only two tutorial steps are
 played). The planner corrected the three sentences in the plan.
+
+A split of the approved icon into a cut-out subject and a separate background
+was tried with the image tool the same day and rejected: the tool redrew the
+blocks. Only the approved drawing may ship, so every icon file and the store
+banner are made from the whole approved picture by scaling, padding and
+cropping. The launcher icon therefore has no separate moving front layer.

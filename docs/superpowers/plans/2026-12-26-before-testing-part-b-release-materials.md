@@ -333,16 +333,18 @@ No test; documentation only. Run `npx prettier --write` on the file.
 
 ## Stage 2: icon, build 34, store pictures (waits for the planner's go)
 
-The owner approved the icon on 2026-12-26: variant A, "Hero cluster". The
-planner's go-ahead message names three files under `.local/tmp/`: the approved
-picture as a whole, its subject on a transparent background, and its
-background alone.
+The owner approved the icon on 2026-12-26: variant A, "Hero cluster". The one
+master is the approved picture as a whole, `.local/tmp/icon-v2/icon-v2-a.png`
+(1024 x 1024, no transparency). A split into a cut-out subject and a separate
+background was tried with the image tool and rejected: the tool redrew the
+blocks, and only the approved drawing may ship. So every picture below is made
+from the whole approved picture by scaling, padding and cropping only.
 
 ### Task 4: The icon everywhere
 
 **Files:**
 
-- Create: `assets/store/source/icon-approved.png`, `assets/store/source/icon-subject.png`, `assets/store/source/icon-background.png` (the three masters, copied in)
+- Create: `assets/store/source/icon-approved.png` (the master, copied in unchanged)
 - Create: `scripts/make-icons.py`
 - Create: `assets/notification-icon.png`, `assets/store/icon-512.png`
 - Modify: `assets/icon.png`, `assets/android-icon-foreground.png`,
@@ -354,23 +356,19 @@ background alone.
   `android/app/src/main/AndroidManifest.xml`
 - Test: `__tests__/tooling/iconFiles.test.ts`
 
-**What `scripts/make-icons.py` writes, all from the masters:**
+**What `scripts/make-icons.py` writes, all from the master:**
 
-| File                                 | Size | Content                                                                                                                                                                                                                                             |
-| ------------------------------------ | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `assets/icon.png`                    | 1024 | the approved picture exactly as approved (`icon-approved.png`), unchanged; no transparency                                                                                                                                                          |
-| `assets/android-icon-background.png` | 1024 | the background alone                                                                                                                                                                                                                                |
-| `assets/android-icon-foreground.png` | 1024 | the subject alone on transparency, its longer side 56% of the width, centred (inside Android's safe middle, 61%)                                                                                                                                    |
-| `assets/android-icon-monochrome.png` | 1024 | a simple one-colour sign drawn by the script, not a cut-out of the cluster (which would read as a blob): one rounded block with the number 3 cut out of it and a short curved fuse with a spark, flat white on transparency, inside the safe middle |
-| `assets/notification-icon.png`       | 96   | the same sign, filling the square with a 6-pixel margin                                                                                                                                                                                             |
-| `assets/store/icon-512.png`          | 512  | `assets/icon.png` scaled down; no transparency                                                                                                                                                                                                      |
-
-Before using the subject, alpha below 32 of 255 is set to 0: the earlier
-master carried thousands of faint stray pixels.
+| File                                 | Size | Content                                                                                                                                                                                                                                                                                            |
+| ------------------------------------ | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `assets/icon.png`                    | 1024 | the approved picture exactly as approved (`icon-approved.png`), unchanged; no transparency                                                                                                                                                                                                         |
+| `assets/android-icon-background.png` | 1024 | one flat colour: the average colour of the approved picture's four corners (deep navy)                                                                                                                                                                                                             |
+| `assets/android-icon-foreground.png` | 1024 | no transparency: the approved picture scaled to two thirds of the width and centred, the ring around it filled by carrying the picture's own edge outward and blurring it, with a soft seam. Android shows the middle two thirds of this layer, so the launcher shows exactly the approved picture |
+| `assets/android-icon-monochrome.png` | 1024 | a simple one-colour sign drawn by the script, not a cut-out of the cluster (which would read as a blob): one rounded block with the number 3 cut out of it and a short curved fuse with a spark, flat white on transparency, inside the safe middle                                                |
+| `assets/notification-icon.png`       | 96   | the same sign, filling the square with a 6-pixel margin                                                                                                                                                                                                                                            |
+| `assets/store/icon-512.png`          | 512  | `assets/icon.png` scaled down; no transparency                                                                                                                                                                                                                                                     |
 
 **Settings:** in `app.config.ts`, `adaptiveIcon.backgroundColor` becomes the
-colour at the centre of the background master (measure it; the earlier
-background measured `#283CBE`), and the reminder plugin becomes
+same flat colour as the background picture, and the reminder plugin becomes
 `["expo-notifications", { icon: "./assets/notification-icon.png", color: "<the game's amber, from src/ui/theme>" }]`.
 `src/config/testUpdates.json` `runtimeVersion` becomes `test-34`.
 
@@ -435,8 +433,9 @@ If the build fails, use superpowers:systematic-debugging and the notes in
 - Modify: `docs/PLAYSTORE_ASSET_CHECKLIST.md`
 - Test: add to `__tests__/tooling/iconFiles.test.ts`
 
-**Feature banner:** the icon's background stretched across, the icon subject on
-the right third, and the word `BlastDown` on the left in Lilita One (the game's
+**Feature banner:** the approved icon picture, 500 pixels high, at the right
+end; the rest filled by carrying the picture's left edge outward and blurring
+it, with a soft seam; and the word `BlastDown` on the left in Lilita One (the game's
 own lettering; the font file is in
 `node_modules/@expo-google-fonts/lilita-one/400Regular/`), white with a dark
 blue edge. Nothing else: no claims, no price words, no device frames.
