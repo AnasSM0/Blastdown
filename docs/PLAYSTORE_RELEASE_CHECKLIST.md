@@ -2,9 +2,9 @@
 
 **Overall release classification: NOT READY. Open items are listed under "Open before closed testing".**
 
-Allowed states are **PASS**, **OWNER ACTION REQUIRED**, **BLOCKED**, and
-**POST-LAUNCH**. Update this file with Console links and test evidence as the
-owner completes the submission.
+Allowed states are **PASS**, **OWNER ACTION REQUIRED**, **BLOCKED**,
+**POST-LAUNCH**, **OPEN**, and **DONE**. Update this file with Console links and
+test evidence as the owner completes the submission.
 
 ## Open before closed testing (added 2026-12-26)
 
@@ -42,23 +42,23 @@ owner completes the submission.
 
 ## Policy and Console readiness
 
-| Item                                                                     | Status                    | Evidence / next action                                                                                                                        |
-| ------------------------------------------------------------------------ | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Privacy policy text accurately reflects local data and Google Mobile Ads | **PASS**                  | docs/PRIVACY_POLICY.md is the one source; docs/privacy-policy.html is produced from it and a test keeps the two and the in-game date in step. |
-| Public privacy-policy URL                                                | **OWNER ACTION REQUIRED** | Replace contact placeholders, host HTML on stable public HTTPS, verify no authentication, enter URL in App content/listing                    |
-| Data Safety worksheet                                                    | **PASS**                  | `PLAYSTORE_DATA_SAFETY.md`; reconfirm against live SDK Index/form wording                                                                     |
-| Contains-ads, app-access, Advertising ID, and other declarations         | **PASS**                  | Recommended answers in `PLAY_CONSOLE_DECLARATIONS.md`                                                                                         |
-| Intended target audience                                                 | **OWNER ACTION REQUIRED** | Owner approves actual age groups; do not automatically select child-directed groups                                                           |
-| Content rating                                                           | **OWNER ACTION REQUIRED** | Complete IARC questionnaire from actual app/ads and accept resulting rating                                                                   |
-| AdMob Privacy & messaging                                                | **OWNER ACTION REQUIRED** | Publish/review applicable EEA/UK/Switzerland and US-state messages, ad partners, consent settings, and app association                        |
-| App-ads.txt / seller information where applicable                        | **OWNER ACTION REQUIRED** | Complete AdMob/Play account-level requirements shown for this publisher                                                                       |
-| Production-access eligibility                                            | **OWNER ACTION REQUIRED** | Account/test requirements cannot be determined from repository; follow live Console path                                                      |
+| Item                                                                     | Status                    | Evidence / next action                                                                                                                                                   |
+| ------------------------------------------------------------------------ | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Privacy policy text accurately reflects local data and Google Mobile Ads | **PASS**                  | docs/PRIVACY_POLICY.md is the one source; docs/privacy-policy.html is produced from it and a test keeps the two and the in-game date in step.                            |
+| Public privacy-policy URL                                                | **OWNER ACTION REQUIRED** | Host the produced page on GitHub Pages after the owner's yes (row 3 of "Open before closed testing"), check it opens without sign-in, enter the address in Play Console. |
+| Data Safety worksheet                                                    | **PASS**                  | `PLAYSTORE_DATA_SAFETY.md`; reconfirm against live SDK Index/form wording                                                                                                |
+| Contains-ads, app-access, Advertising ID, and other declarations         | **PASS**                  | Recommended answers in `PLAY_CONSOLE_DECLARATIONS.md`                                                                                                                    |
+| Intended target audience                                                 | **OWNER ACTION REQUIRED** | Owner approves actual age groups; do not automatically select child-directed groups                                                                                      |
+| Content rating                                                           | **OWNER ACTION REQUIRED** | Complete IARC questionnaire from actual app/ads and accept resulting rating                                                                                              |
+| AdMob Privacy & messaging                                                | **OWNER ACTION REQUIRED** | Publish/review applicable EEA/UK/Switzerland and US-state messages, ad partners, consent settings, and app association                                                   |
+| App-ads.txt / seller information where applicable                        | **OWNER ACTION REQUIRED** | Complete AdMob/Play account-level requirements shown for this publisher                                                                                                  |
+| Production-access eligibility                                            | **OWNER ACTION REQUIRED** | Account/test requirements cannot be determined from repository; follow live Console path                                                                                 |
 
 ## Store presentation
 
 | Item                                                         | Status                    | Evidence / next action                                                           |
 | ------------------------------------------------------------ | ------------------------- | -------------------------------------------------------------------------------- |
-| App name, short description, full description, category/tags | **PASS**                  | Copy prepared in `PLAYSTORE_LISTING.md`; owner reviews live catalog tags         |
+| App name, short description, full description, category/tags | **OWNER ACTION REQUIRED** | New text in PLAYSTORE_LISTING.md (2026-12-26) waits for the owner's approval.    |
 | Dedicated 512×512 Play icon                                  | **OWNER ACTION REQUIRED** | Export/review from source icon                                                   |
 | 1024×500 feature graphic                                     | **OWNER ACTION REQUIRED** | Create and review final marketing artwork                                        |
 | Phone screenshots from release build                         | **OWNER ACTION REQUIRED** | Capture from exact internal-track build; recommended sequence in asset checklist |
