@@ -3233,3 +3233,35 @@ a player can see is the privacy screen's wording and date.
 
 The store text and the changed privacy text are not used anywhere until the
 owner approves them. The page is not hosted yet.
+
+## 2026-12-26 — Before-testing package, Part B stage 2: built and reviewed
+
+Stage 2 (icon, build, store pictures) was built by the same Opus 5.5 session
+(`c4f426d..047e076`); its rulings are in the Part B build ledger.
+
+- The approved icon is in the game: `assets/icon.png` is the approved picture
+  byte for byte (same SHA-256 as the master). The launcher's front layer is
+  that picture at two thirds with its own edge carried outward; the themed
+  icon and the Daily reminder icon are a drawn white sign (a block with the 3
+  and a fuse), wholly inside Android's safe circle.
+- Test build 35 (runtime `test-35`) is
+  `qa-evidence/V2-BEFORE-TESTING/BlastDown-build35-test.apk`. Build 34 was
+  replaced: the builder's reviewer found the sign's spark outside the safe
+  circle, and the builder found that builds 34 and the first 35 carried build
+  33's embedded update file, kept by Gradle as up to date. The build script
+  now clears that output before every build, and `docs/TEST_PLAN.md` records
+  the trap.
+- Store pictures under `assets/store/`: the feature banner, the 512 icon, and
+  screenshots 1 and 2 captured from the real game on the test phone.
+  Screenshots 3 and 4 wait for the owner's own captures.
+
+Claude's review: reran the suite, the type check and the lint on the final
+code commit (clean); compared the icon file with the approved master by hash;
+looked at every store picture, the icon sheet and the test-phone captures; and
+had the builder prove on the test phone that data saved by build 33 (a best
+score, a run in progress, a Daily Puzzle in progress, the totals) is unchanged
+after build 35 is installed over it.
+
+Not checked by anyone: a real phone; a streak above zero across the upgrade
+(the test phone had none); icon shapes other than the circle; the privacy
+screen's date on build 35 itself (seen on build 34, unchanged since).
