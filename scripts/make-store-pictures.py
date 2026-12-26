@@ -45,12 +45,14 @@ SCREENSHOTS = [
     ("screenshot-3-daily.png", "A new puzzle every day", "home.png"),
     ("screenshot-4-progress.png", "Watch your streak grow", "progress.png"),
 ]
-# Rows of a raw capture that are the phone's own status bar and navigation
-# bar, by capture size. Measured on the 1080 x 2400 emulator captures: the
-# status icons end at row 48 and the game starts at row 103; the navigation
-# handle is rows 2364-2373. A capture of another size stops the script until
-# its rows are measured and added here.
-BARS = {(1080, 2400): (75, 63)}
+# For each raw capture: its size, and the rows at its top and bottom that are
+# the phone's own status bar and navigation bar. Measured on the 1080 x 2400
+# emulator captures: the status icons end at row 48 and the game starts at
+# row 103; the navigation handle is rows 2364-2373. Phones differ (a taller
+# status bar, a three-button navigation bar), so each capture is measured on
+# its own: a capture with no entry here, or of another size, stops the script.
+EMULATOR_BARS = ((1080, 2400), (75, 63))
+BARS = {"fuse.png": EMULATOR_BARS, "clear.png": EMULATOR_BARS}
 
 
 def font(size: int) -> ImageFont.FreeTypeFont:
@@ -89,11 +91,13 @@ def banner() -> Image.Image:
     return picture
 
 
-def screenshot(caption: str, raw: Image.Image) -> Image.Image:
+def screenshot(caption: str, raw: Image.Image, raw_name: str) -> Image.Image:
     raw = raw.convert("RGB")
-    if raw.size not in BARS:
-        raise SystemExit(f"no measured status and navigation bar rows for a {raw.size} capture")
-    top, bottom = BARS[raw.size]
+    if raw_name not in BARS:
+        raise SystemExit(f"{raw_name}: measure its status and navigation bar rows and add them to BARS")
+    size, (top, bottom) = BARS[raw_name]
+    if raw.size != size:
+        raise SystemExit(f"{raw_name} is {raw.size}, but its rows in BARS were measured on {size}")
     capture = raw.crop((0, top, raw.width, raw.height - bottom))
 
     picture = Image.new("RGB", SHOT, NIGHT_BLUE)
@@ -133,7 +137,7 @@ def main() -> int:
         if not raw_path.exists():
             print(f"waiting for the capture {raw_path.relative_to(ROOT)}: {name} not made")
             continue
-        screenshot(caption, Image.open(raw_path)).save(STORE / name, optimize=True)
+        screenshot(caption, Image.open(raw_path), raw_name).save(STORE / name, optimize=True)
         print(f"made {name}")
     return 0
 

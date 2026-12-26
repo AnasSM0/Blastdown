@@ -33,8 +33,10 @@ FOREGROUND_SHARE = 2 / 3
 # How far outward the carried edge goes from sharp to fully blurred.
 SEAM_PX = 48
 BLUR_RADIUS = 28
-# The sign sits inside the adaptive icon's safe middle (66 of 108 units, 61%).
-SIGN_SHARE = 0.56
+# The sign sits wholly inside the adaptive icon's safe circle (66 of 108
+# units); at half the width the block's far corner reaches about 301 of the
+# circle's 313 pixels.
+SIGN_SHARE = 0.50
 NOTIFICATION_SIZE = 96
 NOTIFICATION_MARGIN = 6
 
@@ -102,7 +104,7 @@ def sign_alpha(box: int) -> Image.Image:
     draw.rounded_rectangle((u(47), u(21), u(61), u(30)), radius=u(2), fill=255)
 
     # The fuse: a quadratic curve from the cap up and to the right.
-    start, control, end = (54, 22), (56, 6), (78, 10)
+    start, control, end = (54, 22), (56, 8), (79, 13)
     points = []
     for step in range(41):
         t = step / 40
@@ -112,7 +114,7 @@ def sign_alpha(box: int) -> Image.Image:
     draw.line(points, fill=255, width=u(6.5), joint="curve")
 
     # The spark: a four-point star at the end of the fuse.
-    cx, cy, outer, waist = 85, 9, 11, 3.2
+    cx, cy, outer, waist = 83, 13, 9, 2.8
     star = []
     for k in range(8):
         radius = outer if k % 2 == 0 else waist
