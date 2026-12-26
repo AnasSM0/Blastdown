@@ -3099,3 +3099,51 @@ counts from before 2026-12-29 and from that date on measure different things and
 are not comparable: a chart of Daily stars across that date must be read as two
 series. The date holds only if the update reaches phones at least two days
 before it, so the test update must go out on or before 2026-12-27.
+
+## 2026-12-26 — Before-testing package, Part A: built and reviewed
+
+The owner approved the design ("Approve design") and the icon concept B. Part A
+(the game changes) was built by a separate Opus 5.5 session from
+`docs/superpowers/plans/2026-12-26-before-testing-part-a-game-changes.md`, on
+`feat/v2-before-testing-package` (`6a1b2ec..e77386c`). The builder's rulings
+and deferred minors are in
+`docs/superpowers/plans/2026-12-26-before-testing-part-a-build-ledger.md`.
+
+What is in it: no fuse in the first two hands of a player's very first run; the
+first Freeze and the first Defuse of a normal run are free, with the totals per
+run unchanged (3 and 2); Daily version 2 from 2026-12-29, in which placing every
+piece earns the first star; tutorial steps 2 and 4 played by hand; a run ending
+that keeps the board in view and replays in one tap, with NEW BEST only when the
+old best is beaten; a My Progress page; a fair-play page whose numbers are built
+from the rule constants; and CLUTCH! in the plain praise wording to match the
+animated one.
+
+Claude's review, before anything reached a phone:
+
+- Reran the whole suite, the type check and the lint on the final commit; all
+  clean (the counts are in the hand-over to the owner).
+- Read the rule and saved-data changes line by line. Dealing is told one new
+  thing, a yes or no for "first run", and nothing else about the player. The
+  only new saved field is that optional mark; no saved field changed meaning,
+  so a run saved by build 33 loads as before.
+- Nothing under `android/`, `app.config.ts`, `package.json` or the statistics
+  event list changed, so the part can go out as a test update.
+- Asked for and got two additions: two version 2 puzzles pinned by test, so
+  puzzles from 2026-12-29 cannot shift unnoticed, and the ledger kept in the
+  repository.
+
+Not checked by anyone on a phone before the hand-over: where the ending panel
+sits above Android's navigation bar, the tutorial's effects, and whether the
+calendar's marks show in the game's fonts. The owner is the first to see them.
+
+The star report (the game's own test player on the 60 puzzles from 2026-12-29;
+not a person): every piece placed on 60 of 60, so the first star is always
+reachable; star 2 (2,900) reached on 16 of 60 and star 3 (3,300) on 1 of 60;
+middle score 2,674. The owner's own full finishes scored 1,923 to 2,138. Stars
+2 and 3 look far; no change without the owner's yes.
+
+Left for later, from the builder's list: the pause button still works during
+the short beat before the ending panel; a finished version 2 try can name 2,600
+as its next target under the Daily's ending; the header can switch from NEW
+BEST to BEST at the end of a run that beat the best; if the profile cannot be
+read at launch, a long-time player's run can be treated as a first run.
