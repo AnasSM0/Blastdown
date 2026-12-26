@@ -390,6 +390,7 @@ describe("the harness is absent outside development", () => {
         onToggle={() => {}}
         onReplayTutorial={() => {}}
         onPrivacy={() => {}}
+        onFairPlay={() => {}}
         version={["Build 33"]}
         onBack={() => {}}
       />,
@@ -404,6 +405,7 @@ describe("the harness is absent outside development", () => {
         onToggle={() => {}}
         onReplayTutorial={() => {}}
         onPrivacy={() => {}}
+        onFairPlay={() => {}}
         version={["Build 33"]}
         onBack={() => {}}
         onEffectHarness={() => opened.push(1)}

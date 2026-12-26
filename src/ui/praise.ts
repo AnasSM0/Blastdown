@@ -55,7 +55,10 @@ export function resolvePraiseForTurn(
     return result(identity, 3, text, "goal");
   }
   if (defuses.length >= 2) {
-    return result(identity, saved ? 4 : 3, "DOUBLE DEFUSE", "multipleNaturalDefuses");
+    // A save at the last move outranks the pair, as the animated word does.
+    return saved
+      ? result(identity, 4, "CLUTCH!", "multipleNaturalDefuses")
+      : result(identity, 3, "DOUBLE DEFUSE", "multipleNaturalDefuses");
   }
   if (defuses.length === 1) {
     const remaining = defuses[0].remainingTurns;

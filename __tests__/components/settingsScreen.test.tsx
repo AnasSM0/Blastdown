@@ -63,6 +63,13 @@ describe("settings screen", () => {
     expect(mockPush).toHaveBeenCalledWith("/tutorial");
   });
 
+  it("opens the fair-play page from its row", async () => {
+    const { getByTestId } = await renderSettings();
+    expect(getByTestId("settings-fair-play")).toHaveTextContent(/FAIR PLAY/);
+    await fireEvent.press(getByTestId("settings-fair-play"));
+    expect(mockPush).toHaveBeenCalledWith("/fair-play");
+  });
+
   it("uses the shared reactor environment", async () => {
     const { getByTestId } = await renderSettings();
     expect(getByTestId("reactor-background")).toBeTruthy();

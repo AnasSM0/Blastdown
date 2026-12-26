@@ -13,6 +13,8 @@ type SettingsViewProps = {
   onToggle: (key: ToggleKey, value: boolean) => void;
   onReplayTutorial: () => void;
   onPrivacy: () => void;
+  /** Opens the fair-play page. */
+  onFairPlay: () => void;
   onBack: () => void;
   /** Opens the development-only effect delivery harness. Omitted from all
    * production builds so the row is structurally absent there. */
@@ -39,6 +41,7 @@ export function SettingsView({
   onToggle,
   onReplayTutorial,
   onPrivacy,
+  onFairPlay,
   onBack,
   onEffectHarness,
   reducedMotion,
@@ -147,6 +150,19 @@ export function SettingsView({
                 testID="settings-privacy-button"
               >
                 <Text style={styles.label}>PRIVACY &amp; AD CHOICES</Text>
+                <Text style={styles.chevron}>›</Text>
+              </PressableFeedback>
+              <View style={styles.divider} />
+              <PressableFeedback
+                style={styles.navRow}
+                reducedMotion={reducedMotion}
+                onPress={onFairPlay}
+                accessibilityRole="button"
+                accessibilityLabel="Fair play"
+                accessibilityHint="Opens how pieces are dealt"
+                testID="settings-fair-play"
+              >
+                <Text style={styles.label}>FAIR PLAY</Text>
                 <Text style={styles.chevron}>›</Text>
               </PressableFeedback>
               {__DEV__ && onEffectHarness ? (

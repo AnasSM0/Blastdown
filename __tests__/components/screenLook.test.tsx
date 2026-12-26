@@ -79,6 +79,7 @@ const SCREENS: [string, ReactElement][] = [
       onBack={noop}
       onReplayTutorial={noop}
       onPrivacy={noop}
+      onFairPlay={noop}
       version={["Build 33", "Updated 23 Dec 2026, 14:05", "emulator check 1"]}
       reducedMotion
     />,

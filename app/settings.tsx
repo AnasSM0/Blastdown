@@ -44,6 +44,7 @@ export default function SettingsScreen() {
         onToggle={handleToggle}
         onReplayTutorial={() => router.push("/tutorial")}
         onPrivacy={() => router.push("/privacy")}
+        onFairPlay={() => router.push("/fair-play")}
         // Undefined outside a development build, so the row is absent rather
         // than present and inert. The route itself renders nothing there too —
         // see `app/dev-effects.tsx`.

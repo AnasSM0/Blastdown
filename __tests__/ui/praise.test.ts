@@ -43,20 +43,26 @@ describe("semantic praise resolver", () => {
     });
   });
 
-  it.each([
-    [2, 3],
-    [1, 4],
-  ] as const)(
-    "uses DOUBLE DEFUSE for two defuses, the nearest at %i, in tier %i",
-    (remainingTurns, tier) => {
-      const events: GameEvent[] = [
-        ...lines(1),
-        { type: "pieceDefused", pieceId: "a", bonus: 50, remainingTurns: 3 },
-        { type: "pieceDefused", pieceId: "b", bonus: 50, remainingTurns },
-      ];
-      expect(resolvePraiseForTurn(events, identity)).toMatchObject({ tier, text: "DOUBLE DEFUSE" });
-    },
-  );
+  it("uses DOUBLE DEFUSE in tier 3 for two defuses with neither at its last move", () => {
+    const events: GameEvent[] = [
+      ...lines(1),
+      { type: "pieceDefused", pieceId: "a", bonus: 50, remainingTurns: 3 },
+      { type: "pieceDefused", pieceId: "b", bonus: 50, remainingTurns: 2 },
+    ];
+    expect(resolvePraiseForTurn(events, identity)).toMatchObject({
+      tier: 3,
+      text: "DOUBLE DEFUSE",
+    });
+  });
+
+  it("says CLUTCH! in tier 4 when one of two defuses was at its last move, as the animated word does", () => {
+    const events: GameEvent[] = [
+      ...lines(1),
+      { type: "pieceDefused", pieceId: "a", bonus: 50, remainingTurns: 3 },
+      { type: "pieceDefused", pieceId: "b", bonus: 50, remainingTurns: 1 },
+    ];
+    expect(resolvePraiseForTurn(events, identity)).toMatchObject({ tier: 4, text: "CLUTCH!" });
+  });
 
   it.each([
     [{ kind: "star", stars: 1 }, "1 STAR!"],
