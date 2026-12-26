@@ -150,7 +150,8 @@ const config: ExpoConfig = {
       "me.everything.badger.permission.BADGE_COUNT_WRITE",
     ],
     adaptiveIcon: {
-      backgroundColor: "#E6F4FE",
+      // The approved icon's corner colour, measured by scripts/make-icons.py.
+      backgroundColor: "#01094E",
       foregroundImage: "./assets/android-icon-foreground.png",
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png",
@@ -191,8 +192,10 @@ const config: ExpoConfig = {
       { backgroundColor: "#2B3BB5", image: "./assets/blocks/amber.png", imageWidth: 56 },
     ],
     ["react-native-google-mobile-ads", adMobPluginConfig],
-    // Local Daily reminders only; no push service is configured.
-    "expo-notifications",
+    // Local Daily reminders only; no push service is configured. The white
+    // reminder icon is drawn by scripts/make-icons.py; the colour is the game's
+    // amber (colors.accent in src/ui/theme.ts).
+    ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#FFC24B" }],
   ],
   extra: {
     appEnv: APP_ENV,
