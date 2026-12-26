@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { GameState } from "../domain/gameTypes";
 import type { GameEvent } from "../domain/events";
@@ -22,6 +22,9 @@ export type GameControllerOptions = {
   nextSeed?: () => string;
   /** Test seam: start from a crafted GameState instead of a fresh run. */
   initialState?: GameState;
+  /** Whether a new normal run is the player's very first. Read each time a new
+   *  run is created; the latest function passed is the one read. */
+  isFirstRun?: () => boolean;
 };
 
 /** Immutable identity captured when a drag begins. A hand id alone is not
@@ -72,6 +75,8 @@ export type GameController = {
   restart: () => void;
 };
 
+const notFirstRun = (): boolean => false;
+
 function defaultSeed(): string {
   return `run-${Date.now()}`;
 }
@@ -81,6 +86,10 @@ function defaultSeed(): string {
 export function useGameController(options: GameControllerOptions = {}): GameController {
   const nowRef = useRef(options.now ?? Date.now);
   const nextSeedRef = useRef(options.nextSeed ?? defaultSeed);
+  const isFirstRunRef = useRef(options.isFirstRun ?? notFirstRun);
+  useEffect(() => {
+    isFirstRunRef.current = options.isFirstRun ?? notFirstRun;
+  });
 
   const [state, setState] = useState<GameState>(
     () =>
@@ -88,6 +97,7 @@ export function useGameController(options: GameControllerOptions = {}): GameCont
       createInitialGameState(
         options.seed ?? (options.nextSeed ?? defaultSeed)(),
         (options.now ?? Date.now)(),
+        { firstRun: (options.isFirstRun ?? notFirstRun)() },
       ),
   );
   const [selectedHandId, setSelectedHandId] = useState<string | null>(null);
@@ -261,7 +271,9 @@ export function useGameController(options: GameControllerOptions = {}): GameCont
   }, []);
 
   const restart = useCallback(() => {
-    const nextState = createInitialGameState(nextSeedRef.current(), nowRef.current());
+    const nextState = createInitialGameState(nextSeedRef.current(), nowRef.current(), {
+      firstRun: isFirstRunRef.current(),
+    });
     sessionGenerationRef.current += 1;
     setSessionGeneration(sessionGenerationRef.current);
     stateRevisionRef.current = 0;

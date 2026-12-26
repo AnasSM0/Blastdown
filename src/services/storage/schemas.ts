@@ -297,7 +297,8 @@ function isValidRun(
   }
   if (
     !isIntegerInRange(value.placementsSinceClear, 0, COMBO_WINDOW - 1) ||
-    (value.startedOnClassicRules !== undefined && value.startedOnClassicRules !== true)
+    (value.startedOnClassicRules !== undefined && value.startedOnClassicRules !== true) ||
+    (value.firstRun !== undefined && value.firstRun !== true)
   ) {
     return false;
   }

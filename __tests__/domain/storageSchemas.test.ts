@@ -278,6 +278,18 @@ describe("parseActiveRun", () => {
     expect(saved({ rewardedFreezeUses: 4 })).toBeNull();
   });
 
+  it("keeps a first run's mark, rejects a damaged one, and opens a run saved without it", () => {
+    const envelope = validEnvelope();
+    const saved = (patch: object) =>
+      parseActiveRun(JSON.stringify({ ...envelope, state: { ...envelope.state, ...patch } }));
+    expect(saved({ firstRun: true })?.state.firstRun).toBe(true);
+    expect(saved({ firstRun: false })).toBeNull();
+    expect(saved({ firstRun: "yes" })).toBeNull();
+    // The build 33 shape has no mark at all.
+    expect("firstRun" in envelope.state).toBe(false);
+    expect(saved({})?.state.firstRun).toBeUndefined();
+  });
+
   it("migrates the supported v1 envelope deterministically and validates the result", () => {
     expect(ACTIVE_RUN_SCHEMA_VERSION).toBe(4);
     const current = validEnvelope();

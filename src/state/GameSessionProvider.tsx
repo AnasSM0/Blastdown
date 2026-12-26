@@ -66,8 +66,27 @@ export type GameSession = {
 const GameSessionContext = createContext<GameSession | null>(null);
 
 export function GameSessionProvider({ children }: { children: ReactNode }) {
-  const controller = useGameController();
-  const { updateProfile } = useProfile();
+  const { profile, loaded: profileLoaded, updateProfile } = useProfile();
+  // App-lifetime guard so a run settles once even if Results remounts or Back
+  // re-enters it. A new run has a new id and settles on its own. Also tells a
+  // first run apart: once any run has settled here, the next one is not first,
+  // even before the profile shows it.
+  const settledRunIdRef = useRef<string | null>(null);
+  // A player's very first run: the profile is known and no run has ever ended
+  // on this phone. An unloaded profile answers no. Read through refs, so the
+  // answer is current when a run is created in the middle of an event.
+  const firstRunKnownRef = useRef({ loaded: profileLoaded, totalRuns: profile.totalRuns });
+  useEffect(() => {
+    firstRunKnownRef.current = { loaded: profileLoaded, totalRuns: profile.totalRuns };
+  }, [profileLoaded, profile.totalRuns]);
+  const isFirstRun = useCallback(
+    () =>
+      firstRunKnownRef.current.loaded &&
+      firstRunKnownRef.current.totalRuns === 0 &&
+      settledRunIdRef.current === null,
+    [],
+  );
+  const controller = useGameController({ isFirstRun });
   const { track } = useAnalytics();
   const daily = useOptionalDaily();
 
@@ -93,9 +112,6 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
     holdNormalSlot,
   } = useGamePersistence(controller, { onFinishedRunFound: settleFoundRun });
 
-  // App-lifetime guard so a run settles once even if Results remounts or Back
-  // re-enters it. A new run has a new id and settles on its own.
-  const settledRunIdRef = useRef<string | null>(null);
   const sessionGenerationRef = useRef(0);
   const [sessionGeneration, setSessionGeneration] = useState(0);
 
@@ -135,6 +151,29 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
     }
   }, [runEnded, settleCurrentRun]);
 
+  // A run started before the profile loaded could not know whether it was the
+  // player's first. Once the profile is known, a first run that nothing has been
+  // placed in yet is made again with the mark. A run opened from a save is never
+  // made again, and this happens at most once.
+  const unknownFirstRunRef = useRef(false);
+  useEffect(() => {
+    if (!profileLoaded || !unknownFirstRunRef.current) {
+      return;
+    }
+    unknownFirstRunRef.current = false;
+    const state = controller.state;
+    if (
+      isFirstRun() &&
+      loaded === "normal" &&
+      hasActiveRun &&
+      state.daily === undefined &&
+      state.firstRun !== true &&
+      state.piecesPlaced === 0
+    ) {
+      controller.restart();
+    }
+  }, [controller, hasActiveRun, isFirstRun, loaded, profileLoaded]);
+
   // Begin a fresh run and log run_start once per start (Play / Play Again are
   // distinct, user-initiated starts, so each is its own event). A run that the
   // new one replaces still counts if anything was placed.
@@ -147,6 +186,7 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
     sessionGenerationRef.current = nextGeneration;
     setSessionGeneration(nextGeneration);
     startPersistedRun();
+    unknownFirstRunRef.current = !firstRunKnownRef.current.loaded;
     track({ name: "run_start" });
   }, [
     controller,

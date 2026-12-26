@@ -19,6 +19,10 @@ export const GENTLE_OPENING_HANDS = 2;
 
 export const GENTLE_HAND_CATEGORIES: readonly ShapeCategory[] = ["small", "medium"];
 
+/** In a player's very first run only, this many opening hands carry no fuse.
+ *  Dealing is told only whether a run is the first; nothing else about the player. */
+export const FIRST_RUN_FUSE_FREE_HANDS = 2;
+
 /** Fuse pieces per hand by the turn the hand starts on. Scanned for the
  *  highest minTurn <= turn, so keep entries sorted descending. */
 export const FUSE_RAMP: readonly {

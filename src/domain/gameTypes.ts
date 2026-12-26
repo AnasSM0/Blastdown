@@ -93,6 +93,9 @@ export type GameState = {
   /** Set only on a run migrated from the rules before V2, so its score settles
    *  into the classic best instead of the current one. */
   startedOnClassicRules?: true;
+  /** Present only on the player's very first run, fixed when it starts. Its
+   *  first hands carry no fuse (FIRST_RUN_FUSE_FREE_HANDS). */
+  firstRun?: true;
   /** Present only on a Daily try. Its hands come from the date's fixed deal
    *  and `rngState` is used only for explosion rubble. */
   daily?: DailyRun;

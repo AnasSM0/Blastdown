@@ -1,4 +1,5 @@
 import {
+  FIRST_RUN_FUSE_FREE_HANDS,
   FUSE_MIN_CELLS,
   FUSE_RAMP,
   GENTLE_HAND_CATEGORIES,
@@ -45,6 +46,9 @@ export type HandGenerationOptions = {
   /** Board the hand must fit. Read only to redraw a hand nothing in which fits;
    *  it must never be used to make a deal harder. */
   grid?: readonly (readonly GridCell[])[];
+  /** The player's very first run: its first FIRST_RUN_FUSE_FREE_HANDS hands
+   *  carry no fuse. The one thing dealing is ever told about the player. */
+  firstRun?: boolean;
 };
 
 export type DrawnPiece = { shape: ShapeDefinition; colorId: string };
@@ -136,7 +140,10 @@ export function generateHand(
     }
   }
 
-  const fuses = drawFuseSlots(drawn.nextState, drawn.pieces, turn);
+  const fuseFree = options.firstRun === true && refillIndex < FIRST_RUN_FUSE_FREE_HANDS;
+  const fuses = fuseFree
+    ? { slots: new Set<number>(), nextState: drawn.nextState }
+    : drawFuseSlots(drawn.nextState, drawn.pieces, turn);
   return {
     hand: drawn.pieces.map((piece, slot) => ({
       handId: `hand-${refillIndex}-${slot}`,

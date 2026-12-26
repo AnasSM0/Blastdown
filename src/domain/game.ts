@@ -31,9 +31,14 @@ export type TurnResult = {
   events: GameEvent[];
 };
 
-export function createInitialGameState(seed: string, now: number): GameState {
+export function createInitialGameState(
+  seed: string,
+  now: number,
+  options: { firstRun?: boolean } = {},
+): GameState {
+  const firstRun = options.firstRun === true;
   const rngState = createInitialRngState(seed);
-  const { hand, nextRngState } = generateHand(rngState, { refillIndex: 0, turn: 1 });
+  const { hand, nextRngState } = generateHand(rngState, { refillIndex: 0, turn: 1, firstRun });
 
   return {
     version: GAME_STATE_VERSION,
@@ -62,6 +67,7 @@ export function createInitialGameState(seed: string, now: number): GameState {
     status: "playing",
     startedAt: now,
     lastUpdatedAt: now,
+    ...(firstRun ? { firstRun: true as const } : {}),
   };
 }
 
@@ -295,6 +301,7 @@ export function placePiece(
       refillIndex: handRefills,
       turn: turnNumber + 1,
       grid,
+      firstRun: state.firstRun === true,
     });
     hand = refill.hand;
     rngState = refill.nextRngState;
@@ -466,6 +473,7 @@ export function applyRevive(state: GameState, now: number): TurnResult {
     categories: REVIVE_HAND_CATEGORIES,
     turn: state.turn + 1,
     grid,
+    firstRun: state.firstRun === true,
   });
 
   events.push({ type: "reviveApplied" });
