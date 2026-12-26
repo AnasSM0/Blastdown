@@ -95,6 +95,17 @@ screen, the app configuration, or anything in `android/`. Then:
 3. Run the build script `.local/tools/build-test-apk.ps1`, install the file by
    hand, and commit `scripts/test-update-build.json`, which the build rewrites.
 
+**A build must not reuse an older embedded update.** Gradle treats the embedded
+update it made for an earlier build
+(`android/app/build/generated/assets/createReleaseUpdatesResources/app.manifest`)
+as up to date, so a new build can carry the old build's update id and asset
+list. Installed over a phone that has taken a pushed update, such a build cannot
+launch its own update and starts in expo-updates' fallback: Settings then says
+"Updated" instead of "As installed, no update yet". Builds 34 and the first 35
+did this. The build script now deletes that folder (and the merged assets) before
+Gradle runs. After a build, check that the embedded update id in the APK's
+`assets/app.manifest` differs from the previous build's.
+
 `android/` is git-ignored and kept by hand, so its update settings are written
 there by hand too. A production build must be made from a fresh prebuild with
 the production environment, never from this folder: it is set up as a test build.
