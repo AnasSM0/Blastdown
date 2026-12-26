@@ -3043,3 +3043,45 @@ Carried forward, none of it blocking:
 
 The builder's scratch folder for this stage was removed; its ledger is kept at
 `docs/superpowers/plans/2026-12-25-v2-stage-3b-build-ledger.md`.
+
+## 2026-12-26 — Improvement review, and the before-testing package
+
+At the owner's request ("run a swarm and see what improvement, changes and
+additions can be made, compare to our competitors"), seven agents reviewed the
+game: four researchers (rival games, player reviews, an audit of this game, and
+store pages and first minutes), two designers and one sceptic. They read store
+pages, articles and reviews; nobody played a rival game, and reviews are
+anecdotes. Thirty ideas came back; the sceptic kept 22 with changes and dropped 8. Claude checked the claims about this game against the files.
+
+The strongest finding was that the game is not ready to be listed: the icon is
+the framework's sample picture, there are no store pictures, the store text
+predates the Daily Puzzle and Undo, and the hosting copy of the privacy text and
+the date on the in-game privacy screen were not updated in stage 3b (Claude's
+miss).
+
+The owner chose to plan the package Claude recommended before closed testing,
+and decided:
+
+- **First Daily star:** "Place all 33 pieces (Recommended)". Stars 2 and 3 stay
+  score targets.
+- **Freeze and Defuse in endless play:** "One free each per run (Recommended)".
+- **Small extras:** "Close-call praise,Gentler first run". The close-call praise
+  was then found to be in the game already ("CLUTCH!").
+- **Play account:** "Personal, made after Nov 2023", so Google's rule of 12
+  testers opted in for 14 days applies before a public release.
+- **Icon:** "B · Countdown cluster (Recommended)", from three concept pictures
+  drawn by Codex, which the owner allowed for concept and other pictures. A
+  final redraw still needs the owner's approval.
+
+The design is `docs/superpowers/specs/2026-12-26-before-testing-package-design.md`,
+on `feat/v2-before-testing-package`. A fresh reviewer read it against the code
+before it went to the owner; its corrections are in the design, the main one
+being that the fair-play text now describes normal runs and the Daily Puzzle
+apart and names the gentler first run as the one thing the draw knows about a
+player. Not built until the owner approves the design.
+
+Left for after testers, from their numbers: a level mode, a defused block that
+helps the player, daily goals, monthly marks. Left for the money stage: the
+rewarded continue, advertisements between runs, Remove Ads. Not addressed:
+crash reporting, a speed check on the weaker phones, and records that survive a
+reinstall.
