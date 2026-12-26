@@ -2,6 +2,10 @@
 
 Status: written 2026-12-26; waits for the owner's approval before it is pasted into Google Play.
 
+## App name
+
+**BlastDown**
+
 ## Short description
 
 ```text

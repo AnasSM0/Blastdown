@@ -3208,3 +3208,28 @@ was tried with the image tool the same day and rejected: the tool redrew the
 blocks. Only the approved drawing may ship, so every icon file and the store
 banner are made from the whole approved picture by scaling, padding and
 cropping. The launcher icon therefore has no separate moving front layer.
+
+## 2026-12-26 — Before-testing package, Part B stage 1: built and reviewed
+
+Stage 1 (text) was built by a separate Opus 5.5 session
+(`ffdeca2..d6695d7`); its rulings are in
+`docs/superpowers/plans/2026-12-26-before-testing-part-b-build-ledger.md`.
+
+- `docs/PRIVACY_POLICY.md` is the one privacy text. The public page is
+  produced from it by `scripts/build-privacy-page.cjs`, which stops on any
+  markdown it does not know; a test keeps the policy, the page and the in-game
+  date in step. The policy now names the lifetime totals, prints the contact
+  line the owner chose, and says the game is made for adults.
+- `docs/PLAYSTORE_LISTING.md` describes the game as it is now, and a test
+  holds Google's length limits and the Daily piece count.
+- `docs/PLAYSTORE_RELEASE_CHECKLIST.md` no longer calls the game ready and
+  lists what is open before closed testing.
+
+Claude's review: reran the suite, the type check, the lint and the page check
+on the final commit (all clean), read the policy changes, the store text and
+the checklist as committed, and confirmed that no game rule, saved field,
+statistics event, `android/` file or `app.config.ts` changed. The only change
+a player can see is the privacy screen's wording and date.
+
+The store text and the changed privacy text are not used anywhere until the
+owner approves them. The page is not hosted yet.
