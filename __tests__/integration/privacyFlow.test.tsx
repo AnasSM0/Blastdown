@@ -21,6 +21,7 @@ jest.mock("../../src/services/ads", () => ({
 }));
 
 import PrivacyScreen from "../../app/privacy";
+import { PRIVACY_EFFECTIVE_DATE } from "../../src/config/privacyPolicy";
 
 describe("privacy and consent surface", () => {
   beforeEach(() => {
@@ -37,6 +38,13 @@ describe("privacy and consent surface", () => {
     await fireEvent.press(result.getByTestId("privacy-options-button"));
     await waitFor(() => expect(mockShowPrivacyOptions).toHaveBeenCalledTimes(1));
     expect(result.getByText("Advertising privacy choices were updated.")).toBeTruthy();
+  });
+
+  it("shows the shared effective date and names the play totals", async () => {
+    const result = await render(<PrivacyScreen />);
+
+    expect(result.getByText(`Effective ${PRIVACY_EFFECTIVE_DATE}`)).toBeTruthy();
+    expect(result.getByText(/play totals/)).toBeTruthy();
   });
 
   it("returns through the router", async () => {

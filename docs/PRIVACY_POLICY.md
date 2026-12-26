@@ -2,10 +2,9 @@
 
 **Effective date:** December 26, 2026
 **App:** BlastDown (`com.blastdown.app`)
+**Developer:** Naxum Games
 
-This policy describes the production Android version of BlastDown. Replace the
-developer-contact placeholder and publish this policy at a stable public HTTPS
-URL before submitting the app to Google Play.
+This policy describes the Android version of BlastDown.
 
 ## Information stored on your device
 
@@ -13,7 +12,10 @@ BlastDown stores the following information locally in the app's private Android
 storage:
 
 - the active game, so it can be continued after pausing or closing the app;
-- best score and tutorial-completion status;
+- best score, tutorial-completion status and which first-use hints have been
+  shown;
+- lifetime totals for normal runs, such as runs played, pieces placed and
+  lines cleared;
 - Daily Puzzle results and the Daily streak;
 - sound, music, haptics, and reduced-motion settings;
 - your choices about the Daily reminder and about anonymous statistics; and
@@ -109,13 +111,9 @@ own stored data to what is needed for game continuity and preferences.
 
 ## Children and target audience
 
-BlastDown is not designed specifically for children and does not knowingly ask
-for names, contact details, or other direct personal information. The product
-owner must approve the final Google Play target-age groups before release. If
-the owner chooses any child-directed age group, the advertising configuration,
-Families-policy obligations, consent signals, store declarations, and this
-policy must be reviewed before publication. Do not represent BlastDown as
-child-directed until that review is complete.
+BlastDown is made for adults and is not directed at children. It does not
+knowingly ask anyone for a name, contact details or other direct personal
+information.
 
 ## Deletion and contact
 
@@ -127,9 +125,7 @@ person or a device, so a single player's statistics cannot be looked up or
 deleted afterwards; turning the switch off stops them and discards any that
 were still waiting on the device.
 
-Questions or privacy requests: **[OWNER ACTION REQUIRED: replace with the
-developer's monitored privacy email and postal/business identity, if legally
-required.]**
+Questions or privacy requests: **Naxum Games**,
+[info@naxumsol.com](mailto:info@naxumsol.com).
 
-Material changes to this policy will update its effective date. The published
-HTTPS copy and in-app disclosures must remain consistent with the shipped app.
+Material changes to this policy will update its effective date.

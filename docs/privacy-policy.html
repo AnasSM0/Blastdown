@@ -8,7 +8,6 @@
       content="Privacy Policy for BlastDown, a mobile puzzle game published by Naxum Games."
     />
     <title>BlastDown Privacy Policy</title>
-
     <style>
       :root {
         color-scheme: dark;
@@ -18,7 +17,6 @@
           BlinkMacSystemFont,
           "Segoe UI",
           sans-serif;
-
         background: #07141d;
         color: #e7f8ff;
       }
@@ -63,13 +61,6 @@
         margin-bottom: 32px;
       }
 
-      .summary {
-        padding: 16px 18px;
-        border: 1px solid rgba(94, 231, 255, 0.3);
-        border-radius: 12px;
-        background: rgba(12, 38, 54, 0.65);
-      }
-
       footer {
         margin-top: 48px;
         padding-top: 24px;
@@ -79,265 +70,178 @@
       }
     </style>
   </head>
-
   <body>
     <main>
       <h1>BlastDown Privacy Policy</h1>
 
       <p class="meta">
-        <strong>Effective date:</strong> September 15, 2026<br />
-        <strong>Last updated:</strong> September 16, 2026<br />
+        <strong>Effective date:</strong> December 26, 2026<br />
         <strong>App:</strong> BlastDown (<code>com.blastdown.app</code>)<br />
         <strong>Developer:</strong> Naxum Games
       </p>
 
-      <div class="summary">
-        <strong>Summary:</strong>
-        BlastDown does not require an account and does not operate its own server for storing player
-        profiles or gameplay data. Game progress and preferences are stored locally on your device.
-        BlastDown includes optional rewarded advertising provided by Google Mobile Ads, which may
-        process certain device, usage, advertising, and diagnostic information.
-      </div>
+      <p>This policy describes the Android version of BlastDown.</p>
 
-      <h2>1. Information stored on your device</h2>
+      <h2>Information stored on your device</h2>
 
       <p>
-        BlastDown stores information needed to provide and maintain your game experience in the
-        app's private Android storage. This may include:
+        BlastDown stores the following information locally in the app's private Android storage:
       </p>
 
       <ul>
-        <li>Your active game and board state</li>
-        <li>Your best score</li>
-        <li>Tutorial completion status</li>
-        <li>Sound and music preferences</li>
-        <li>Haptics preferences</li>
-        <li>Reduced-motion preferences</li>
+        <li>the active game, so it can be continued after pausing or closing the app;</li>
+        <li>best score, tutorial-completion status and which first-use hints have been shown;</li>
+        <li>
+          lifetime totals for normal runs, such as runs played, pieces placed and lines cleared;
+        </li>
+        <li>Daily Puzzle results and the Daily streak;</li>
+        <li>sound, music, haptics, and reduced-motion settings;</li>
+        <li>your choices about the Daily reminder and about anonymous statistics; and</li>
+        <li>
+          the date the game was first opened, used to count days for the anonymous statistics
+          described below.
+        </li>
       </ul>
 
       <p>
-        BlastDown does not currently provide user accounts, login functionality, cloud saves,
-        user-generated content, or a BlastDown-operated online backend.
+        BlastDown does not provide accounts, login, cloud save, user-generated content, or a
+        BlastDown-operated backend. Apart from the anonymous statistics described below, the local
+        information above is not uploaded by BlastDown. It remains until it is replaced by normal
+        use, the app's data is cleared, or the app is uninstalled.
+      </p>
+
+      <h2>Optional rewarded advertising</h2>
+
+      <p>
+        BlastDown offers optional rewarded advertisements for the Freeze, Defuse and Undo actions.
+        If you choose to restore a Daily streak, the game shows a rewarded advertisement from Google
+        AdMob, under the same terms as other advertisements in the game. Core gameplay works offline
+        and does not require an ad. Production ads use the Google Mobile Ads SDK and Google User
+        Messaging Platform (UMP).
       </p>
 
       <p>
-        This locally stored gameplay and preference data is not uploaded by BlastDown. It remains on
-        your device until it is replaced through normal app use, you clear the app's storage, or you
-        uninstall the app.
-      </p>
-
-      <h2>2. Optional rewarded advertising</h2>
-
-      <p>
-        BlastDown offers optional rewarded advertisements for certain gameplay features, including
-        Freeze and Defuse.
+        When an ad is requested, Google's SDK automatically collects and shares an IP address (which
+        may be used to estimate general location), product interactions such as app launches, taps
+        and video views, diagnostic/performance information, and device or account identifiers
+        including the Android advertising ID and app set ID where available. Google states that
+        these data are used for advertising, analytics, and fraud prevention and are encrypted in
+        transit using TLS. Ad availability, personalization, and identifier use depend on the
+        device, jurisdiction, Google settings, and consent choices.
       </p>
 
       <p>
-        Advertising is provided through <strong>Google Mobile Ads</strong>, and privacy/consent
-        choices may be managed using Google's <strong>User Messaging Platform (UMP)</strong>.
+        BlastDown asks UMP whether ads may be requested before initializing or loading an ad. If
+        consent cannot be resolved or ads are not eligible, the ad action is unavailable and
+        gameplay continues. BlastDown currently requests non-personalized/limited inventory from the
+        SDK even when an ad is eligible.
+      </p>
+
+      <h2>Daily Puzzle</h2>
+
+      <p>
+        To confirm today's date for the Daily Puzzle, the game asks a Google server for the current
+        time. This request contains no information about you or your play.
       </p>
 
       <p>
-        When Google Mobile Ads is used, Google's SDK may automatically collect or process
-        information such as:
+        If you turn on the Daily reminder, the game schedules a notification on your device. No
+        reminder data leaves your device.
+      </p>
+
+      <h2>Anonymous statistics</h2>
+
+      <p>
+        BlastDown sends anonymous usage statistics to PostHog, an analytics service that stores them
+        in the European Union. They are counts of what happens in the game: that the game was
+        opened, how many days after it was first opened and in which week that was, how long a
+        session lasted, how a run or a Daily Puzzle ended with its score and totals, how long a
+        Daily streak is, whether the tutorial was finished, whether an optional advertisement offer
+        was used, and which settings were changed. Each count carries the time it happened and the
+        game's build number. BlastDown does not send a name, an account, an advertising ID, a device
+        identifier, the device model, a location or any text you enter, and it does not give an
+        installation a number of its own. Your IP address reaches PostHog as part of the request, as
+        with any internet request; PostHog is set to discard it. The statistics are used only to
+        improve the game. You can turn them off at any time under Privacy &amp; Ad Choices.
+      </p>
+
+      <h2>Consent and privacy choices</h2>
+
+      <p>
+        Where required, Google's UMP displays the applicable consent message. UMP, not BlastDown
+        custom storage, is authoritative for the consent state. The in-app
+        <strong>Privacy &amp; Ad Choices</strong> screen can reopen Google's privacy-options form
+        when Google reports that it is required. Android advertising-ID controls are also available
+        in Android Settings.
+      </p>
+
+      <h2>Third-party services</h2>
+
+      <p>
+        Three services receive requests from this app: Google Mobile Ads, including UMP, for the
+        optional advertisements; PostHog, for the anonymous statistics above, sent by BlastDown's
+        own code and not by a PostHog SDK; and a Google server that answers the Daily Puzzle's time
+        check. BlastDown does not include a third-party analytics or crash-reporting SDK, and its
+        error-reporting seam is a no-op in production.
       </p>
 
       <ul>
-        <li>IP address, which may be used to estimate a user's general or approximate location</li>
+        <li><a href="https://posthog.com/privacy">PostHog Privacy Policy</a></li>
+        <li><a href="https://policies.google.com/privacy">Google Privacy Policy</a></li>
         <li>
-          App and advertising interactions, such as app launches, taps, ad impressions, and video
-          views
-        </li>
-        <li>Diagnostic, performance, and crash-related information associated with the ad SDK</li>
-        <li>
-          Device or advertising identifiers, including the Android Advertising ID or App Set ID when
-          available
-        </li>
-        <li>Information used for advertising measurement, analytics, and fraud prevention</li>
-      </ul>
-
-      <p>
-        Google controls how information processed through Google Mobile Ads is stored and retained
-        within Google's systems.
-      </p>
-
-      <p>
-        BlastDown does not receive or maintain a copy of Google's advertising profile about you.
-      </p>
-
-      <h2>3. Consent and advertising choices</h2>
-
-      <p>
-        Where required by applicable law, BlastDown uses Google's User Messaging Platform to request
-        and manage advertising consent.
-      </p>
-
-      <p>
-        BlastDown checks Google's consent status before eligible advertising services are
-        initialized or ads are requested.
-      </p>
-
-      <p>
-        If consent cannot be obtained, consent information cannot be resolved, or an advertisement
-        is otherwise unavailable, the rewarded-ad feature may be unavailable. This does not prevent
-        you from playing the core game.
-      </p>
-
-      <p>
-        Where Google's privacy-options form is required, it can be accessed through BlastDown's
-        Privacy &amp; Ad Choices interface.
-      </p>
-
-      <p>
-        You may also manage or reset your Android Advertising ID through your Android device
-        settings where supported.
-      </p>
-
-      <h2>4. Offline gameplay</h2>
-
-      <p>
-        BlastDown's core gameplay can be played without an internet connection. An internet
-        connection is required for optional advertising and related Google privacy services.
-      </p>
-
-      <h2>5. Third-party services</h2>
-
-      <p>
-        The primary production third-party service that may receive information from BlastDown is
-        Google Mobile Ads, including Google's User Messaging Platform.
-      </p>
-
-      <p>
-        BlastDown does not currently include a separate third-party analytics service or third-party
-        crash-reporting SDK.
-      </p>
-
-      <p>For more information about Google's privacy practices, see:</p>
-
-      <ul>
-        <li>
-          <a href="https://policies.google.com/privacy" rel="noopener noreferrer">
-            Google Privacy Policy
-          </a>
-        </li>
-
-        <li>
-          <a
-            href="https://policies.google.com/technologies/partner-sites"
-            rel="noopener noreferrer"
+          <a href="https://policies.google.com/technologies/partner-sites"
+            >How Google uses information from sites or apps that use its services</a
           >
-            How Google uses information from sites or apps that use its services
-          </a>
         </li>
-
         <li>
-          <a
-            href="https://developers.google.com/admob/android/privacy/play-data-disclosure"
-            rel="noopener noreferrer"
+          <a href="https://developers.google.com/admob/android/privacy/play-data-disclosure"
+            >Google Mobile Ads data disclosure</a
           >
-            Google Mobile Ads data disclosure
-          </a>
         </li>
       </ul>
 
-      <h2>6. Data sharing</h2>
-
-      <p>BlastDown does not sell your personal information.</p>
-
       <p>
-        Information processed through Google Mobile Ads may be shared with or processed by Google
-        and its advertising technology partners according to Google's policies, your consent
-        choices, applicable law, and the advertising configuration used for your region.
+        Google controls retention of information processed by its advertising systems. Refer to
+        Google's policy and account/activity controls for current details. BlastDown does not
+        receive or retain a copy of Google's advertising profile or consent record.
       </p>
 
-      <h2>7. Data security</h2>
+      <h2>Security</h2>
 
       <p>
-        BlastDown limits its own stored information to gameplay continuity and user preferences.
-        Local information is stored using Android's app-private storage mechanisms.
+        Local game data is kept in Android's app-private storage. Network traffic made by Google
+        Mobile Ads/UMP uses the SDK's encrypted transport, and the anonymous statistics and the time
+        check are sent over HTTPS. No method of local storage or network transmission is completely
+        secure, but BlastDown limits its own stored data to what is needed for game continuity and
+        preferences.
       </p>
 
+      <h2>Children and target audience</h2>
+
       <p>
-        Network communications handled by Google Mobile Ads and UMP use encrypted transport as
-        described by Google.
+        BlastDown is made for adults and is not directed at children. It does not knowingly ask
+        anyone for a name, contact details or other direct personal information.
       </p>
 
-      <p>
-        No method of electronic storage or network transmission can be guaranteed to be completely
-        secure, but reasonable technical safeguards are used to reduce risk.
-      </p>
-
-      <h2>8. Data retention and deletion</h2>
-
-      <p>BlastDown does not maintain user accounts or a server-side player database.</p>
-
-      <p>To delete information stored locally by BlastDown, you can:</p>
-
-      <ul>
-        <li>Clear BlastDown's app storage through Android Settings, or</li>
-        <li>Uninstall BlastDown from your device.</li>
-      </ul>
+      <h2>Deletion and contact</h2>
 
       <p>
-        Advertising and consent-related information processed by Google is governed by Google's own
-        retention and deletion practices.
-      </p>
-
-      <h2>9. Children's privacy</h2>
-
-      <p>
-        BlastDown is not specifically designed or directed toward young children and does not
-        knowingly request children to provide direct personal information such as a name, email
-        address, phone number, or account profile.
+        BlastDown has no account to delete. Players can remove BlastDown's local data by clearing
+        app storage or uninstalling the app. Advertising identifiers can be reset or deleted in
+        Android Settings; Google controls deletion requests for data it processes. The anonymous
+        statistics carry nothing that ties them to a person or a device, so a single player's
+        statistics cannot be looked up or deleted afterwards; turning the switch off stops them and
+        discards any that were still waiting on the device.
       </p>
 
       <p>
-        Advertising and privacy behavior may vary based on applicable law, region, age-related
-        settings, and Google Play or Google Mobile Ads requirements.
+        Questions or privacy requests: <strong>Naxum Games</strong>,
+        <a href="mailto:info@naxumsol.com">info@naxumsol.com</a>.
       </p>
 
-      <p>
-        If you believe a child has provided personal information to us directly, please contact us
-        at the address below so that we can review the matter.
-      </p>
+      <p>Material changes to this policy will update its effective date.</p>
 
-      <h2>10. International users</h2>
-
-      <p>
-        BlastDown may be made available to users in multiple countries. Privacy and advertising
-        requirements may differ by region. Where required, Google's consent tools are used before
-        eligible advertising services are made available.
-      </p>
-
-      <h2>11. Changes to this Privacy Policy</h2>
-
-      <p>
-        We may update this Privacy Policy when BlastDown's features, third-party services, legal
-        requirements, or privacy practices change.
-      </p>
-
-      <p>
-        When changes are made, the updated version will be posted at this page and the "Last
-        updated" date above will be revised.
-      </p>
-
-      <h2>12. Contact us</h2>
-
-      <p>
-        If you have questions, concerns, or privacy-related requests regarding BlastDown, contact:
-      </p>
-
-      <p>
-        <strong>Naxum Games</strong><br />
-        Email:
-        <a href="mailto:info@naxumsol.com">info@naxumsol.com</a>
-      </p>
-
-      <footer>
-        © 2026 Naxum Games. BlastDown and its associated content are provided subject to this
-        Privacy Policy.
-      </footer>
+      <footer>© 2026 Naxum Games.</footer>
     </main>
   </body>
 </html>

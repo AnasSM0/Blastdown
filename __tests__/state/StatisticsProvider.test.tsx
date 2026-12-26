@@ -185,7 +185,7 @@ describe("the privacy screen's text", () => {
   it.each([
     [
       "ON THIS DEVICE",
-      "BlastDown stores your active run, settings, tutorial status, best score, Daily Puzzle results and streak locally. BlastDown has no account system or cloud save.",
+      "BlastDown stores your active run, settings, tutorial status, best score, play totals, Daily Puzzle results and streak locally. BlastDown has no account system or cloud save.",
     ],
     [
       "REWARDED ADS",

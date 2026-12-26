@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PressableFeedback } from "../src/components/PressableFeedback";
 import { ReactorBackground } from "../src/components/ReactorBackground";
+import { PRIVACY_EFFECTIVE_DATE } from "../src/config/privacyPolicy";
 import { useEffectiveReducedMotion } from "../src/hooks/useEffectiveReducedMotion";
 import { useAdService, type PrivacyOptionsResult } from "../src/services/ads";
 import { useStatisticsChoice } from "../src/state/StatisticsProvider";
@@ -14,7 +15,7 @@ import { colors, radius, spacing, typography } from "../src/ui/theme";
 const PRIVACY_COPY = [
   [
     "ON THIS DEVICE",
-    "BlastDown stores your active run, settings, tutorial status, best score, Daily Puzzle results and streak locally. BlastDown has no account system or cloud save.",
+    "BlastDown stores your active run, settings, tutorial status, best score, play totals, Daily Puzzle results and streak locally. BlastDown has no account system or cloud save.",
   ],
   [
     "REWARDED ADS",
@@ -113,7 +114,7 @@ export default function PrivacyScreen() {
             <Text style={styles.choiceLabel}>AD PRIVACY CHOICES</Text>
           </PressableFeedback>
           {result ? <Text style={styles.result}>{RESULT_COPY[result]}</Text> : null}
-          <Text style={styles.footer}>Effective September 14, 2026</Text>
+          <Text style={styles.footer}>{`Effective ${PRIVACY_EFFECTIVE_DATE}`}</Text>
         </ScrollView>
       </SafeAreaView>
       <StatusBar style="light" />
