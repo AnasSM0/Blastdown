@@ -50,6 +50,29 @@ describe("the icon files", () => {
   });
 });
 
+const STORE_PICTURES: readonly [string, number, number][] = [
+  ["assets/store/feature-graphic.png", 1024, 500],
+  ["assets/store/screenshot-1-fuse.png", 1080, 1920],
+  ["assets/store/screenshot-2-clear.png", 1080, 1920],
+  ["assets/store/screenshot-3-daily.png", 1080, 1920],
+  ["assets/store/screenshot-4-progress.png", 1080, 1920],
+];
+
+describe("the store pictures", () => {
+  it("the feature banner and the 512 icon exist", () => {
+    expect(existsSync(join(ROOT, "assets/store/feature-graphic.png"))).toBe(true);
+    expect(existsSync(join(ROOT, "assets/store/icon-512.png"))).toBe(true);
+  });
+
+  it.each(STORE_PICTURES)(
+    "%s, where made, is %i x %i with no transparency",
+    (path, width, height) => {
+      if (!existsSync(join(ROOT, path))) return;
+      expect(pngHeader(path)).toEqual({ width, height, colourType: OPAQUE });
+    },
+  );
+});
+
 describe("the icon settings", () => {
   const config = readFileSync(join(ROOT, "app.config.ts"), "utf8");
 

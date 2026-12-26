@@ -3,24 +3,26 @@
 This checklist inventories repository assets only. It does not claim that a
 Play Console asset has been uploaded or approved.
 
-| Asset                  | Play requirement / recommendation                                      | Repository evidence                                                                                                                                       | Status                                                                                                                          |
-| ---------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Play icon              | 512×512 PNG, final production artwork                                  | `assets/icon.png` is 1024×1024 and is suitable source artwork, but no reviewed 512×512 Play export exists                                                 | **OWNER ACTION REQUIRED** — export/review a dedicated 512×512 icon and upload it                                                |
-| Feature graphic        | 1024×500 JPG or PNG, no alpha                                          | No final feature graphic exists under `assets/store/`                                                                                                     | **OWNER ACTION REQUIRED** — design, review, and upload                                                                          |
-| Phone screenshots      | At least two; current portrait gameplay and UI on a real/release build | No release screenshots exist under `assets/store/`. Reference/debug captures in `docs/` are not store-ready evidence                                      | **OWNER ACTION REQUIRED** — capture from the signed release on a representative Android phone; do not use mock or debug screens |
-| Launcher/adaptive icon | Android launcher icon and adaptive layers                              | `assets/icon.png`, `assets/adaptive-icon-background.png`, `assets/adaptive-icon-foreground.png`, and `assets/adaptive-icon-monochrome.png` are configured | **PASS** — inspect launcher rendering on physical light/dark launchers before rollout                                           |
-| Splash branding        | Branded production splash                                              | `assets/splash-icon.png` and configured background are present                                                                                            | **PASS** — inspect cold start on a physical phone before rollout                                                                |
+| Asset                                          | Play requirement / recommendation             | Repository file                                                                                                                                                                                          | Status                                                           |
+| ---------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Play icon                                      | 512×512 PNG, no alpha                         | `assets/store/icon-512.png`, scaled from the approved picture `assets/store/source/icon-approved.png` by `scripts/make-icons.py`                                                                         | Made, waits for the owner's approval                             |
+| Feature graphic                                | 1024×500 JPG or PNG, no alpha                 | `assets/store/feature-graphic.png`, made by `scripts/make-store-pictures.py`                                                                                                                             | Made, waits for the owner's approval                             |
+| Screenshot 1, "Clear the fuse before it blows" | 1080×1920 PNG, no alpha, real game capture    | `assets/store/screenshot-1-fuse.png`, from build 34 on the emulator                                                                                                                                      | Made, waits for the owner's approval                             |
+| Screenshot 2, "Big clears, big points"         | 1080×1920 PNG, no alpha, real game capture    | `assets/store/screenshot-2-clear.png`, from build 34 on the emulator                                                                                                                                     | Made, waits for the owner's approval                             |
+| Screenshot 3, "A new puzzle every day"         | 1080×1920 PNG, no alpha, real game capture    | `assets/store/screenshot-3-daily.png`, from the owner's Home capture                                                                                                                                     | Waiting for the owner's capture                                  |
+| Screenshot 4, "Watch your streak grow"         | 1080×1920 PNG, no alpha, real game capture    | `assets/store/screenshot-4-progress.png`, from the owner's My Progress capture                                                                                                                           | Waiting for the owner's capture                                  |
+| Launcher and adaptive icon                     | Android launcher icon and adaptive layers     | `assets/icon.png` (the approved picture unchanged), `assets/android-icon-foreground.png`, `assets/android-icon-background.png` and `assets/android-icon-monochrome.png`, made by `scripts/make-icons.py` | Made, waits for the owner's approval                             |
+| Reminder icon                                  | White sign on transparency for the status bar | `assets/notification-icon.png`, made by `scripts/make-icons.py`                                                                                                                                          | Made, waits for the owner's approval                             |
+| Splash branding                                | Branded production splash                     | `assets/splash-icon.png` and configured background are present                                                                                                                                           | **PASS** — inspect cold start on a physical phone before rollout |
 
-## Recommended screenshot sequence
+## Screenshots
 
-1. Home screen with **Play** and the visual identity clearly visible.
-2. Early gameplay showing shape placement and a readable 8×8 board.
-3. Countdown danger state showing the game's central twist.
-4. A row/column clear or multi-clear captured from the real release build.
-5. Explosion and rubble aftermath.
-6. Freeze and Defuse actions in a legitimate eligible state.
-7. Results screen with score and immediate replay.
-8. Settings/accessibility screen, including Reduced Motion and Privacy.
+Each screenshot is a real capture, cropped (no status bar or navigation bar),
+scaled and captioned by `scripts/make-store-pictures.py`; nothing in a capture
+is drawn or edited. The raw captures are kept in
+`qa-evidence/V2-BEFORE-TESTING/store/raw/`. The owner's captures for
+screenshots 3 and 4 go in `.local/tmp/store-raw/` as `home.png` and
+`progress.png`; running the script again then makes them.
 
 Use consistent portrait crops, avoid system notifications or personal data,
 and keep all claims faithful to what the uploaded AAB provides. The owner must
