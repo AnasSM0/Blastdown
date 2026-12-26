@@ -29,7 +29,7 @@ export type RewardedActionBarProps = {
   freeze: RewardedDockActionBase & {
     active: boolean;
     placementsRemaining: number;
-    /** A Daily's power-up: no advertisement, captioned FREE while usable. */
+    /** No advertisement (a Daily's, or a run's first use): captioned FREE while usable. */
     free?: boolean;
   };
   defuse: RewardedDockActionBase & {

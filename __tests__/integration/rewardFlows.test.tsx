@@ -6,6 +6,7 @@ import { createMockAdService } from "../../src/services/ads/MockAdService";
 import type { AdService } from "../../src/services/ads/types";
 import type { GameState, GridCell } from "../../src/domain/gameTypes";
 import { createNoOpAudioService, type AudioService } from "../../src/services/audio";
+import { createMemoryAnalyticsService, type AnalyticsService } from "../../src/services/analytics";
 
 const NOW = 1_752_800_000_000;
 
@@ -39,13 +40,25 @@ function runWithTimer(): GameState {
   };
 }
 
-function renderRun(adService: AdService, audioService?: AudioService) {
+/** The same run with its free Freeze and free Defuse already spent, so the
+ *  next use of each asks for an advertisement. */
+function paidRun(): GameState {
+  return { ...runWithTimer(), rewardedFreezeUses: 1, rewardedDefuseUses: 1 };
+}
+
+function renderRun(
+  adService: AdService,
+  audioService?: AudioService,
+  initialState: GameState = paidRun(),
+  analytics?: AnalyticsService,
+) {
   return render(
     <GameScreenContent
-      controllerOptions={{ seed: "reward-seed", now: () => NOW, initialState: runWithTimer() }}
+      controllerOptions={{ seed: "reward-seed", now: () => NOW, initialState }}
       boardSize={328}
       adService={adService}
       audioService={audioService}
+      analytics={analytics}
     />,
   );
 }
@@ -70,7 +83,7 @@ describe("freeze reward flow", () => {
   it("is over after one move, and can then be used again with one fewer left", async () => {
     const service = createMockAdService({ rewarded: { rewarded_freeze: "earned" } });
     const result = await renderRun(service);
-    expect(result.getByTestId("freeze-button-caption").props.children).toBe("3 LEFT");
+    expect(result.getByTestId("freeze-button-caption").props.children).toBe("2 LEFT");
 
     await fireEvent.press(result.getByTestId("freeze-button"));
     expect(result.getByText("FROZEN")).toBeTruthy();
@@ -79,7 +92,7 @@ describe("freeze reward flow", () => {
 
     await waitFor(() => expect(result.queryByText("FROZEN")).toBeNull(), { timeout: 2500 });
     await waitFor(
-      () => expect(result.getByTestId("freeze-button-caption").props.children).toBe("2 LEFT"),
+      () => expect(result.getByTestId("freeze-button-caption").props.children).toBe("1 LEFT"),
       { timeout: 2500 },
     );
     expect(result.getByTestId("freeze-button").props.accessibilityState?.disabled).toBe(false);
@@ -184,7 +197,7 @@ describe("dock transient reward feedback", () => {
     // The flash auto-clears back to the resting caption (flash is 1400ms; give
     // waitFor headroom past that and its 1000ms default).
     await waitFor(
-      () => expect(result.getByTestId("freeze-button-caption").props.children).toBe("3 LEFT"),
+      () => expect(result.getByTestId("freeze-button-caption").props.children).toBe("2 LEFT"),
       { timeout: 2500 },
     );
   });
@@ -217,7 +230,7 @@ describe("dock transient reward feedback", () => {
     expect(result.getByTestId("defuse-button-caption").props.children).toBe("AD FAILED");
 
     await waitFor(
-      () => expect(result.getByTestId("defuse-button-caption").props.children).toBe("2 LEFT"),
+      () => expect(result.getByTestId("defuse-button-caption").props.children).toBe("1 LEFT"),
       { timeout: 2500 },
     );
   });
@@ -230,7 +243,91 @@ describe("dock transient reward feedback", () => {
     await fireEvent.press(result.getByTestId("defuse-cancel-button"));
 
     // Cancelling the card never ran the ad, so no outcome flash appears.
-    expect(result.getByTestId("defuse-button-caption").props.children).toBe("2 LEFT");
+    expect(result.getByTestId("defuse-button-caption").props.children).toBe("1 LEFT");
     expect(service.shown).toEqual([]);
+  });
+});
+
+describe("the first Freeze and the first Defuse of a run are free", () => {
+  it("applies the first Freeze with no ad", async () => {
+    const service = createMockAdService({ rewarded: { rewarded_freeze: "earned" } });
+    const audio = createNoOpAudioService();
+    const result = await renderRun(service, audio, runWithTimer());
+    expect(result.getByTestId("freeze-button-caption").props.children).toBe("FREE");
+    expect(result.queryByTestId("freeze-button-reward")).toBeNull();
+
+    await fireEvent.press(result.getByTestId("freeze-button"));
+
+    expect(service.shown).toEqual([]);
+    expect(audio.cues.some(({ cue }) => cue === "freezeApplied")).toBe(true);
+    expect(result.getByTestId("freeze-moves-label")).toBeTruthy();
+  });
+
+  it("asks for an ad once the free Freeze is spent", async () => {
+    const service = createMockAdService({ rewarded: { rewarded_freeze: "earned" } });
+    const result = await renderRun(service, undefined, {
+      ...runWithTimer(),
+      rewardedFreezeUses: 1,
+    });
+    expect(result.getByTestId("freeze-button-caption").props.children).toBe("2 LEFT");
+    expect(result.getByTestId("freeze-button-reward")).toBeTruthy();
+
+    await fireEvent.press(result.getByTestId("freeze-button"));
+
+    await waitFor(() => expect(service.shown).toEqual(["rewarded_freeze"]));
+  });
+
+  it("applies the first Defuse with no ad, through its confirm step", async () => {
+    const service = createMockAdService({ rewarded: { rewarded_defuse: "earned" } });
+    const audio = createNoOpAudioService();
+    const result = await renderRun(service, audio, runWithTimer());
+    expect(result.getByTestId("defuse-button-caption").props.children).toBe("FREE");
+    expect(result.queryByTestId("defuse-button-reward")).toBeNull();
+
+    await fireEvent.press(result.getByTestId("defuse-button"));
+    expect(result.getByTestId("defuse-confirm-button")).toHaveTextContent("DEFUSE");
+    await fireEvent.press(result.getByTestId("defuse-confirm-button"));
+
+    expect(result.queryByTestId("defuse-confirm")).toBeNull();
+    expect(result.queryByTestId("highlight-0-0")).toBeNull();
+    expect(service.shown).toEqual([]);
+    expect(audio.cues.some(({ cue }) => cue === "defusePowerUpApplied")).toBe(true);
+  });
+
+  it("asks for an ad for the second Defuse", async () => {
+    const service = createMockAdService({ rewarded: { rewarded_defuse: "earned" } });
+    const result = await renderRun(service, undefined, {
+      ...runWithTimer(),
+      rewardedDefuseUses: 1,
+    });
+    expect(result.getByTestId("defuse-button-reward")).toBeTruthy();
+
+    await fireEvent.press(result.getByTestId("defuse-button"));
+    expect(result.getByTestId("defuse-confirm-button")).toHaveTextContent("WATCH & DEFUSE");
+    await fireEvent.press(result.getByTestId("defuse-confirm-button"));
+
+    await waitFor(() => expect(service.shown).toEqual(["rewarded_defuse"]));
+  });
+
+  it("sends no advertisement event for a free use", async () => {
+    const service = createMockAdService();
+    const analytics = createMemoryAnalyticsService();
+    const result = await renderRun(service, undefined, runWithTimer(), analytics);
+
+    await fireEvent.press(result.getByTestId("freeze-button"));
+    await fireEvent.press(result.getByTestId("tray-piece-h-spare"));
+    await fireEvent.press(result.getByTestId("cell-7-7"));
+    await fireEvent.press(result.getByTestId("defuse-button"));
+    await fireEvent.press(result.getByTestId("defuse-confirm-button"));
+
+    expect(service.shown).toEqual([]);
+    for (const name of [
+      "freeze_offer",
+      "freeze_result",
+      "defuse_offer",
+      "defuse_result",
+    ] as const) {
+      expect(analytics.count(name)).toBe(0);
+    }
   });
 });

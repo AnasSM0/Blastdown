@@ -278,6 +278,19 @@ describe("parseActiveRun", () => {
     expect(saved({ rewardedFreezeUses: 4 })).toBeNull();
   });
 
+  it("opens a run saved at the old limits of 3 Freezes and 2 Defuses, and no more", () => {
+    const envelope = validEnvelope();
+    const saved = (patch: object) =>
+      parseActiveRun(JSON.stringify({ ...envelope, state: { ...envelope.state, ...patch } }));
+    const atLimit = saved({ rewardedFreezeUses: 3, rewardedDefuseUses: 2 });
+    expect(atLimit?.state.rewardedFreezeUses).toBe(3);
+    expect(atLimit?.state.rewardedDefuseUses).toBe(2);
+    expect(saved({ rewardedFreezeUses: 4 })).toBeNull();
+    expect(saved({ rewardedDefuseUses: 3 })).toBeNull();
+    // One use saved means the free one is spent, not that one is still owed.
+    expect(saved({ rewardedFreezeUses: 1 })?.state.rewardedFreezeUses).toBe(1);
+  });
+
   it("keeps a first run's mark, rejects a damaged one, and opens a run saved without it", () => {
     const envelope = validEnvelope();
     const saved = (patch: object) =>

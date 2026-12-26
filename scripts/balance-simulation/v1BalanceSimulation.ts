@@ -1,10 +1,7 @@
 /// <reference types="node" />
 
-import {
-  MAX_REWARDED_DEFUSES_PER_RUN,
-  MAX_REWARDED_FREEZES_PER_RUN,
-} from "../../src/config/balance";
 import type { GameEvent } from "../../src/domain/events";
+import { defuseLimit, freezeLimit } from "../../src/domain/powerUpLimits";
 import {
   activateFreeze,
   applyRewardedDefuse,
@@ -736,7 +733,8 @@ if (require.main === module) {
   );
 }
 
+/** Uses per normal run, free and rewarded together. */
 export const POWER_UP_LIMITS = {
-  freeze: MAX_REWARDED_FREEZES_PER_RUN,
-  defuse: MAX_REWARDED_DEFUSES_PER_RUN,
+  freeze: freezeLimit({}),
+  defuse: defuseLimit({}),
 } as const;

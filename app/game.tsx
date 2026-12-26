@@ -33,6 +33,8 @@ import {
   getNextFuseCountdown,
   getRewardedDefuseTarget,
   getTimerBadgePlacements,
+  nextDefuseIsFree,
+  nextFreezeIsFree,
   nextUndoIsFree,
   powerUpBlockReason,
   powerUpsAreFree,
@@ -565,7 +567,8 @@ export function GameView({
     if (inputLocked || !canActivateFreeze(state)) {
       return;
     }
-    if (free) {
+    // A Daily's freeze, and the first of a normal run, are free: no ad.
+    if (free || nextFreezeIsFree(state)) {
       if (controller.activateFreeze()) {
         feedback.emit("freezeApplied");
       }
@@ -645,7 +648,8 @@ export function GameView({
     if (reward.pending) {
       return;
     }
-    if (free) {
+    // A Daily's defuse, and the first of a normal run, are free: no ad.
+    if (free || nextDefuseIsFree(state)) {
       const target = getRewardedDefuseTarget(state);
       const targetCells = target ? cellsOfPiece(state.grid, target.id) : [];
       if (controller.defuse()) {
@@ -939,8 +943,8 @@ export function GameView({
                 reason:
                   free && freezesLeft <= 0 ? "USED" : powerUpBlockReason(freezesLeft, hasFuse),
                 usesLeft: freezesLeft,
-                rewarded: !free,
-                free,
+                rewarded: !free && !nextFreezeIsFree(state),
+                free: free || nextFreezeIsFree(state),
                 phase: freezeOutcome.phase,
                 active: freezeActive,
                 placementsRemaining: state.freezeTurnsRemaining,
@@ -955,8 +959,8 @@ export function GameView({
                 reason:
                   free && defusesLeft <= 0 ? "USED" : powerUpBlockReason(defusesLeft, hasFuse),
                 usesLeft: defusesLeft,
-                rewarded: !free,
-                free,
+                rewarded: !free && !nextDefuseIsFree(state),
+                free: free || nextDefuseIsFree(state),
                 phase: defuseOutcome.phase,
                 selected: defuseConfirmOpen,
               }}
@@ -989,7 +993,7 @@ export function GameView({
             onConfirm={handleDefuseConfirm}
             onCancel={handleDefuseCancel}
             busy={reward.pending}
-            free={free}
+            free={free || nextDefuseIsFree(state)}
             reducedMotion={reducedMotion}
           />
         ) : null}

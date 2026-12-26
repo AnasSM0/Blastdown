@@ -178,7 +178,7 @@ describe("A Daily on the game screen", () => {
 });
 
 describe("A normal run on the game screen", () => {
-  it("keeps its power-up labels exactly as before", async () => {
+  it("shows its power-up labels, with the first Freeze and Defuse free", async () => {
     const fresh = await renderState(createInitialGameState("probe-seed", 1_000));
     expect(barText(fresh.view)).toEqual([
       "[freeze-button:Freeze fuses for one move, 3 left|Not available right now]",
@@ -197,20 +197,37 @@ describe("A normal run on the game screen", () => {
     await fresh.view.unmount();
     const fused = await renderState(advance(createInitialGameState("probe-seed", 1_000), withFuse));
     expect(barText(fused.view)).toEqual([
-      "[freeze-button:Freeze fuses for one move, 3 left|Watch a rewarded ad to use this]",
+      "[freeze-button:Freeze fuses for one move, 3 left|]",
       "❄",
       "FREEZE",
-      "3 LEFT",
-      "AD",
-      "[defuse-button:Defuse the lowest-timer piece, 2 left|Watch a rewarded ad to use this]",
+      "FREE",
+      "[defuse-button:Defuse the lowest-timer piece, 2 left|]",
       "⚡",
       "DEFUSE",
-      "2 LEFT",
-      "AD",
+      "FREE",
       "[undo-button:Undo the last move, free|]",
       "↶",
       "UNDO",
       "FREE",
+    ]);
+    await fused.view.unmount();
+    const fusedState = advance(createInitialGameState("probe-seed", 1_000), withFuse);
+    const spent = await renderState({
+      ...fusedState,
+      rewardedFreezeUses: 1,
+      rewardedDefuseUses: 1,
+    });
+    expect(barText(spent.view).slice(0, 10)).toEqual([
+      "[freeze-button:Freeze fuses for one move, 2 left|Watch a rewarded ad to use this]",
+      "❄",
+      "FREEZE",
+      "2 LEFT",
+      "AD",
+      "[defuse-button:Defuse the lowest-timer piece, 1 left|Watch a rewarded ad to use this]",
+      "⚡",
+      "DEFUSE",
+      "1 LEFT",
+      "AD",
     ]);
   });
 });

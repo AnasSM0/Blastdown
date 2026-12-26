@@ -22,8 +22,6 @@ import {
   HAND_CATEGORY_WEIGHTS,
   HAND_SIZE,
   LINE_CLEAR_SCORE,
-  MAX_REWARDED_DEFUSES_PER_RUN,
-  MAX_REWARDED_FREEZES_PER_RUN,
   MULTI_LINE_MULTIPLIERS,
   PIECE_COLOR_IDS,
   PLACEMENT_SCORE_PER_CELL,
@@ -31,6 +29,7 @@ import {
   REVIVE_TIMER_CAP,
   TIMED_COUNTDOWN_TIERS,
 } from "../../../src/config/balance";
+import { defuseLimit, freezeLimit } from "../../../src/domain/powerUpLimits";
 import { createInitialRngState, nextInt, nextRandom } from "../../../src/domain/seededRandom";
 import { SHAPE_CATALOG, type ShapeCategory } from "../../../src/domain/shapes";
 
@@ -791,7 +790,7 @@ export function canFreeze(state: SimState): boolean {
   return (
     !state.over &&
     state.freezeLeft === 0 &&
-    state.freezeUses < MAX_REWARDED_FREEZES_PER_RUN &&
+    state.freezeUses < freezeLimit({}) &&
     state.timerIds.length > 0
   );
 }
@@ -801,9 +800,7 @@ export function applyFreeze(state: SimState): SimState {
 }
 
 export function canDefuse(state: SimState): boolean {
-  return (
-    !state.over && state.defuseUses < MAX_REWARDED_DEFUSES_PER_RUN && state.timerIds.length > 0
-  );
+  return !state.over && state.defuseUses < defuseLimit({}) && state.timerIds.length > 0;
 }
 
 /** Rewarded Defuse: the live piece with the lowest fuse (earliest placed on a

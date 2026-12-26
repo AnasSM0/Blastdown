@@ -1,6 +1,13 @@
 import { COMBO_WINDOW } from "../config/balance";
 import { dailyVersionById } from "../config/daily";
-import { defuseLimit, freeUndoLimit, freezeLimit, undoLimit } from "./powerUpLimits";
+import {
+  defuseLimit,
+  freeDefuseLimit,
+  freeFreezeLimit,
+  freeUndoLimit,
+  freezeLimit,
+  undoLimit,
+} from "./powerUpLimits";
 import type { ActiveTimedPiece, GameState } from "./gameTypes";
 import type { CellPosition } from "./placement";
 import { applyPlacement, isValidPlacement } from "./placement";
@@ -214,6 +221,16 @@ export function undoBlockReason(state: GameState): string | null {
     return "NONE LEFT";
   }
   return canUndo(state) ? null : "NO MOVE";
+}
+
+/** True while the run's free freeze is unspent; later ones need a reward. */
+export function nextFreezeIsFree(state: GameState): boolean {
+  return state.rewardedFreezeUses < freeFreezeLimit(state);
+}
+
+/** True while the run's free defuse is unspent; later ones need a reward. */
+export function nextDefuseIsFree(state: GameState): boolean {
+  return state.rewardedDefuseUses < freeDefuseLimit(state);
 }
 
 /** True while the run's free undo is unspent; later ones need a reward. */

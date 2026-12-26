@@ -177,7 +177,8 @@ describe("reward instrumentation analytics", () => {
         controllerOptions={{
           seed: "reward-analytics",
           now: () => NOW,
-          initialState: runWithTimer(),
+          // The free Freeze is spent, so this one asks for an ad.
+          initialState: { ...runWithTimer(), rewardedFreezeUses: 1 },
         }}
         boardSize={328}
         adService={ads}

@@ -104,9 +104,17 @@ export const FREEZE_PLACEMENTS = 1;
  *  holding this many moves, and it finishes them as it started. */
 export const LONGEST_SAVED_FREEZE_PLACEMENTS = 2;
 
-export const MAX_REWARDED_FREEZES_PER_RUN = 3;
+/** Freezes a run gives for free, before any by reward (owner, 2026-12-26). */
+export const FREE_FREEZES_PER_RUN = 1;
 
-export const MAX_REWARDED_DEFUSES_PER_RUN = 2;
+/** Further freezes a run allows, each by rewarded ad. The total per run stays 3. */
+export const MAX_REWARDED_FREEZES_PER_RUN = 2;
+
+/** Defuses a run gives for free, before any by reward (owner, 2026-12-26). */
+export const FREE_DEFUSES_PER_RUN = 1;
+
+/** Further defuses a run allows, each by rewarded ad. The total per run stays 2. */
+export const MAX_REWARDED_DEFUSES_PER_RUN = 1;
 
 /** Undos a run gives for free, before any by reward (owner, 2026-12-20). */
 export const FREE_UNDOS_PER_RUN = 1;

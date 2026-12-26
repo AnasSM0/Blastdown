@@ -9,7 +9,7 @@ type DefuseConfirmCardProps = {
   onCancel: () => void;
   /** Disables both actions while the reward is in flight (no double-spend). */
   busy?: boolean;
-  /** A Daily's defuse is free: no advertisement is mentioned. */
+  /** A free defuse (a Daily's, or a run's first): no advertisement is mentioned. */
   free?: boolean;
   /** Effective reduced-motion for the appear transition + press feedback. */
   reducedMotion?: boolean;
