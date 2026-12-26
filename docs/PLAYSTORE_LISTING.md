@@ -1,58 +1,58 @@
 # BlastDown Google Play Listing
 
-## App name
-
-**BlastDown**
+Status: written 2026-12-26; waits for the owner's approval before it is pasted into Google Play.
 
 ## Short description
 
-**Place blocks, clear lines, and defuse countdown danger.**
-
-Character count: 59 (maximum 80).
+```text
+Place blocks, clear lines and defuse the countdown before it blows.
+```
 
 ## Full description
 
-BlastDown is a strategic block puzzle where every placement can change the
-board—and every countdown block raises the pressure.
+```text
+BlastDown is a block puzzle with a fuse. Fit shapes onto an 8×8 board, complete rows and columns to clear them, and keep the board open as your score climbs.
 
-Fit shapes onto an 8×8 grid and complete rows or columns to clear space. Plan
-ahead through each three-piece hand, build combos, and keep the board open as
-the score climbs.
+Some blocks carry a lit fuse and a number. Every move counts it down. Clear the block in time and it is defused. Let it reach zero and it blows, leaving rubble that you have to clear away.
 
-Countdown blocks add a dangerous twist. Clear their cells in time to defuse
-them naturally. Let a timer expire and the blast leaves rubble behind, turning
-your next move into a new puzzle.
+A NEW PUZZLE EVERY DAY
+The Daily Puzzle gives every player the same board and the same 33 pieces. Place them all, chase three stars and build your streak one day at a time. An optional daily reminder helps you keep it going.
 
-When the board gets tense, optional rewarded actions can help:
+HELP WHEN THE BOARD GETS TIGHT
+• Freeze stops every fuse for your next move.
+• Defuse makes the most urgent fuse safe.
+• Undo takes back your last move, even a blast.
+A normal run gives you one Freeze, one Defuse and one Undo without an advertisement; further uses are unlocked by an optional video advertisement. The Daily Puzzle gives you one of each, with no advertisement.
 
-- Freeze pauses active countdowns for a limited number of placements.
-- Defuse safely removes a live countdown threat.
+A FAIR DEAL
+The pieces you are dealt never depend on your score or on advertisements. The Fair Play page in the game says exactly how dealing works.
 
-Ads are always player-initiated, never interrupt the core loop, and are not
-required to play.
+ADVERTISEMENTS
+Advertisements never interrupt a run and are never required to play.
 
-Features:
+FEATURES
+• Endless runs on an 8×8 board
+• Fuse blocks, blasts and rubble
+• A Daily Puzzle with stars and a streak
+• My Progress: your streak, a calendar of your Daily results and your lifetime totals
+• Freeze, Defuse and Undo
+• A hands-on tutorial you can replay at any time
+• Pick up a run where you left it
+• Sound, music, vibration and reduced-motion settings
+• No account needed
 
-- Endless strategic block-puzzle play
-- Clear full rows and columns
-- Countdown threats, explosions, and rubble
-- Score, combos, and local best score
-- Continue an active run after closing the app
-- Fast, replayable sessions
-- Sound, music, haptics, and reduced-motion settings
-- A guided first-run tutorial you can replay anytime
-- Offline core gameplay; rewarded ads require a network connection
-
-Place carefully. Read the timer. Keep the grid alive—and see how long you can
-hold back the blast.
-
-Character count: comfortably below 4,000. No ranking claims, testimonials,
-promotional pricing, or keyword stuffing are included.
+Place carefully. Watch the number. Keep the board alive.
+```
 
 ## Category and tags
 
-- Recommended category: **Game → Puzzle**
-- Recommended tags, subject to the live Play Console catalog: **Block puzzle**,
-  **Strategy**, **Single player**, **Offline**
-- Content positioning: quick-session strategic puzzle for teens and adults;
-  final target-audience selection remains owner approval.
+Category: Game, Puzzle.
+
+Tags, subject to the live Play Console list: Block puzzle, Single player.
+
+Audience: adults.
+
+## Held back on purpose
+
+The word "Offline" and the Offline tag return only after the owner has played
+one run and one Daily Puzzle in aeroplane mode on a real phone (spec B3).
