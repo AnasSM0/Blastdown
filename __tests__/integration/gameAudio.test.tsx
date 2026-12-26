@@ -36,6 +36,7 @@ type Props = {
   combo: number;
   score: number;
   previousBest: number;
+  music?: boolean;
 };
 
 const BASE: Props = {
@@ -175,6 +176,32 @@ describe("game feedback lifecycle", () => {
     await act(async () => unmount());
     expect(audio.lifecycleCalls).toContain("stopAll");
     expect(audio.lifecycleCalls).toContain("release");
+  });
+
+  it("leaves the music alone when asked to play only the turn sounds", async () => {
+    const { handlers, restore } = captureAppStateHandlers();
+    try {
+      const audio = createNoOpAudioService();
+      const storage = createMemoryStorageService();
+      const quiet = { ...BASE, music: false };
+      const { result, rerender, unmount } = await renderHook((props: Props) => useHarness(props), {
+        wrapper: wrapper(audio, storage),
+        initialProps: quiet,
+      });
+      await waitFor(() => expect(result.current.settings.loaded).toBe(true));
+      await act(async () => rerender({ ...quiet, turn: 1, events: PLACEMENT }));
+      await act(async () => handlers.forEach((handler) => handler("background")));
+      await act(async () => handlers.forEach((handler) => handler("active")));
+      await act(async () => rerender({ ...quiet, turn: 1, events: PLACEMENT, paused: true }));
+      await act(async () => unmount());
+
+      expect(audio.cues.map((request) => request.cue)).toContain("validPlacement");
+      expect(audio.musicCalls).toEqual([]);
+      // Whatever plays next (the run it opens) keeps its music.
+      expect(audio.lifecycleCalls).not.toContain("stopAll");
+    } finally {
+      restore();
+    }
   });
 
   it("suspends on background and restores without allocating a new service", async () => {

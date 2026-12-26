@@ -35,6 +35,7 @@ export function useGameFeedback({
   previousBest,
   goal = null,
   cueDelay = AT_ONCE,
+  music = true,
 }: {
   sessionGeneration: number;
   turn: number;
@@ -47,14 +48,18 @@ export function useGameFeedback({
   goal?: GoalMoment | null;
   /** How long a cue waits for the picture it belongs to. */
   cueDelay?: (cue: SemanticFeedbackCue) => number;
+  /** False for a screen that plays only its turn sounds (the tutorial): the
+   *  music is never started, paused or stopped from here, so the screen opened
+   *  next keeps its own. */
+  music?: boolean;
 }) {
   const audio = useAudioService();
   const { emit, suspend, resume } = useFeedback();
   const { settings, loaded } = useSettings();
   const observedRef = useRef<ObservedTurn>({ sessionGeneration, turn });
-  const stateRef = useRef({ loaded, musicEnabled: settings.musicEnabled, paused, status });
+  const stateRef = useRef({ loaded, musicEnabled: settings.musicEnabled, paused, status, music });
   useEffect(() => {
-    stateRef.current = { loaded, musicEnabled: settings.musicEnabled, paused, status };
+    stateRef.current = { loaded, musicEnabled: settings.musicEnabled, paused, status, music };
   });
 
   // Cues still waiting for their picture. Leaving the run, pausing it or going
@@ -114,7 +119,7 @@ export function useGameFeedback({
   ]);
 
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || !music) return;
     if (!settings.musicEnabled) {
       safely(() => audio.stopMusic());
     } else if (paused || status === "gameOver") {
@@ -122,7 +127,7 @@ export function useGameFeedback({
     } else {
       safely(() => audio.startMusic());
     }
-  }, [audio, loaded, paused, settings.musicEnabled, status]);
+  }, [audio, loaded, music, paused, settings.musicEnabled, status]);
 
   const interrupt = useCallback(() => {
     dropWaiting();
@@ -132,6 +137,7 @@ export function useGameFeedback({
     resume();
     const current = stateRef.current;
     if (
+      current.music &&
       current.loaded &&
       current.musicEnabled &&
       !current.paused &&
@@ -155,9 +161,9 @@ export function useGameFeedback({
 
   useEffect(
     () => () => {
-      safely(() => audio.stopAll());
+      if (music) safely(() => audio.stopAll());
     },
-    [audio],
+    [audio, music],
   );
 
   return useMemo(() => ({ emit, interrupt, restore }), [emit, interrupt, restore]);

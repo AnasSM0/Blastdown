@@ -1,10 +1,10 @@
-import type { GridCell, HandPiece } from "../../domain/gameTypes";
+import type { GameState, GridCell, HandPiece } from "../../domain/gameTypes";
 import type { CellPosition } from "../../domain/placement";
 import type { TimerBadgePlacement } from "../../domain/selectors";
 
-/** A fixed, scripted tutorial step. The board is a crafted illustration (or an
- *  interactive placement for step 1). Steps 3 and 4 teach the V2 fuse rules; the
- *  other messages are the exact copy from BUILD_SPEC.md §9. */
+/** A fixed, scripted tutorial step. The board is a crafted illustration, or a
+ *  board the player plays one piece on (steps 1, 2 and 4). Steps 3 and 4 teach
+ *  the V2 fuse rules; the other messages are the exact copy from BUILD_SPEC.md §9. */
 export type TutorialStep = {
   id: number;
   message: string;
@@ -15,9 +15,14 @@ export type TutorialStep = {
   badges: TimerBadgePlacement[];
   /** Cells to highlight as the focus of this step (nothing else is emphasized). */
   highlightCells: CellPosition[];
-  /** When set, the player must place this hand onto the board to proceed
-   *  (the one "instructional placement"); otherwise the step is explanatory. */
+  /** When set, the player must place this hand onto the board to proceed (a
+   *  played step); otherwise the step is explanatory. */
   interactiveHand?: HandPiece[];
+  /** The fuses already on a played step's board, as the game keeps them. */
+  activeTimers?: GameState["activeTimers"];
+  /** The only cells a played step's piece may be dropped on (its origin).
+   *  Left out, anywhere it fits (step 1). A rule of the tutorial screen only. */
+  targetCells?: CellPosition[];
 };
 
 const SIZE = 8;
@@ -47,8 +52,7 @@ function step1(): TutorialStep {
   return {
     id: 1,
     message: "Drag a block onto the board.",
-    accessibilityHint:
-      "Select the piece in the tray, then tap an empty cell to place it. This is the only step that requires an action.",
+    accessibilityHint: "Select the piece in the tray, then tap an empty cell to place it.",
     grid: emptyGrid(),
     badges: [],
     highlightCells: [],
@@ -56,17 +60,20 @@ function step1(): TutorialStep {
   };
 }
 
-/** Step 2 — a row one cell from clearing. */
+/** Step 2 — played: a row one cell from clearing, and the block that fills it. */
 function step2(): TutorialStep {
   const grid = emptyGrid();
   fillRow(grid, 3, range(0, 6), "amber");
   return {
     id: 2,
     message: "Complete a row or column to clear it.",
-    accessibilityHint: "Row four is filled except the last cell. Filling it clears the whole row.",
+    accessibilityHint:
+      "Row four is filled except the last cell. Place the block in that cell to clear the whole row.",
     grid,
     badges: [],
     highlightCells: [{ row: 3, column: 7 }],
+    interactiveHand: [{ handId: "tut-2", shapeId: "single", colorId: "cyan", live: false }],
+    targetCells: [{ row: 3, column: 7 }],
   };
 }
 
@@ -98,7 +105,13 @@ function step3(): TutorialStep {
   };
 }
 
-/** Step 4 — a piece at one move whose numbered cell is in a nearly full row. */
+/** Moves left on step 4's fuse. Three, so clearing it earns the game's own
+ *  "DEFUSED": at one it would say "CLUTCH!", which is not the lesson. The game
+ *  defuses before it counts down, so the number shown is the number praised. */
+const STEP_4_FUSE = 3;
+
+/** Step 4 — played: a fuse piece whose numbered cell is in a nearly full row,
+ *  and the block that completes the row. */
 function step4(): TutorialStep {
   const grid = emptyGrid();
   fillRow(grid, 5, range(0, 5), "cyan");
@@ -109,17 +122,29 @@ function step4(): TutorialStep {
     id: 4,
     message: "Clear the numbered block before it reaches zero.",
     accessibilityHint:
-      "This piece has one move left. Completing the row of its numbered cell defuses the whole piece, and the rest of it stays as ordinary blocks.",
+      "This piece has three moves left. Place the block to complete the row of its numbered cell: that defuses the whole piece, and the rest of it stays as ordinary blocks.",
     grid,
     badges: [
       {
         pieceId: "tut-urgent",
         position: { row: 5, column: 6 },
-        remainingTurns: 1,
+        remainingTurns: STEP_4_FUSE,
         colorId: "amber",
       },
     ],
     highlightCells: [{ row: 5, column: 7 }],
+    interactiveHand: [{ handId: "tut-4", shapeId: "single", colorId: "cyan", live: false }],
+    activeTimers: {
+      "tut-urgent": {
+        id: "tut-urgent",
+        shapeId: "line3v",
+        remainingTurns: STEP_4_FUSE,
+        placedOnTurn: 0,
+        colorId: "amber",
+        core: { row: 5, column: 6 },
+      },
+    },
+    targetCells: [{ row: 5, column: 7 }],
   };
 }
 

@@ -12,6 +12,7 @@ import { RunConfirmationCard } from "../../src/components/modals/RunConfirmation
 import { ResultsView } from "../../src/components/ResultsScreen";
 import { SettingsView } from "../../src/components/SettingsScreen/SettingsView";
 import { TutorialView } from "../../src/components/Tutorial";
+import { tutorialWrapper } from "../fixtures/tutorialProviders";
 import { defaultSettings } from "../../src/services/storage/schemas";
 import { resolveTheme } from "../../src/ui/themes";
 
@@ -43,6 +44,8 @@ const home = (canContinue: boolean) => (
     reducedMotion
   />
 );
+
+const TutorialProviders = tutorialWrapper();
 
 const SCREENS: [string, ReactElement][] = [
   ["home", home(false)],
@@ -79,7 +82,12 @@ const SCREENS: [string, ReactElement][] = [
       reducedMotion
     />,
   ],
-  ["tutorial", <TutorialView key="tutorial" onComplete={noop} onSkip={noop} boardSize={328} />],
+  [
+    "tutorial",
+    <TutorialProviders key="tutorial">
+      <TutorialView onComplete={noop} onSkip={noop} boardSize={328} />
+    </TutorialProviders>,
+  ],
   [
     "pause",
     <PauseOverlay

@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { render, userEvent, waitFor } from "@testing-library/react-native";
 
 import { TutorialView } from "../../src/components/Tutorial";
+import { AudioServiceProvider } from "../../src/services/audio";
 import { StorageServiceProvider, createMemoryStorageService } from "../../src/services/storage";
 import { STORAGE_KEYS } from "../../src/services/storage/keys";
 import { defaultProfile } from "../../src/services/storage/schemas";
@@ -84,9 +85,11 @@ describe("tutorial completion persistence", () => {
     const result = await render(
       <StorageServiceProvider service={storage}>
         <SettingsProvider>
-          <ProfileProvider>
-            <TutorialHarness storage={storage} />
-          </ProfileProvider>
+          <AudioServiceProvider>
+            <ProfileProvider>
+              <TutorialHarness storage={storage} />
+            </ProfileProvider>
+          </AudioServiceProvider>
         </SettingsProvider>
       </StorageServiceProvider>,
     );
