@@ -86,8 +86,9 @@ export const STREAK_RESTORE_MAX_MISSED_DAYS = 2;
 /** Streak lengths that get a small celebration. */
 export const STREAK_MILESTONES = [7, 30, 100] as const;
 
-/** Daily results older than this many days before the newest are dropped. */
-export const DAILY_RESULT_KEEP_DAYS = 60;
+/** Daily results older than this many days before the newest are dropped. About
+ *  a year, so My Progress can show a year of Daily days. */
+export const DAILY_RESULT_KEEP_DAYS = 400;
 
 /** How far the phone's clock may run ahead of the time since it was switched
  *  on, between two readings, before the date is in doubt. */

@@ -40,6 +40,7 @@ const home = (canContinue: boolean) => (
     onContinue={noop}
     onSettings={noop}
     onHowToPlay={noop}
+    onProgress={noop}
     onPrivacy={noop}
     reducedMotion
   />

@@ -105,6 +105,7 @@ describe("classic best on Home", () => {
       onContinue={jest.fn()}
       onSettings={jest.fn()}
       onHowToPlay={jest.fn()}
+      onProgress={jest.fn()}
       onPrivacy={jest.fn()}
     />
   );

@@ -129,6 +129,7 @@ export default function HomeScreen() {
         onContinue={handleContinue}
         onSettings={() => router.push("/settings")}
         onHowToPlay={() => router.push("/tutorial")}
+        onProgress={() => router.push("/progress")}
         onPrivacy={() => router.push("/privacy")}
         reducedMotion={reducedMotion}
         primaryOutlined={daily !== null && dailyCardIsPrimary(daily.status)}

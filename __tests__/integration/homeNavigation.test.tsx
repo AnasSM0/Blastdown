@@ -102,6 +102,14 @@ describe("Home route wiring", () => {
     expect(mockPush).toHaveBeenCalledWith("/privacy");
   });
 
+  it("opens My Progress from the Home PROGRESS button", async () => {
+    const result = await renderHome();
+
+    await fireEvent.press(result.getByTestId("home-progress"));
+
+    expect(mockPush).toHaveBeenCalledWith("/progress");
+  });
+
   it("makes Continue primary and keeps the exact saved session when it is used", async () => {
     const { storage, saved } = await storageWithSavedRun();
     const result = await renderHome(storage);

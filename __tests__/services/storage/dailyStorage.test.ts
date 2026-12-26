@@ -86,23 +86,25 @@ describe("the saved Daily record", () => {
     expect(parseDaily(JSON.stringify({ ...record(), reminder: "maybe" })).reminder).toBe("unasked");
   });
 
-  it("drops results more than 60 days before the newest when it writes", async () => {
+  it("drops results more than 400 days before the newest when it writes", async () => {
     const storage = createMemoryStorageService();
     const result = { score: 1, stars: 0 as const, finished: true, allPlaced: true };
     await saveDaily(
       storage,
       record({
         results: {
+          // 401 days before the newest: dropped.
+          "2025-11-16": result,
+          // 400 days before the newest: kept.
+          "2025-11-17": result,
           "2026-10-01": result,
-          "2026-10-23": result,
-          "2026-10-24": result,
           "2026-12-22": result,
         },
       }),
     );
     expect(Object.keys((await loadDaily(storage)).results).sort()).toEqual([
-      "2026-10-23",
-      "2026-10-24",
+      "2025-11-17",
+      "2026-10-01",
       "2026-12-22",
     ]);
   });

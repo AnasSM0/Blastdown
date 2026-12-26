@@ -19,6 +19,7 @@ function viewProps(overrides: Partial<ComponentProps<typeof HomeScreenView>> = {
     onContinue: jest.fn(),
     onSettings: jest.fn(),
     onHowToPlay: jest.fn(),
+    onProgress: jest.fn(),
     onPrivacy: jest.fn(),
     ...overrides,
   };

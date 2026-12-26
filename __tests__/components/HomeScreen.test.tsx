@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { fireEvent, render } from "@testing-library/react-native";
+import { fireEvent, render, within } from "@testing-library/react-native";
 import { StyleSheet, type ViewStyle } from "react-native";
 
 import { HomeScreenView } from "../../src/components/HomeScreen";
@@ -12,6 +12,7 @@ function viewProps(overrides: Partial<ComponentProps<typeof HomeScreenView>> = {
     onContinue: jest.fn(),
     onSettings: jest.fn(),
     onHowToPlay: jest.fn(),
+    onProgress: jest.fn(),
     onPrivacy: jest.fn(),
     ...overrides,
   };
@@ -47,14 +48,25 @@ describe("HomeScreenView", () => {
     expect(onContinue).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps PROGRESS with the secondary buttons, below PLAY", async () => {
+    const result = await render(<HomeScreenView {...viewProps()} />);
+    const footer = result.getByTestId("home-footer");
+    expect(within(footer).getByTestId("home-progress")).toHaveTextContent("PROGRESS");
+    expect(
+      within(result.getByTestId("home-primary-action")).queryByTestId("home-progress"),
+    ).toBeNull();
+  });
+
   it("fires each V1 menu action", async () => {
     const props = viewProps();
     const result = await render(<HomeScreenView {...props} />);
     await fireEvent.press(result.getByTestId("play-button"));
     await fireEvent.press(result.getByTestId("settings-button"));
     await fireEvent.press(result.getByTestId("how-to-play-button"));
+    await fireEvent.press(result.getByTestId("home-progress"));
     await fireEvent.press(result.getByTestId("privacy-link"));
     expect(props.onPlay).toHaveBeenCalledTimes(1);
+    expect(props.onProgress).toHaveBeenCalledTimes(1);
     expect(props.onSettings).toHaveBeenCalledTimes(1);
     expect(props.onHowToPlay).toHaveBeenCalledTimes(1);
     expect(props.onPrivacy).toHaveBeenCalledTimes(1);

@@ -22,6 +22,8 @@ type HomeScreenViewProps = {
   onContinue: () => void;
   onSettings: () => void;
   onHowToPlay: () => void;
+  /** Opens My Progress. */
+  onProgress: () => void;
   onPrivacy: () => void;
   /** Effective reduced-motion (OS + persisted override), threaded from the route
    *  so the buttons' press feedback honors the in-app Settings toggle. Read from
@@ -51,6 +53,7 @@ export function HomeScreenView({
   onContinue,
   onSettings,
   onHowToPlay,
+  onProgress,
   onPrivacy,
   reducedMotion,
   dailyCard,
@@ -225,6 +228,16 @@ export function HomeScreenView({
               testID="how-to-play-button"
             >
               <Text style={[styles.menuLabel, { color: theme.onSurfaceVariant }]}>HOW TO PLAY</Text>
+            </PressableFeedback>
+            <PressableFeedback
+              reducedMotion={reducedMotion}
+              style={styles.howToButton}
+              onPress={onProgress}
+              accessibilityRole="button"
+              accessibilityLabel="My progress"
+              testID="home-progress"
+            >
+              <Text style={[styles.menuLabel, { color: theme.onSurfaceVariant }]}>PROGRESS</Text>
             </PressableFeedback>
             <PressableFeedback
               reducedMotion={reducedMotion}
