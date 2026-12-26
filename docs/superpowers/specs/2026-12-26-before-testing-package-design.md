@@ -1,6 +1,6 @@
 # Before-testing package: design
 
-Status: draft for the owner's approval, 2026-12-26.
+Status: approved by the owner on 2026-12-26 ("Approve design"). Not built yet.
 
 ## Why
 
