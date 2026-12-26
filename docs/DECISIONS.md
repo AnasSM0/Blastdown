@@ -3147,3 +3147,41 @@ the short beat before the ending panel; a finished version 2 try can name 2,600
 as its next target under the Daily's ending; the header can switch from NEW
 BEST to BEST at the end of a run that beat the best; if the profile cannot be
 read at launch, a long-time player's run can be treated as a first run.
+
+## 2026-12-26 — Before-testing package, Part A: accepted by the owner
+
+The owner played Part A on their phone through the test update (build 33,
+commit `445ee83`) and answered "Feels right". Part A is accepted. Part B (icon
+files, store pictures, store and privacy text, release checklist) is next; the
+final icon picture still waits for the owner's approval.
+
+## 2026-12-26 — Before-testing package, Part B: the owner's answers, and the plan
+
+Asked on 2026-12-26, the owner answered:
+
+- **Icon picture: not approved.** "looks too basic, make it more detailed and
+  nicer". Asked what was basic, the owner picked all four: the blocks look
+  plain, too few things in it, no action or energy, the background is empty.
+  Direction chosen: a richer candy render of the same countdown cluster, on
+  night blue with depth, keeping the white 3. New variants are drawn for the
+  owner to compare; nothing goes into the game until one is approved.
+- **Contact line in the privacy policy:** the address the earlier privacy page
+  already shows, with the developer name that page gives.
+- **Hosting of the privacy page:** GitHub Pages. It is set up only after the
+  owner has seen the final page and said yes.
+- **Store screenshots:** mixed. The two gameplay pictures are captured from
+  the test build on this PC; Home and My Progress come from the owner's own
+  phone, whose real streak and totals a test phone does not have.
+
+Part B is planned in
+`docs/superpowers/plans/2026-12-26-before-testing-part-b-release-materials.md`,
+in two stages: text first (the privacy copies kept in step, store text,
+release checklist), then the icon files, build 34 and the store pictures once
+an icon is approved.
+
+Claude's calls in that plan, for the owner to overrule: the privacy policy's
+section on children now states the audience the owner chose in discovery
+(adults) instead of instructions to the developer; the word "Offline" is left
+out of the store text until a run and a Daily Puzzle have been played in
+aeroplane mode on a real phone; the store text says advertisements "never
+interrupt a run", which stays true through the money stage.

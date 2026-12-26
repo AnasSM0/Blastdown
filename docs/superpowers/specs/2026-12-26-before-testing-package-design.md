@@ -1,6 +1,8 @@
 # Before-testing package: design
 
-Status: approved by the owner on 2026-12-26 ("Approve design"). Not built yet.
+Status: approved by the owner on 2026-12-26 ("Approve design"). Part A built,
+reviewed and accepted by the owner after play on 2026-12-26 ("Feels right").
+Part B not built yet.
 
 ## Why
 
