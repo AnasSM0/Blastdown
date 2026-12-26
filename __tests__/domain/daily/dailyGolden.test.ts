@@ -259,6 +259,109 @@ const GOLDEN: Record<string, { candidate: number; board: string[]; pieces: strin
   },
 };
 
+/**
+ * The exact puzzles of two dates under Daily version 2, from its first day.
+ * The same rule holds: never update these; add a later version instead.
+ */
+const GOLDEN_V2: Record<string, { candidate: number; board: string[]; pieces: string[] }> = {
+  "2026-12-29": {
+    candidate: 0,
+    board: [
+      ".c....c.",
+      "c.c..c.c",
+      "...cc...",
+      "........",
+      "k......k",
+      "........",
+      "c......c",
+      "........",
+    ],
+    pieces: [
+      "line3v:cyan:false",
+      "square2x2:green:false",
+      "line3h:amber:true",
+      "tShape:amber:false",
+      "line3v:pink:true",
+      "lLarge:purple:true",
+      "line4v:pink:true",
+      "square2x2:green:false",
+      "lSmall:cyan:false",
+      "lSmallMirrored:pink:true",
+      "line2v:pink:false",
+      "tShape:green:true",
+      "line4h:cyan:false",
+      "line2h:pink:false",
+      "lLarge:cyan:true",
+      "lSmallMirrored:green:true",
+      "lSmall:cyan:false",
+      "line4v:cyan:false",
+      "square2x2:pink:true",
+      "lLarge:pink:false",
+      "single:pink:false",
+      "line3h:amber:true",
+      "line3v:amber:false",
+      "lLarge:pink:false",
+      "lSmall:purple:false",
+      "line2h:cyan:false",
+      "line3v:cyan:true",
+      "line3h:green:false",
+      "lSmallMirrored:pink:true",
+      "square2x2:purple:false",
+      "lSmallMirrored:amber:true",
+      "tShape:pink:true",
+      "lLarge:cyan:false",
+    ],
+  },
+  "2027-01-15": {
+    candidate: 0,
+    board: [
+      "k.....gg",
+      "k.......",
+      "......kk",
+      "........",
+      "........",
+      ".k..u.k.",
+      ".kk.u.k.",
+      "....u.kk",
+    ],
+    pieces: [
+      "line3v:pink:true",
+      "square2x2:amber:false",
+      "line4v:purple:false",
+      "line3v:amber:true",
+      "square2x2:green:false",
+      "lLarge:amber:true",
+      "lSmallMirrored:amber:true",
+      "lSmall:cyan:false",
+      "line2h:pink:false",
+      "line2v:cyan:false",
+      "square2x2:amber:true",
+      "lSmallMirrored:pink:true",
+      "tShape:purple:false",
+      "line4h:amber:true",
+      "square2x2:pink:false",
+      "lSmallMirrored:green:false",
+      "single:purple:false",
+      "lLarge:pink:true",
+      "line2v:purple:false",
+      "line4v:purple:true",
+      "line2h:green:false",
+      "lSmallMirrored:amber:true",
+      "square2x2:purple:true",
+      "line2h:purple:false",
+      "line4v:pink:false",
+      "line3v:amber:false",
+      "lLarge:purple:true",
+      "line3h:amber:false",
+      "lSmallMirrored:purple:false",
+      "line3v:cyan:true",
+      "line3v:pink:true",
+      "square2x2:purple:false",
+      "line3h:cyan:false",
+    ],
+  },
+};
+
 function pinned(puzzle: DailyPuzzle) {
   return {
     candidate: puzzle.candidate,
@@ -283,4 +386,14 @@ describe("Daily version 1 puzzles never change", () => {
       expect(pinned(dailyPuzzleFor(date))).toEqual(GOLDEN[date]);
     },
   );
+});
+
+/** Versions 1 and 2, as the game uses them until any later version. */
+const UP_TO_VERSION_TWO = DAILY_VERSIONS.slice(0, 2);
+
+describe("Daily version 2 puzzles never change", () => {
+  it.each(Object.keys(GOLDEN_V2))("%s", (date) => {
+    expect(date >= DAILY_VERSIONS[1].fromDate).toBe(true);
+    expect(pinned(dailyPuzzleFor(date, UP_TO_VERSION_TWO))).toEqual(GOLDEN_V2[date]);
+  });
 });
