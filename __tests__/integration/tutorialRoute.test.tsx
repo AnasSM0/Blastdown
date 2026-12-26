@@ -116,6 +116,25 @@ describe("the tutorial's last button", () => {
     await waitFor(async () => expect((await savedProfile(storage))?.tutorialCompleted).toBe(true));
   });
 
+  it("starts one run however fast PLAY is pressed twice", async () => {
+    const { analytics, screen } = openTutorial(false);
+    const result = await screen;
+    await walkToLastStep(result);
+    await waitFor(() =>
+      expect(result.getByTestId("tutorial-next-button")).toHaveTextContent("PLAY"),
+    );
+
+    await act(async () => {
+      fireEvent.press(result.getByTestId("tutorial-next-button"));
+      fireEvent.press(result.getByTestId("tutorial-next-button"));
+    });
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/game"));
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(count(analytics, "tutorial_complete")).toBe(1);
+    expect(count(analytics, "run_start")).toBe(1);
+  });
+
   it("reads DONE when opened again later, and ends as it always has", async () => {
     const { analytics, screen } = openTutorial(true);
     const result = await screen;

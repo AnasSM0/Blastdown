@@ -1087,7 +1087,6 @@ export function GameView({
           <RunEndPanel
             score={state.score}
             previousBest={previousBest ?? best}
-            classic={state.startedOnClassicRules === true}
             onPlayAgain={handlePlayAgain}
             onResults={handleEndRun}
             disabled={reward.pending}

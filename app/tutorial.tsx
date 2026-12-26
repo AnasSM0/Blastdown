@@ -31,6 +31,9 @@ export default function TutorialScreen() {
 
   // Latest step viewed, so a skip logs which step it happened on.
   const currentStepRef = useRef(1);
+  // The last button acts once: a second tap before the screen leaves would
+  // start a second run (PLAY) and count the tutorial twice.
+  const completedRef = useRef(false);
 
   useEffect(() => {
     track({ name: "tutorial_start" });
@@ -48,6 +51,10 @@ export default function TutorialScreen() {
   }, [router, updateProfile]);
 
   const handleComplete = useCallback(() => {
+    if (completedRef.current) {
+      return;
+    }
+    completedRef.current = true;
     track({ name: "tutorial_complete" });
     if (startsFirstRun && loadedRun === "normal") {
       void updateProfile((current) =>

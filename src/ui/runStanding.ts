@@ -1,5 +1,18 @@
 import { STAR_SCORES } from "../config/balance";
 
+/** The ending panel's line (spec A1): NEW BEST! when the best it started
+ *  against is beaten, otherwise how far short of that best it fell; nothing
+ *  for a score that only equals it, or with no best to fall short of. */
+export function panelStanding(score: number, previousBest: number): string {
+  if (score > 0 && score > previousBest) {
+    return "NEW BEST!";
+  }
+  if (previousBest > score) {
+    return `${(previousBest - score).toLocaleString("en-US")} short of your best`;
+  }
+  return "";
+}
+
 /** Where a finished run stands, so it ends on a reason to replay: a new best
  *  only when the best it started against is beaten, otherwise the nearest
  *  thing to beat next time, or nothing at all. */

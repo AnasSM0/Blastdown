@@ -243,6 +243,22 @@ describe("TutorialView played steps", () => {
     expect(nextDisabled(result)).toBe(false);
   });
 
+  it("leaves the shelf empty once a played step's block is placed, on steps 2 and 4", async () => {
+    const result = await renderTutorial(
+      <TutorialView onComplete={jest.fn()} onSkip={jest.fn()} boardSize={328} />,
+    );
+    const user = await toStepTwo(result);
+    await user.press(result.getByTestId("tray-piece-tut-2"));
+    await user.press(result.getByTestId("cell-3-7"));
+    expect(result.queryAllByTestId(/^tray-piece-/)).toHaveLength(0);
+
+    await user.press(result.getByTestId("tutorial-next-button"));
+    await user.press(result.getByTestId("tutorial-next-button"));
+    await user.press(result.getByTestId("tray-piece-tut-4"));
+    await user.press(result.getByTestId("cell-5-7"));
+    expect(result.queryAllByTestId(/^tray-piece-/)).toHaveLength(0);
+  });
+
   it("places nothing when the block is tapped onto a cell that is not glowing", async () => {
     const result = await renderTutorial(
       <TutorialView onComplete={jest.fn()} onSkip={jest.fn()} boardSize={328} />,

@@ -12,7 +12,7 @@ import { CandyStage, HAS_CANDY_STAGE } from "../effects/CandyStage";
 import { EffectStack } from "../effects/EffectStack";
 import type { GameEvent } from "../../domain/events";
 import { createInitialGameState } from "../../domain/game";
-import type { GameState } from "../../domain/gameTypes";
+import type { GameState, HandPiece } from "../../domain/gameTypes";
 import type { CellPosition } from "../../domain/placement";
 import {
   getTimerBadgePlacements,
@@ -67,6 +67,7 @@ function trayRoom(boardSide: number, width: number): number {
 }
 
 const NO_EVENTS: readonly GameEvent[] = [];
+const NO_PIECES: readonly HandPiece[] = [];
 const NO_CELLS: readonly number[] = [];
 /** The tutorial never ends a run, so no turn in it is a new best. */
 const NO_BEST = Number.MAX_SAFE_INTEGER;
@@ -162,6 +163,9 @@ export function TutorialView({
   const { state, lastEvents } = controller;
   // Every step is loaded fresh on entry, so a move made here is this visit's.
   const stepPlayed = isInteractive && state.turn > 0;
+  // A step that teaches one move is over once that move is made: the game's
+  // own refill (which may hold a fuse) is not shown and takes no move.
+  const stepDone = stepPlayed && step.targetCells !== undefined;
   if (stepPlayed && !skipUnlocked) {
     setSkipUnlocked(true);
   }
@@ -226,13 +230,14 @@ export function TutorialView({
       state: controller.state,
       createPlacementIntent: controller.createPlacementIntent,
       clearSelection: controller.clearSelection,
-      place: (intent, origin) => onTarget(step, origin) && controller.place(intent, origin),
+      place: (intent, origin) =>
+        !stepDone && onTarget(step, origin) && controller.place(intent, origin),
       previewFor: (intent, origin) => {
         const preview = controller.previewFor(intent, origin);
         return preview && !onTarget(step, origin) ? { ...preview, valid: false } : preview;
       },
     }),
-    [controller, step],
+    [controller, step, stepDone],
   );
   const controllerRef = useRef(guarded);
   useEffect(() => {
@@ -288,11 +293,11 @@ export function TutorialView({
       if (controller.selectedHandId === null) {
         return;
       }
-      if (!onTarget(step, position) || !controller.placeAt(position)) {
+      if (stepDone || !onTarget(step, position) || !controller.placeAt(position)) {
         feedback.emit("invalidPlacement");
       }
     },
-    [controller, feedback, step],
+    [controller, feedback, step, stepDone],
   );
 
   // Entering a step loads it fresh and ends whatever the last one was showing.
@@ -406,7 +411,7 @@ export function TutorialView({
 
           {isInteractive ? (
             <PieceTray
-              hand={state.hand}
+              hand={stepDone ? NO_PIECES : state.hand}
               selectedHandId={controller.selectedHandId}
               onSelect={handleSelect}
               onDragStart={onDragStart}

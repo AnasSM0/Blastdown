@@ -1,6 +1,9 @@
 import { fireEvent, render } from "@testing-library/react-native";
+import { StyleSheet, type ViewStyle } from "react-native";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { RunEndPanel } from "../../src/components/modals/RunEndPanel";
+import { spacing } from "../../src/ui/theme";
 
 function panel(overrides: Partial<Parameters<typeof RunEndPanel>[0]> = {}) {
   const onPlayAgain = jest.fn();
@@ -9,7 +12,6 @@ function panel(overrides: Partial<Parameters<typeof RunEndPanel>[0]> = {}) {
     <RunEndPanel
       score={4_120}
       previousBest={3_000}
-      classic={false}
       onPlayAgain={onPlayAgain}
       onResults={onResults}
       reducedMotion
@@ -32,6 +34,32 @@ describe("RunEndPanel", () => {
   it("does not call a score that only equals the best a new best", async () => {
     const result = await panel({ score: 3_000, previousBest: 3_000 }).view;
     expect(result.getByTestId("run-end-standing")).not.toHaveTextContent("NEW BEST!");
+  });
+
+  it("says how far short of the best a run fell, in the spec's words", async () => {
+    const result = await panel({ score: 4_120, previousBest: 5_300 }).view;
+    expect(result.getByTestId("run-end-standing")).toHaveTextContent("1,180 short of your best");
+  });
+
+  it("says nothing about the best when the score only equals it", async () => {
+    const result = await panel({ score: 3_000, previousBest: 3_000 }).view;
+    expect(result.getByTestId("run-end-standing")).toHaveTextContent("");
+  });
+
+  it("keeps its buttons above the phone's navigation bar", async () => {
+    const result = await render(
+      <SafeAreaInsetsContext.Provider value={{ top: 24, right: 0, bottom: 48, left: 0 }}>
+        <RunEndPanel
+          score={10}
+          previousBest={20}
+          onPlayAgain={jest.fn()}
+          onResults={jest.fn()}
+          reducedMotion
+        />
+      </SafeAreaInsetsContext.Provider>,
+    );
+    const sheet = StyleSheet.flatten(result.getByTestId("run-end-sheet").props.style) as ViewStyle;
+    expect(sheet.paddingBottom).toBe(spacing.xl + 48);
   });
 
   it("plays again once, however fast it is pressed twice", async () => {

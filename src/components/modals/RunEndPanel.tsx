@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 import { motionKey } from "../../ui/motionKey";
-import { runStanding } from "../../ui/runStanding";
+import { panelStanding } from "../../ui/runStanding";
 import { colors, radius, spacing, typography } from "../../ui/theme";
 import { PressableFeedback } from "../PressableFeedback";
 
@@ -11,8 +12,6 @@ type RunEndPanelProps = {
   score: number;
   /** The best this run was played against, before it was saved. */
   previousBest: number;
-  /** A run from the old rules: no stars to name. */
-  classic: boolean;
   onPlayAgain: () => void;
   onResults: () => void;
   /** While something else owns the screen (a reward in flight), the buttons
@@ -33,13 +32,15 @@ const BOARD_DIM = "rgba(12, 16, 56, 0.35)";
 export function RunEndPanel({
   score,
   previousBest,
-  classic,
   onPlayAgain,
   onResults,
   disabled = false,
   reducedMotion,
 }: RunEndPanelProps) {
   const osReducedMotion = useReducedMotion();
+  // The panel sits at the very bottom, under any parent padding, so it keeps
+  // clear of the phone's navigation bar itself. No provider (tests): none.
+  const bottomInset = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
   const reduced = reducedMotion ?? osReducedMotion;
   const [rise] = useState(() => new Animated.Value(reduced ? 1 : 0));
   useEffect(() => {
@@ -69,7 +70,7 @@ export function RunEndPanel({
     [disabled],
   );
 
-  const standing = runStanding(score, previousBest, classic);
+  const standing = panelStanding(score, previousBest);
   const scoreText = score.toLocaleString("en-US");
   const sheetMotion = reduced
     ? null
@@ -85,8 +86,9 @@ export function RunEndPanel({
       <View pointerEvents="none" style={styles.dim} />
       <Animated.View
         key={motionKey(reduced)}
-        style={[styles.sheet, sheetMotion]}
+        style={[styles.sheet, { paddingBottom: spacing.xl + bottomInset }, sheetMotion]}
         accessible={false}
+        testID="run-end-sheet"
       >
         <Text
           style={styles.title}
