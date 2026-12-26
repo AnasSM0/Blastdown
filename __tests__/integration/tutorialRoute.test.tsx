@@ -103,7 +103,9 @@ describe("the tutorial's last button", () => {
     const { storage, analytics, screen } = openTutorial(false);
     const result = await screen;
     const finish = await walkToLastStep(result);
-    await waitFor(() => expect(result.getByTestId("tutorial-next-button")).toHaveTextContent("PLAY"));
+    await waitFor(() =>
+      expect(result.getByTestId("tutorial-next-button")).toHaveTextContent("PLAY"),
+    );
 
     await finish();
 

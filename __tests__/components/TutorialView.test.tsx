@@ -265,9 +265,7 @@ describe("TutorialView played steps", () => {
     await waitFor(() => expect(audio.lifecycleCalls).toContain("preload"));
 
     await act(() =>
-      fireGestureHandler(getByGestureTestId("tray-drag-tut-2"), [
-        { absoluteX: 24, absoluteY: 78 },
-      ]),
+      fireGestureHandler(getByGestureTestId("tray-drag-tut-2"), [{ absoluteX: 24, absoluteY: 78 }]),
     );
 
     expect(result.getByTestId("tray-piece-tut-2")).toBeTruthy();
@@ -290,9 +288,7 @@ describe("TutorialView played steps", () => {
     for (let column = 0; column < 8; column++) {
       expect(result.queryByTestId(`block-3-${column}`)).toBeNull();
     }
-    await waitFor(() =>
-      expect(audio.cues.map((request) => request.cue)).toContain("clearSingle"),
-    );
+    await waitFor(() => expect(audio.cues.map((request) => request.cue)).toContain("clearSingle"));
   });
 
   it("saves the fuse block on step 4 with the game's DEFUSED word and sound", async () => {

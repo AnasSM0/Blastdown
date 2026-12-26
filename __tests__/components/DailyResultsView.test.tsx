@@ -143,7 +143,12 @@ describe("the first star for placing every piece", () => {
   });
 
   it("names the version's own piece count", async () => {
-    const { view } = await show({ stars: 1, pieceCount: 36, piecesPlaced: 36, allPlacedStar: true });
+    const { view } = await show({
+      stars: 1,
+      pieceCount: 36,
+      piecesPlaced: 36,
+      allPlacedStar: true,
+    });
     expect(view.getByTestId("daily-results-all-placed").props.children).toBe("All 36 placed");
   });
 
