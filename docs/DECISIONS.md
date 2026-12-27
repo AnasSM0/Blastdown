@@ -3344,3 +3344,21 @@ Order from here: stage 4a, the money features (design, the owner's approval,
 build, review); then stage 4b, the closed-test build and the closed test.
 `docs/MONETIZATION.md` and the PRD still describe the narrower version 1
 scope and are brought in line by the stage 4a design.
+
+## 2026-12-27 — Stage 4a (money features): the owner's answers
+
+Claude noted to the owner that the approved roadmap had these features after
+the small public launch and that the owner's pick moves them ahead of the
+closed test. The owner's picks, as chosen:
+
+- What the continue does: "Blast open space (Recommended)" — the two fullest
+  rows and the two fullest columns are cleared, no points, same pieces.
+- How often advertisements appear between runs: "Standard" — none in the very
+  first run, then one every second finished run, at least two minutes apart.
+  Claude had recommended "Gentle".
+- What the Remove Ads purchase gives: "No ads between runs (Recommended)".
+  Optional reward advertisements stay.
+- Payments profile in Play Console: "No, not yet".
+
+The design is `docs/superpowers/specs/2026-12-27-stage-4a-money-features-design.md`.
+It waits for the owner's approval; nothing is built.
