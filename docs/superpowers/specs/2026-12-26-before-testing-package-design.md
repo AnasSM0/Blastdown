@@ -2,9 +2,10 @@
 
 Status: approved by the owner on 2026-12-26 ("Approve design"). Part A built,
 reviewed and accepted by the owner after play on 2026-12-26 ("Feels right").
-Part B built and reviewed on 2026-12-26 (build 35); it waits for the owner's
-check on their phone, two screenshots from the owner, and the owner's approval
-of the store text, the privacy text and the store pictures.
+Part B built and reviewed on 2026-12-26 (build 35) and approved by the owner
+on 2026-12-27 (build on the phone, store text, privacy text, banner and first
+two screenshots; privacy page public). Open: screenshots 3 and 4 and the
+aeroplane-mode check.
 
 ## Why
 

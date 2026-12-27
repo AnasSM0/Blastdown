@@ -3265,3 +3265,27 @@ after build 35 is installed over it.
 Not checked by anyone: a real phone; a streak above zero across the upgrade
 (the test phone had none); icon shapes other than the circle; the privacy
 screen's date on build 35 itself (seen on build 34, unchanged since).
+
+## 2026-12-27 — Before-testing package, Part B: the owner's approvals; privacy page public
+
+The owner installed build 35 over build 33 and answered four questions:
+
+- Build 35 on the owner's phone: "All good (Recommended)" (the new icon, the
+  build number, and the streak, best score and My Progress kept).
+- Store text and changed privacy text: "Approve both (Recommended)".
+- Store pictures (feature banner, 512 icon, gameplay screenshots 1 and 2):
+  "Approve all four (Recommended)".
+- Publishing the privacy page on GitHub Pages: "Yes, publish it
+  (Recommended)".
+
+Done on that yes: the produced page went onto a new branch `gh-pages`, which
+holds only the page, and GitHub Pages serves it at
+https://anassm0.github.io/Blastdown/privacy-policy.html. Claude fetched that
+address without sign-in and found it identical to the approved
+`docs/privacy-policy.html`. When the policy text changes, the produced page
+must be put on that branch again.
+
+Nothing has been entered into Google Play. Still open in Part B: store
+screenshots 3 and 4 (they need the owner's Home and My Progress captures) and
+the aeroplane-mode check before "Offline" returns to the store text. With
+that, the before-testing package is accepted apart from those two items.
