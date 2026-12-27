@@ -3315,3 +3315,32 @@ activity (support.google.com/admob/answer/3342099).
 
 Nothing has been uploaded or entered in Google Play on these answers. Each
 upload to a Play track still needs the owner's yes.
+
+## 2026-12-27 — Stage 4: money features first, then the closed test
+
+Claude inspected the project and reported four things to the owner: today's
+test builds show no advertisement (a stand-in grants the reward); the three
+money features the owner chose in the first discovery round (an advertisement
+to continue a run, capped advertisements between runs, a one-time Remove Ads
+purchase) are not built, because a later scope decision left them out of
+version 1; the Play version cannot install over a hand-installed build; and
+version code 8 is already in Play Console. Claude also corrected its own
+earlier wording: no advertisement to continue a run exists today.
+
+The owner's picks, as chosen:
+
+- Advertisements in the closed-test build: "Google's sample ads
+  (Recommended)" — a new build type that runs Google's real advertisement
+  system with its sample units, so the consent form is exercised.
+- The three money features: "Build money features first" (Claude had
+  recommended starting the test first). They are designed and built before
+  the closed test starts.
+- Which phone gets the Play version: "Main phone, lose the data". The owner
+  accepts that the streak, best score and progress on that phone start from
+  zero when the hand-installed build is removed.
+- The older build in Play Console is in "Internal testing".
+
+Order from here: stage 4a, the money features (design, the owner's approval,
+build, review); then stage 4b, the closed-test build and the closed test.
+`docs/MONETIZATION.md` and the PRD still describe the narrower version 1
+scope and are brought in line by the stage 4a design.
