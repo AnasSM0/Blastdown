@@ -55,6 +55,9 @@ describe("useRewardedAction", () => {
     const service: AdService = {
       preloadRewarded: async () => {},
       showPrivacyOptions: async () => "not-required",
+      requestConsent: async () => {},
+      preloadInterstitial: async () => {},
+      showInterstitial: async () => "unavailable",
       showRewarded: () =>
         new Promise((resolve) => {
           resolveShow = () => resolve("earned");
@@ -91,6 +94,9 @@ describe("useRewardedAction", () => {
     const service: AdService = {
       preloadRewarded: async () => {},
       showPrivacyOptions: async () => "not-required",
+      requestConsent: async () => {},
+      preloadInterstitial: async () => {},
+      showInterstitial: async () => "unavailable",
       showRewarded: async () => {
         order.push("show");
         return "earned";
@@ -129,6 +135,9 @@ describe("useRewardedAction", () => {
     const service: AdService = {
       preloadRewarded: async () => {},
       showPrivacyOptions: async () => "not-required",
+      requestConsent: async () => {},
+      preloadInterstitial: async () => {},
+      showInterstitial: async () => "unavailable",
       showRewarded: async () => {
         throw new Error("native overlay failed");
       },

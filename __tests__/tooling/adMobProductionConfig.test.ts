@@ -10,12 +10,18 @@ const ENV_NAMES = [
   "ADMOB_ANDROID_REWARDED_DEFUSE_UNIT_ID",
   "ADMOB_IOS_REWARDED_FREEZE_UNIT_ID",
   "ADMOB_IOS_REWARDED_DEFUSE_UNIT_ID",
+  "ADMOB_ANDROID_REWARDED_CONTINUE_UNIT_ID",
+  "ADMOB_ANDROID_INTERSTITIAL_UNIT_ID",
+  "ADMOB_IOS_REWARDED_CONTINUE_UNIT_ID",
+  "ADMOB_IOS_INTERSTITIAL_UNIT_ID",
 ] as const;
 
 const ANDROID_APP_ID = "ca-app-pub-1111111111111111~2222222222";
 const IOS_APP_ID = "ca-app-pub-3333333333333333~4444444444";
 const FREEZE_UNIT_ID = "ca-app-pub-1111111111111111/5555555555";
 const DEFUSE_UNIT_ID = "ca-app-pub-1111111111111111/6666666666";
+const CONTINUE_UNIT_ID = "ca-app-pub-1111111111111111/7777777777";
+const INTERSTITIAL_UNIT_ID = "ca-app-pub-1111111111111111/8888888888";
 
 function loadConfig(environment: Partial<Record<(typeof ENV_NAMES)[number], string>>): ExpoConfig {
   for (const name of ENV_NAMES) delete process.env[name];
@@ -78,6 +84,7 @@ describe("platform-scoped production AdMob config", () => {
     expect(config.extra?.adMobRewardedUnitIds).toEqual({
       rewarded_freeze: FREEZE_UNIT_ID,
       rewarded_defuse: DEFUSE_UNIT_ID,
+      rewarded_continue: null,
     });
     expect(config.android?.blockedPermissions).toEqual(
       expect.arrayContaining([
@@ -164,6 +171,75 @@ describe("platform-scoped production AdMob config", () => {
     expect(config.extra?.adMobRewardedUnitIds).toEqual({
       rewarded_freeze: null,
       rewarded_defuse: null,
+      rewarded_continue: null,
     });
+    expect(config.extra?.adMobInterstitialUnitId).toBeNull();
+  });
+
+  it("reads the continue and between-runs units when they are set", () => {
+    const android = loadConfig({
+      EXPO_PUBLIC_APP_ENV: "production",
+      BLASTDOWN_BUILD_PLATFORM: "android",
+      ADMOB_ANDROID_APP_ID: ANDROID_APP_ID,
+      ADMOB_ANDROID_REWARDED_CONTINUE_UNIT_ID: CONTINUE_UNIT_ID,
+      ADMOB_ANDROID_INTERSTITIAL_UNIT_ID: INTERSTITIAL_UNIT_ID,
+    });
+    expect(android.extra?.adMobRewardedUnitIds).toEqual({
+      rewarded_freeze: null,
+      rewarded_defuse: null,
+      rewarded_continue: CONTINUE_UNIT_ID,
+    });
+    expect(android.extra?.adMobInterstitialUnitId).toBe(INTERSTITIAL_UNIT_ID);
+
+    const ios = loadConfig({
+      EXPO_PUBLIC_APP_ENV: "production",
+      BLASTDOWN_BUILD_PLATFORM: "ios",
+      ADMOB_IOS_APP_ID: IOS_APP_ID,
+      ADMOB_IOS_REWARDED_CONTINUE_UNIT_ID: CONTINUE_UNIT_ID,
+      ADMOB_IOS_INTERSTITIAL_UNIT_ID: INTERSTITIAL_UNIT_ID,
+    });
+    expect(ios.extra?.adMobRewardedUnitIds).toEqual({
+      rewarded_freeze: null,
+      rewarded_defuse: null,
+      rewarded_continue: CONTINUE_UNIT_ID,
+    });
+    expect(ios.extra?.adMobInterstitialUnitId).toBe(INTERSTITIAL_UNIT_ID);
+  });
+
+  it("rejects Google's sample units for the continue and between-runs advertisements", () => {
+    expect(() =>
+      loadConfig({
+        EXPO_PUBLIC_APP_ENV: "production",
+        BLASTDOWN_BUILD_PLATFORM: "android",
+        ADMOB_ANDROID_APP_ID: ANDROID_APP_ID,
+        ADMOB_ANDROID_REWARDED_CONTINUE_UNIT_ID: "ca-app-pub-3940256099942544/5224354917",
+      }),
+    ).toThrow("ADMOB_ANDROID_REWARDED_CONTINUE_UNIT_ID");
+
+    expect(() =>
+      loadConfig({
+        EXPO_PUBLIC_APP_ENV: "production",
+        BLASTDOWN_BUILD_PLATFORM: "android",
+        ADMOB_ANDROID_APP_ID: ANDROID_APP_ID,
+        ADMOB_ANDROID_INTERSTITIAL_UNIT_ID: "ca-app-pub-3940256099942544/1033173712",
+      }),
+    ).toThrow("ADMOB_ANDROID_INTERSTITIAL_UNIT_ID");
+
+    expect(() =>
+      loadConfig({
+        EXPO_PUBLIC_APP_ENV: "production",
+        BLASTDOWN_BUILD_PLATFORM: "ios",
+        ADMOB_IOS_APP_ID: IOS_APP_ID,
+        ADMOB_IOS_INTERSTITIAL_UNIT_ID: "ca-app-pub-3940256099942544/4411468910",
+      }),
+    ).toThrow("ADMOB_IOS_INTERSTITIAL_UNIT_ID");
+  });
+
+  it("a test build carries no production unit", () => {
+    const config = loadConfig({
+      EXPO_PUBLIC_APP_ENV: "preview",
+      ADMOB_ANDROID_INTERSTITIAL_UNIT_ID: INTERSTITIAL_UNIT_ID,
+    });
+    expect(config.extra?.adMobInterstitialUnitId).toBeNull();
   });
 });

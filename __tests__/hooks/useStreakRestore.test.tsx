@@ -53,6 +53,11 @@ function deferredAds() {
     async showPrivacyOptions() {
       return "not-required";
     },
+    async requestConsent() {},
+    async preloadInterstitial() {},
+    async showInterstitial() {
+      return "unavailable";
+    },
   };
   return { service, shown, finish: (result: RewardedResult) => resolve(result) };
 }

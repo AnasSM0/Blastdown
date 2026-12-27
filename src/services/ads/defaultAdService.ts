@@ -1,34 +1,48 @@
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 
-import type { RewardedUnitIds } from "./GoogleMobileAdsService";
+import type { AdUnitIds, RewardedUnitIds } from "./GoogleMobileAdsService";
 import { createMockAdService } from "./MockAdService";
 import type { AdService, RewardedPlacement } from "./types";
 
-const EMPTY_UNIT_IDS: RewardedUnitIds = {
-  rewarded_freeze: null,
-  rewarded_defuse: null,
-  rewarded_undo: null,
-  rewarded_streak_restore: null,
-};
+const PLACEMENTS: readonly RewardedPlacement[] = [
+  "rewarded_freeze",
+  "rewarded_defuse",
+  "rewarded_undo",
+  "rewarded_streak_restore",
+  "rewarded_continue",
+];
 
-function readUnitIds(value: unknown): RewardedUnitIds {
-  if (!value || typeof value !== "object") return EMPTY_UNIT_IDS;
-  const candidate = value as Partial<Record<RewardedPlacement, unknown>>;
-  return {
-    rewarded_freeze:
-      typeof candidate.rewarded_freeze === "string" ? candidate.rewarded_freeze : null,
-    rewarded_defuse:
-      typeof candidate.rewarded_defuse === "string" ? candidate.rewarded_defuse : null,
-    // No production unit is configured for Undo yet, so a production build
-    // reports the paid undo as unavailable (the free one still works).
-    rewarded_undo: typeof candidate.rewarded_undo === "string" ? candidate.rewarded_undo : null,
-    // Likewise no production unit for the streak restore: there it is unavailable.
-    rewarded_streak_restore:
-      typeof candidate.rewarded_streak_restore === "string"
-        ? candidate.rewarded_streak_restore
-        : null,
-  };
+/** The production units from `app.config.ts` `extra`. No production unit is
+ *  configured for Undo or the streak restore yet, so a production build
+ *  reports those as unavailable (the free undo still works). */
+function readUnitIds(extra: Record<string, unknown>): AdUnitIds {
+  const value = extra.adMobRewardedUnitIds;
+  const candidate =
+    value && typeof value === "object"
+      ? (value as Partial<Record<RewardedPlacement, unknown>>)
+      : {};
+  const rewarded = Object.fromEntries(
+    PLACEMENTS.map((placement) => {
+      const unitId = candidate[placement];
+      return [placement, typeof unitId === "string" ? unitId : null];
+    }),
+  ) as RewardedUnitIds;
+  const interstitial = extra.adMobInterstitialUnitId;
+  return { rewarded, interstitial: typeof interstitial === "string" ? interstitial : null };
+}
+
+/** Google's sample units, for test builds only. In a production bundle the
+ *  library's sample table is replaced by an empty one (`metro.config.js`), and
+ *  this is never called there. */
+function sampleUnitIds(): AdUnitIds {
+  const { TestIds } =
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require("react-native-google-mobile-ads") as typeof import("react-native-google-mobile-ads");
+  const rewarded = Object.fromEntries(
+    PLACEMENTS.map((placement) => [placement, TestIds.REWARDED]),
+  ) as RewardedUnitIds;
+  return { rewarded, interstitial: TestIds.INTERSTITIAL };
 }
 
 function createUnavailableAdService(): AdService {
@@ -40,22 +54,36 @@ function createUnavailableAdService(): AdService {
     async showPrivacyOptions() {
       return "not-required";
     },
+    async requestConsent() {},
+    async preloadInterstitial() {},
+    async showInterstitial() {
+      return "unavailable";
+    },
   };
 }
 
-/** Selects the real native adapter only for production. Development and tests
- * keep their deterministic mock; unsupported production platforms fail closed. */
-export function createDefaultAdService(): AdService {
-  const extra = Constants.expoConfig?.extra;
-  if (extra?.appEnv !== "production") return createMockAdService();
-  if (Platform.OS !== "android" && Platform.OS !== "ios") {
-    return createUnavailableAdService();
-  }
+function createGoogleService(unitIds: AdUnitIds): AdService {
   // Keep native module evaluation out of development/test provider trees while
-  // retaining a static Metro-reachable production module path.
+  // retaining a static Metro-reachable module path.
   const googleMobileAds =
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     require("./GoogleMobileAdsService") as typeof import("./GoogleMobileAdsService");
-  const { createGoogleMobileAdsService } = googleMobileAds;
-  return createGoogleMobileAdsService(readUnitIds(extra.adMobRewardedUnitIds));
+  return googleMobileAds.createGoogleMobileAdsService(unitIds);
+}
+
+/** Production uses the real native adapter with the configured units; test
+ * builds (`preview`) use it with Google's sample units, so they show real
+ * sample advertisements and Google's consent form. Development and tests keep
+ * their deterministic mock; unsupported production platforms fail closed. */
+export function createDefaultAdService(): AdService {
+  const extra = (Constants.expoConfig?.extra ?? {}) as Record<string, unknown>;
+  const nativePlatform = Platform.OS === "android" || Platform.OS === "ios";
+  if (extra.appEnv === "production") {
+    if (!nativePlatform) return createUnavailableAdService();
+    return createGoogleService(readUnitIds(extra));
+  }
+  if (extra.appEnv === "preview" && nativePlatform) {
+    return createGoogleService(sampleUnitIds());
+  }
+  return createMockAdService();
 }

@@ -47,17 +47,19 @@ Configure these Android values in the EAS `production` environment with
 server credentials; EAS must be able to resolve them while evaluating the
 dynamic app config locally.
 
-| Variable                                | Requirement                            | Missing behavior                                         |
-| --------------------------------------- | -------------------------------------- | -------------------------------------------------------- |
-| `ADMOB_ANDROID_APP_ID`                  | Mandatory for Android production build | Config fails before upload; Google test IDs are rejected |
-| `ADMOB_ANDROID_REWARDED_FREEZE_UNIT_ID` | Required to serve Freeze ads           | Freeze ad request returns `unavailable`; no reward       |
-| `ADMOB_ANDROID_REWARDED_DEFUSE_UNIT_ID` | Required to serve Defuse ads           | Defuse ad request returns `unavailable`; no reward       |
+| Variable                                  | Requirement                            | Missing behavior                                         |
+| ----------------------------------------- | -------------------------------------- | -------------------------------------------------------- |
+| `ADMOB_ANDROID_APP_ID`                    | Mandatory for Android production build | Config fails before upload; Google test IDs are rejected |
+| `ADMOB_ANDROID_REWARDED_FREEZE_UNIT_ID`   | Required to serve Freeze ads           | Freeze ad request returns `unavailable`; no reward       |
+| `ADMOB_ANDROID_REWARDED_DEFUSE_UNIT_ID`   | Required to serve Defuse ads           | Defuse ad request returns `unavailable`; no reward       |
+| `ADMOB_ANDROID_REWARDED_CONTINUE_UNIT_ID` | Required to serve Continue ads         | CONTINUE shows "no ad"; the run ends as before           |
+| `ADMOB_ANDROID_INTERSTITIAL_UNIT_ID`      | Required to serve ads between runs     | No advertisement between runs; play goes on              |
 
 Future iOS production uses the equivalent `ADMOB_IOS_APP_ID`,
-`ADMOB_IOS_REWARDED_FREEZE_UNIT_ID`, and
-`ADMOB_IOS_REWARDED_DEFUSE_UNIT_ID`. Android generation does not read or
-require those iOS values. Production never falls back to Google's sample App
-IDs or rewarded unit IDs.
+`ADMOB_IOS_REWARDED_FREEZE_UNIT_ID`, `ADMOB_IOS_REWARDED_DEFUSE_UNIT_ID`,
+`ADMOB_IOS_REWARDED_CONTINUE_UNIT_ID` and `ADMOB_IOS_INTERSTITIAL_UNIT_ID`.
+Android generation does not read or require those iOS values. Production never
+falls back to Google's sample App IDs or unit IDs.
 
 ## Governance
 

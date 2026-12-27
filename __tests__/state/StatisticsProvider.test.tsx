@@ -33,6 +33,10 @@ jest.mock("../../src/services/ads/GoogleMobileAdsService", () => ({
   createGoogleMobileAdsService: () =>
     jest.requireActual("../../src/services/ads/MockAdService").createMockAdService(),
 }));
+// A test build reads Google's sample units from the library's table.
+jest.mock("react-native-google-mobile-ads", () => ({
+  TestIds: { REWARDED: "sample-rewarded", INTERSTITIAL: "sample-interstitial" },
+}));
 // The real provider shows nothing until a phone reports its screen's edges.
 jest.mock(
   "react-native-safe-area-context",

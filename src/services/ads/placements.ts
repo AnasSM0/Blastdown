@@ -8,6 +8,8 @@ export const REWARD_PLACEMENTS = {
   undo: "rewarded_undo",
   /** Restore a streak broken by one or two missed Daily days. */
   streakRestore: "rewarded_streak_restore",
+  /** The one continue of a normal run (stage 4a). */
+  continue: "rewarded_continue",
 } as const satisfies Record<string, RewardedPlacement>;
 
 export type RewardPlacementKey = keyof typeof REWARD_PLACEMENTS;

@@ -2,19 +2,29 @@ import { createMockAdService } from "../../src/services/ads/MockAdService";
 import { REWARD_PLACEMENTS } from "../../src/services/ads/placements";
 
 describe("createMockAdService", () => {
-  it("publishes only the approved rewarded placements: Freeze, Defuse, Undo and Streak Restore", () => {
+  it("publishes only the approved rewarded placements: Freeze, Defuse, Undo, Streak Restore and Continue", () => {
     expect(REWARD_PLACEMENTS).toEqual({
       freeze: "rewarded_freeze",
       defuse: "rewarded_defuse",
       undo: "rewarded_undo",
       streakRestore: "rewarded_streak_restore",
+      continue: "rewarded_continue",
     });
   });
 
-  it("does not expose an interstitial production contract", () => {
+  it("shows the advertisement between runs at once and counts it", async () => {
     const service = createMockAdService();
-    expect("preloadInterstitial" in service).toBe(false);
-    expect("showInterstitial" in service).toBe(false);
+    await service.requestConsent();
+    await service.preloadInterstitial();
+    expect(await service.showInterstitial()).toBe("shown");
+    expect(await service.showInterstitial()).toBe("shown");
+    expect(service.shownInterstitials).toBe(2);
+  });
+
+  it("can script the advertisement between runs as not ready, and then counts nothing", async () => {
+    const service = createMockAdService({ interstitial: "unavailable" });
+    expect(await service.showInterstitial()).toBe("unavailable");
+    expect(service.shownInterstitials).toBe(0);
   });
 
   it("earns by default and records every show", async () => {

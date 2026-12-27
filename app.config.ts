@@ -42,6 +42,8 @@ let androidAppId: string | undefined;
 let iosAppId: string | undefined;
 let rewardedFreezeUnitId: string | null = null;
 let rewardedDefuseUnitId: string | null = null;
+let rewardedContinueUnitId: string | null = null;
+let interstitialUnitId: string | null = null;
 if (IS_PRODUCTION) {
   if (BUILD_PLATFORM !== "ios") {
     androidAppId = requireProductionAppId("ADMOB_ANDROID_APP_ID", process.env.ADMOB_ANDROID_APP_ID);
@@ -53,6 +55,14 @@ if (IS_PRODUCTION) {
       "ADMOB_ANDROID_REWARDED_DEFUSE_UNIT_ID",
       process.env.ADMOB_ANDROID_REWARDED_DEFUSE_UNIT_ID,
     );
+    rewardedContinueUnitId = optionalProductionUnitId(
+      "ADMOB_ANDROID_REWARDED_CONTINUE_UNIT_ID",
+      process.env.ADMOB_ANDROID_REWARDED_CONTINUE_UNIT_ID,
+    );
+    interstitialUnitId = optionalProductionUnitId(
+      "ADMOB_ANDROID_INTERSTITIAL_UNIT_ID",
+      process.env.ADMOB_ANDROID_INTERSTITIAL_UNIT_ID,
+    );
   }
   if (BUILD_PLATFORM !== "android") {
     iosAppId = requireProductionAppId("ADMOB_IOS_APP_ID", process.env.ADMOB_IOS_APP_ID);
@@ -63,6 +73,14 @@ if (IS_PRODUCTION) {
     rewardedDefuseUnitId = optionalProductionUnitId(
       "ADMOB_IOS_REWARDED_DEFUSE_UNIT_ID",
       process.env.ADMOB_IOS_REWARDED_DEFUSE_UNIT_ID,
+    );
+    rewardedContinueUnitId = optionalProductionUnitId(
+      "ADMOB_IOS_REWARDED_CONTINUE_UNIT_ID",
+      process.env.ADMOB_IOS_REWARDED_CONTINUE_UNIT_ID,
+    );
+    interstitialUnitId = optionalProductionUnitId(
+      "ADMOB_IOS_INTERSTITIAL_UNIT_ID",
+      process.env.ADMOB_IOS_INTERSTITIAL_UNIT_ID,
     );
   }
 } else {
@@ -203,7 +221,11 @@ const config: ExpoConfig = {
     adMobRewardedUnitIds: {
       rewarded_freeze: rewardedFreezeUnitId,
       rewarded_defuse: rewardedDefuseUnitId,
+      rewarded_continue: rewardedContinueUnitId,
     },
+    // The advertisement between runs (stage 4a). Test builds use Google's
+    // sample unit instead (src/services/ads/defaultAdService.ts).
+    adMobInterstitialUnitId: interstitialUnitId,
     eas: {
       projectId: EAS_PROJECT_ID,
     },

@@ -1,4 +1,4 @@
-import type { AdService, RewardedPlacement, RewardedResult } from "./types";
+import type { AdService, InterstitialResult, RewardedPlacement, RewardedResult } from "./types";
 
 /** Per-placement scripted outcomes for the mock. A single result repeats for
  *  every show; an array is consumed one entry per show (the last entry repeats
@@ -11,6 +11,8 @@ export type MockAdServiceConfig = {
   /** Default result for any placement without a script entry. */
   defaultRewarded?: RewardedResult;
   rewarded?: MockRewardedScript;
+  /** Result of every `showInterstitial`; `shown` by default. */
+  interstitial?: InterstitialResult;
 };
 
 /** In-memory `AdService` for development and tests. Deterministic: no timers,
@@ -20,6 +22,8 @@ export type MockAdServiceConfig = {
 export function createMockAdService(config: MockAdServiceConfig = {}): AdService & {
   /** Placements shown so far, in call order — for test assertions. */
   readonly shown: RewardedPlacement[];
+  /** Advertisements between runs shown so far. */
+  readonly shownInterstitials: number;
 } {
   const defaultRewarded = config.defaultRewarded ?? "earned";
   const shown: RewardedPlacement[] = [];
@@ -44,8 +48,14 @@ export function createMockAdService(config: MockAdServiceConfig = {}): AdService
     return defaultRewarded;
   }
 
+  const interstitial = config.interstitial ?? "shown";
+  let shownInterstitials = 0;
+
   return {
     shown,
+    get shownInterstitials() {
+      return shownInterstitials;
+    },
     async preloadRewarded() {
       // No-op: the mock is always "loaded".
     },
@@ -55,6 +65,16 @@ export function createMockAdService(config: MockAdServiceConfig = {}): AdService
     },
     async showPrivacyOptions() {
       return "not-required";
+    },
+    async requestConsent() {
+      // No consent form in the stand-in.
+    },
+    async preloadInterstitial() {
+      // No-op: the mock is always "loaded".
+    },
+    async showInterstitial(): Promise<InterstitialResult> {
+      if (interstitial === "shown") shownInterstitials += 1;
+      return interstitial;
     },
   };
 }
