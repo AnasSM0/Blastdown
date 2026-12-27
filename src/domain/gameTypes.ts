@@ -81,11 +81,11 @@ export type GameState = {
   rewardedDefuseUses: number;
   /** The run as it stood before the last placement, for Undo. Null when there
    *  is nothing to undo. The copy never holds a copy of its own. Using Freeze,
-   *  Defuse or a revive clears it, so none of them can be refunded. */
+   *  Defuse or the continue clears it, so none of them can be refunded. */
   undo: GameState | null;
   /** Undos used in this run, free and rewarded. Never goes back. */
   undoUses: number;
-  /** @deprecated Retained so older active-run payloads remain valid. */
+  /** True once this run has used its one continue (stage 4a). */
   reviveUsed: boolean;
   /** Count of hands generated so far; also the next refill's unique-id prefix. */
   handRefills: number;

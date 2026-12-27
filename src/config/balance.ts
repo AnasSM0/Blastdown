@@ -122,11 +122,11 @@ export const FREE_UNDOS_PER_RUN = 1;
 /** Further undos a run allows, each by rewarded ad. */
 export const MAX_REWARDED_UNDOS_PER_RUN = 2;
 
+/** Read only by the balance simulation's model of the revive before stage 4a. */
 export const REVIVE_TIMER_BONUS = 2;
 
+/** The highest count a saved fuse may show; the save guard rejects more. */
 export const REVIVE_TIMER_CAP = 9;
-
-export const REVIVE_HAND_CATEGORIES: readonly ShapeCategory[] = ["small", "medium"];
 
 /** Bolts currency reward formula (BUILD_SPEC.md §8.1):
  *  Bolts = floor(score / BOLTS_SCORE_DIVISOR) + successfully defused pieces. */

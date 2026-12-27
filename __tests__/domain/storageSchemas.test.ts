@@ -1,10 +1,12 @@
-import { createInitialGameState } from "../../src/domain/game";
+import { applyRevive, createInitialGameState } from "../../src/domain/game";
+import { CONTINUE_NOW, endedRunWithFuses } from "../fixtures/continueBoards";
 import {
   ACTIVE_RUN_SCHEMA_VERSION,
   PROFILE_SCHEMA_VERSION,
   SETTINGS_SCHEMA_VERSION,
   defaultProfile,
   defaultSettings,
+  isValidGameState,
   parseActiveRun,
   parseProfile,
   parseSettings,
@@ -56,6 +58,15 @@ function envelopeWithTimedPiece(): PersistedActiveRun {
 }
 
 describe("parseActiveRun", () => {
+  it("a run saved right after a continue that cut a fuse piece is a valid active run", () => {
+    const continued = applyRevive(endedRunWithFuses(), CONTINUE_NOW + 60_000);
+    expect(continued.ok).toBe(true);
+
+    expect(isValidGameState(continued.state)).toBe(true);
+    const parsed = parseActiveRun(JSON.stringify({ ...validEnvelope(), state: continued.state }));
+    expect(parsed?.state).toEqual(continued.state);
+  });
+
   it("round-trips a valid saved run", () => {
     const raw = JSON.stringify(validEnvelope());
     const parsed = parseActiveRun(raw);

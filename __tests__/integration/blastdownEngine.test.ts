@@ -167,7 +167,7 @@ describe("BlastDown engine integration", () => {
     expect(clearResult.state.grid[7].every((cell) => cell.kind === "empty")).toBe(true);
   });
 
-  it("revive restores a failed run and play continues", () => {
+  it("the continue blasts the fullest lines and play continues with the same hand", () => {
     const grid = makeEmptyGrid(8);
     for (let row = 0; row < 4; row++) {
       for (let column = 0; column < 8; column++) {
@@ -200,12 +200,16 @@ describe("BlastDown engine integration", () => {
 
     expect(state.status).toBe("playing");
     expect(state.score).toBe(777);
-    expect(state.combo).toBe(0);
-    expect(state.grid[2][2]).toEqual({ kind: "empty" });
-    expect(state.activeTimers.survivor.remainingTurns).toBe(6);
+    expect(state.combo).toBe(2);
+    // Rows 0 and 1 and columns 5 and 0 are the fullest; row 2's rubble stays.
+    expect(reviveResult.events).toEqual([{ type: "reviveApplied", rows: [0, 1], columns: [5, 0] }]);
+    expect(state.grid[2][2]).toEqual({ kind: "rubble", explosionId: "e-old" });
+    // The fuse's numbered cell was in column 5: it is gone, without a bonus.
+    expect(state.activeTimers.survivor).toBeUndefined();
+    expect(state.grid[5][5]).toEqual({ kind: "empty" });
     expect(state.reviveUsed).toBe(true);
 
-    // Play continues with the replacement hand.
+    // Play continues with the same hand.
     const nextPiece = state.hand[0];
     const shape = getShapeById(nextPiece.shapeId)!;
     expect(canPlaceShapeAnywhere(state.grid, shape)).toBe(true);

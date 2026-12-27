@@ -7,7 +7,6 @@ import {
 } from "../../src/domain/game";
 import type { ActiveTimedPiece, GameState, GridCell } from "../../src/domain/gameTypes";
 import type { GameEvent } from "../../src/domain/events";
-import { getShapeById } from "../../src/domain/shapes";
 
 const NOW = 1_752_800_000_000;
 
@@ -267,7 +266,7 @@ describe("rewarded defuse power-up", () => {
   });
 });
 
-describe("revive power-up", () => {
+describe("the continue: refusals", () => {
   function gameOverState(): GameState {
     const grid = makeEmptyGrid(8);
     // Top half full of normal blocks, rubble pockets, one timed survivor.
@@ -292,37 +291,6 @@ describe("revive power-up", () => {
     });
   }
 
-  it("restores the run: rubble cleared, timers +2 capped, new small/medium hand", () => {
-    const state = gameOverState();
-    const result = applyRevive(state, NOW);
-
-    expect(result.ok).toBe(true);
-    expect(result.state.status).toBe("playing");
-    expect(result.state.grid[3][3]).toEqual({ kind: "empty" });
-    expect(result.state.grid[3][4]).toEqual({ kind: "empty" });
-    // 8 + 2 capped at 9.
-    expect(result.state.activeTimers.survivor.remainingTurns).toBe(9);
-    expect(result.state.score).toBe(1234);
-    expect(result.state.combo).toBe(0);
-    expect(result.state.reviveUsed).toBe(true);
-    expect(result.state.hand).toHaveLength(3);
-    for (const piece of result.state.hand) {
-      const category = getShapeById(piece.shapeId)!.category;
-      expect(["small", "medium"]).toContain(category);
-    }
-    expect(eventTypes(result.events)).toContain("reviveApplied");
-    expect(eventTypes(result.events)).toContain("handRefilled");
-  });
-
-  it("adds two turns without exceeding the cap for low timers", () => {
-    const state = {
-      ...gameOverState(),
-      activeTimers: { survivor: timer("survivor", 3, 4) },
-    };
-    const result = applyRevive(state, NOW);
-    expect(result.state.activeTimers.survivor.remainingTurns).toBe(5);
-  });
-
   it("rejects a second revive", () => {
     const state = { ...gameOverState(), reviveUsed: true };
     const result = applyRevive(state, NOW);
@@ -334,13 +302,6 @@ describe("revive power-up", () => {
     const state = { ...gameOverState(), status: "playing" as const };
     const result = applyRevive(state, NOW);
     expect(result.ok).toBe(false);
-  });
-
-  it("advances the rng deterministically for the replacement hand", () => {
-    const first = applyRevive(gameOverState(), NOW);
-    const second = applyRevive(gameOverState(), NOW);
-    expect(first.state).toEqual(second.state);
-    expect(first.state.rngState).not.toBe(gameOverState().rngState);
   });
 
   it("a rejected revive returns the exact same state object (no mutation)", () => {

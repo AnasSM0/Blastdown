@@ -1,5 +1,12 @@
-import { createInitialGameState, GAME_STATE_VERSION, placePiece } from "../../src/domain/game";
+import {
+  applyRevive,
+  createInitialGameState,
+  GAME_STATE_VERSION,
+  placePiece,
+} from "../../src/domain/game";
+import type { DailyDate } from "../../src/domain/daily/dailyDate";
 import type { GameState, GridCell } from "../../src/domain/gameTypes";
+import { CONTINUE_NOW, endedRunWithFuses } from "../fixtures/continueBoards";
 import { getShapeById } from "../../src/domain/shapes";
 import type { GameEvent } from "../../src/domain/events";
 
@@ -289,6 +296,104 @@ describe("placePiece — classic resolution", () => {
     const result = placePiece(state, "h1", { row: 3, column: 2 }, NOW);
     for (const cell of tShape.cells) {
       expect(result.state.grid[3 + cell.row][2 + cell.column].kind).not.toBe("empty");
+    }
+  });
+});
+
+describe("the continue (applyRevive)", () => {
+  function continued(state: GameState = endedRunWithFuses()) {
+    return applyRevive(state, CONTINUE_NOW + 60_000);
+  }
+
+  it("continue keeps score, combo, turn, hand and rngState and awards nothing", () => {
+    const before = endedRunWithFuses();
+    const { ok, state } = continued(before);
+
+    expect(ok).toBe(true);
+    expect(state.score).toBe(before.score);
+    expect(state.combo).toBe(before.combo);
+    expect(state.bestCombo).toBe(before.bestCombo);
+    expect(state.placementsSinceClear).toBe(before.placementsSinceClear);
+    expect(state.turn).toBe(before.turn);
+    expect(state.piecesPlaced).toBe(before.piecesPlaced);
+    expect(state.hand).toEqual(before.hand);
+    expect(state.rngState).toBe(before.rngState);
+    expect(state.handRefills).toBe(before.handRefills);
+    expect(state.freezeTurnsRemaining).toBe(before.freezeTurnsRemaining);
+    expect(state.linesCleared).toBe(before.linesCleared);
+    expect(state.piecesDefused).toBe(before.piecesDefused);
+    expect(state.rubbleCleared).toBe(before.rubbleCleared);
+    expect(state.explosions).toBe(before.explosions);
+  });
+
+  it("continue sets reviveUsed, clears undo and returns to playing", () => {
+    const before = { ...endedRunWithFuses(), undo: endedRunWithFuses() };
+    const { state } = continued(before);
+
+    expect(state.reviveUsed).toBe(true);
+    expect(state.undo).toBeNull();
+    expect(state.status).toBe("playing");
+    expect(state.lastUpdatedAt).toBe(CONTINUE_NOW + 60_000);
+  });
+
+  it("a second continue in the same run is refused", () => {
+    const once = continued().state;
+    const ended = { ...once, status: "gameOver" as const };
+
+    const again = applyRevive(ended, CONTINUE_NOW + 70_000);
+
+    expect(again.ok).toBe(false);
+    expect(again.state).toBe(ended);
+  });
+
+  it("a Daily run refuses the continue", () => {
+    const daily = {
+      ...endedRunWithFuses(),
+      daily: { date: "2026-12-27" as DailyDate, versionId: 1, candidate: 0, practice: false },
+    };
+
+    expect(continued(daily).ok).toBe(false);
+  });
+
+  it("a fuse whose numbered cell is blasted is removed without points and its other cells become plain blocks", () => {
+    const before = endedRunWithFuses();
+    const { state } = continued(before);
+
+    expect(state.activeTimers.fA).toBeUndefined();
+    expect(state.grid[0][4]).toEqual({ kind: "empty" });
+    expect(state.grid[1][4]).toEqual({ kind: "normal", colorId: "purple" });
+    expect(state.score).toBe(before.score);
+    expect(state.piecesDefused).toBe(before.piecesDefused);
+  });
+
+  it("a fuse whose numbered cell survives keeps its timer and count", () => {
+    const before = endedRunWithFuses();
+    const { state } = continued(before);
+
+    expect(state.activeTimers.fB).toEqual(before.activeTimers.fB);
+    expect(state.grid[5][1]).toEqual({ kind: "timed", pieceInstanceId: "fB", colorId: "green" });
+    expect(state.grid[5][2]).toEqual({ kind: "empty" });
+  });
+
+  it("emits only reviveApplied with the rows and columns", () => {
+    const { events } = continued();
+
+    expect(events).toEqual([{ type: "reviveApplied", rows: [0, 2], columns: [0, 2] }]);
+  });
+
+  it("clears exactly the chosen rows and columns and nothing else", () => {
+    const before = endedRunWithFuses();
+    const { state } = continued(before);
+
+    for (let row = 0; row < 8; row++) {
+      for (let column = 0; column < 8; column++) {
+        const blasted = row === 0 || row === 2 || column === 0 || column === 2;
+        if (blasted) {
+          expect(state.grid[row][column]).toEqual({ kind: "empty" });
+        } else if (!(row === 1 && column === 4)) {
+          expect(state.grid[row][column]).toEqual(before.grid[row][column]);
+        }
+      }
     }
   });
 });

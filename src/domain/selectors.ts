@@ -268,9 +268,8 @@ export function canApplyRewardedDefuse(state: GameState): boolean {
   );
 }
 
-/** @deprecated Dormant legacy selector; V1 has no Revive offer.
- * True when the one-per-run rewarded revive is still available from the
- *  game-over state. Mirrors `applyRevive`'s precondition. */
+/** True when the one-per-run continue is still available from the game-over
+ *  state of a normal run. Mirrors `applyRevive`'s precondition. */
 export function canRevive(state: GameState): boolean {
   return state.status === "gameOver" && !state.reviveUsed && !state.daily;
 }

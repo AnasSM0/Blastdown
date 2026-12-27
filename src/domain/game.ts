@@ -10,6 +10,7 @@ import { applyPlacement, isValidPlacement, type CellPosition } from "./placement
 import { clearLines, detectCompletedLines } from "./lineClearing";
 import { calculateTurnScore } from "./scoring";
 import { isGameOver } from "./gameOver";
+import { chooseBlastLines } from "./continueBlast";
 import { startingCountdownForTurn } from "./timers";
 import { resolveExpirations } from "./explosions";
 import {
@@ -17,9 +18,6 @@ import {
   DEFUSE_BONUS_PER_REMAINING_TURN,
   EXPLOSION_SCORE_PENALTY,
   FREEZE_PLACEMENTS,
-  REVIVE_HAND_CATEGORIES,
-  REVIVE_TIMER_BONUS,
-  REVIVE_TIMER_CAP,
   TIMER_WARNING_VALUES,
 } from "../config/balance";
 
@@ -440,68 +438,40 @@ export function undoLastMove(state: GameState, now: number): TurnResult {
   return { ok: true, state: nextState, events: [{ type: "moveUndone" }] };
 }
 
-/** @deprecated Dormant legacy rule; no V1 route or ad placement invokes it.
- * Rewarded revive: one per run, only from the game-over state
- *  (BUILD_SPEC.md §6.15). A failed or cancelled reward must simply never
- *  call this — rejected calls return the input state untouched. */
+/** The continue: one per normal run, only from game over, after the player has
+ *  watched an advertisement (stage 4a). It clears the fullest rows and columns
+ *  (`chooseBlastLines`) and changes nothing else: no points, no lines counted,
+ *  no combo, the same hand and the same seeded sequence. A fuse piece whose
+ *  numbered cell is cleared is removed as a line clear removes it, without a
+ *  bonus; nothing explodes. A failed or cancelled advertisement must simply
+ *  never call this; a refused call returns the input state untouched. */
 export function applyRevive(state: GameState, now: number): TurnResult {
   if (state.status !== "gameOver" || state.reviveUsed || state.daily) {
     return reject(state);
   }
 
-  const events: GameEvent[] = [];
-
-  // Remove all rubble.
-  const grid = state.grid.map((row) =>
-    row.map((cell): typeof cell => (cell.kind === "rubble" ? { kind: "empty" } : cell)),
-  );
-
-  // Add moves to every active timer, capped.
-  const activeTimers = Object.fromEntries(
-    Object.entries(state.activeTimers).map(([id, timer]) => [
-      id,
-      {
-        ...timer,
-        remainingTurns: Math.min(timer.remainingTurns + REVIVE_TIMER_BONUS, REVIVE_TIMER_CAP),
-      },
-    ]),
-  );
-
-  // Replace the hand with small/medium pieces.
-  const refill = generateHand(state.rngState, {
-    refillIndex: state.handRefills,
-    categories: REVIVE_HAND_CATEGORIES,
-    turn: state.turn + 1,
-    grid,
-    firstRun: state.firstRun === true,
-  });
-
-  events.push({ type: "reviveApplied" });
-  events.push({ type: "handRefilled", handIds: refill.hand.map((piece) => piece.handId) });
-  if (state.combo !== 0) {
-    events.push({ type: "comboChanged", combo: 0 });
+  const { rows, columns } = chooseBlastLines(state.grid, state.hand);
+  const rowSet = new Set(rows);
+  const columnSet = new Set(columns);
+  let grid = clearLines(state.grid, rows, columns);
+  let activeTimers: Record<string, ActiveTimedPiece> = { ...state.activeTimers };
+  for (const timer of Object.values(state.activeTimers)) {
+    if (rowSet.has(timer.core.row) || columnSet.has(timer.core.column)) {
+      grid = releasePieceCells(grid, timer.id);
+      activeTimers = Object.fromEntries(
+        Object.entries(activeTimers).filter(([id]) => id !== timer.id),
+      );
+    }
   }
 
   const nextState: GameState = {
     ...state,
     grid,
     activeTimers,
-    hand: refill.hand,
-    rngState: refill.nextRngState,
-    handRefills: state.handRefills + 1,
-    combo: 0,
-    placementsSinceClear: 0,
     reviveUsed: true,
     status: "playing",
     undo: null,
     lastUpdatedAt: now,
   };
-
-  // The board may still be unplayable if it is packed with normal blocks.
-  if (isGameOver(nextState.grid, nextState.hand)) {
-    nextState.status = "gameOver";
-    events.push({ type: "gameOver" });
-  }
-
-  return { ok: true, state: nextState, events };
+  return { ok: true, state: nextState, events: [{ type: "reviveApplied", rows, columns }] };
 }

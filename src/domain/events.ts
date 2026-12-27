@@ -23,7 +23,8 @@ export type GameEvent =
   | { type: "freezeActivated"; placementsRemaining: number }
   | { type: "freezeConsumed"; placementsRemaining: number }
   | { type: "defuseActivated"; pieceId: string }
-  | { type: "reviveApplied" }
+  /** The continue cleared these rows and columns (no points, no clear). */
+  | { type: "reviveApplied"; rows: number[]; columns: number[] }
   /** The last placement and all it caused were taken back. */
   | { type: "moveUndone" }
   | { type: "gameOver" }

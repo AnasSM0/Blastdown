@@ -271,7 +271,9 @@ describe("buildCandyScene: placing and stars", () => {
   });
 
   it("makes nothing for a change that was not a placement", () => {
-    expect(buildCandyScene(input({ events: [{ type: "reviveApplied" }] }))).toBeNull();
+    expect(
+      buildCandyScene(input({ events: [{ type: "reviveApplied", rows: [0], columns: [0] }] })),
+    ).toBeNull();
   });
 });
 
