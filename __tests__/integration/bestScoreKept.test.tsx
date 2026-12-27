@@ -13,19 +13,23 @@ import {
 } from "../../src/services/storage";
 import { settleRun } from "../../src/services/profile/settlement";
 import { defaultProfile, parseProfile } from "../../src/services/storage/schemas";
+import { AnalyticsServiceProvider } from "../../src/services/analytics/AnalyticsServiceProvider";
+import { createMemoryAnalyticsService } from "../../src/services/analytics/MemoryAnalyticsService";
 import { GameSessionProvider, useGameSession } from "../../src/state/GameSessionProvider";
 import { ProfileProvider, useProfile } from "../../src/state/ProfileProvider";
 
 const NOW = 1_797_500_000_000;
 
-function launch(storage: StorageService) {
+function launch(storage: StorageService, analytics = createMemoryAnalyticsService()) {
   function Wrapper({ children }: { children: ReactNode }) {
     return (
-      <StorageServiceProvider service={storage}>
-        <ProfileProvider now={() => NOW}>
-          <GameSessionProvider>{children}</GameSessionProvider>
-        </ProfileProvider>
-      </StorageServiceProvider>
+      <AnalyticsServiceProvider service={analytics}>
+        <StorageServiceProvider service={storage}>
+          <ProfileProvider now={() => NOW}>
+            <GameSessionProvider>{children}</GameSessionProvider>
+          </ProfileProvider>
+        </StorageServiceProvider>
+      </AnalyticsServiceProvider>
     );
   }
   return renderHook(() => ({ session: useGameSession(), profile: useProfile() }), {
@@ -60,9 +64,9 @@ function storedProfile(storage: ReturnType<typeof createMemoryStorageService>) {
 }
 
 describe("the best score is never lost", () => {
-  it("is saved when the run ends, before Results opens", async () => {
+  it("is saved when a run with no continue left ends, before Results opens", async () => {
     const storage = createMemoryStorageService();
-    await writeActiveRun(storage, oneMoveFromTheEnd(), 1, NOW);
+    await writeActiveRun(storage, { ...oneMoveFromTheEnd(), reviveUsed: true }, 1, NOW);
     const { result } = await launch(storage);
     await waitFor(() => expect(result.current.session.canContinue).toBe(true));
     await waitFor(() => expect(result.current.profile.loaded).toBe(true));
@@ -81,6 +85,44 @@ describe("the best score is never lost", () => {
       result.current.session.settleCurrentRun();
     });
     expect(result.current.profile.profile.totalRuns).toBe(1);
+  });
+
+  it("a best score reached before the continue offer survives closing the game on the panel", async () => {
+    const storage = createMemoryStorageService();
+    await writeActiveRun(storage, oneMoveFromTheEnd(), 1, NOW);
+    const first = await launch(storage);
+    await waitFor(() => expect(first.result.current.session.canContinue).toBe(true));
+    await waitFor(() => expect(first.result.current.profile.loaded).toBe(true));
+    await act(async () => {
+      first.result.current.session.controller.place("last", { row: 0, column: 0 });
+    });
+    expect(first.result.current.session.controller.state.status).toBe("gameOver");
+    // The panel offers the continue; the game is closed on it.
+    await act(async () => first.result.current.session.flushActiveRun());
+    expect(storedProfile(storage).totalRuns).toBe(0);
+    await first.unmount();
+
+    const analytics = createMemoryAnalyticsService();
+    const second = await launch(storage, analytics);
+    await waitFor(() => expect(storedProfile(storage).totalRuns).toBe(1));
+    expect(storedProfile(storage)).toMatchObject({ bestScore: 5001, finishedRuns: 1 });
+    await waitFor(async () => expect(await loadActiveRun(storage)).toBeNull());
+    expect(second.result.current.session.canContinue).toBe(false);
+    // The run never reached its end in the first launch's statistics.
+    expect(analytics.byName("run_end")).toEqual([expect.objectContaining({ score: 5001 })]);
+    await second.unmount();
+
+    const third = createMemoryAnalyticsService();
+    await writeActiveRun(
+      storage,
+      { ...oneMoveFromTheEnd(), status: "gameOver", score: 5001 },
+      1,
+      NOW,
+    );
+    const again = await launch(storage, third);
+    await waitFor(async () => expect(await loadActiveRun(storage)).toBeNull());
+    expect(again.result.current.profile.profile.totalRuns).toBe(1);
+    expect(third.count("run_end")).toBe(0);
   });
 
   it("counts a finished run found at launch once, then forgets the run", async () => {

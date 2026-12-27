@@ -30,8 +30,9 @@ export default function ResultsScreen() {
   useEffect(() => {
     if (!settledRef.current) {
       settledRef.current = true;
-      clearActiveRun();
+      // Counted first, so the best score is written before the save is cleared.
       settleCurrentRun();
+      clearActiveRun();
       track({ name: "results_view" });
     }
   }, [clearActiveRun, settleCurrentRun, track]);

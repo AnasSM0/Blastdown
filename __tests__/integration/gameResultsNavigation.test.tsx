@@ -14,6 +14,7 @@ const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockClearActiveRun = jest.fn();
 const mockStartNewRun = jest.fn();
+const mockSettleCurrentRun = jest.fn();
 
 const mockController: GameController = {
   state: {
@@ -52,6 +53,7 @@ jest.mock("../../src/state/GameSessionProvider", () => ({
     controller: mockController,
     startNewRun: mockStartNewRun,
     clearActiveRun: mockClearActiveRun,
+    settleCurrentRun: mockSettleCurrentRun,
     flushActiveRun: () => Promise.resolve(),
   }),
 }));
@@ -62,6 +64,7 @@ describe("game-over route finalization", () => {
     mockPush.mockClear();
     mockBack.mockClear();
     mockClearActiveRun.mockClear();
+    mockSettleCurrentRun.mockClear();
   });
 
   async function renderCompletedGame() {
@@ -86,6 +89,11 @@ describe("game-over route finalization", () => {
     await fireEvent.press(await result.findByTestId("run-end-results", {}, { timeout: 3000 }));
 
     expect(mockClearActiveRun).toHaveBeenCalledTimes(1);
+    // A run that could still have continued is counted before its save goes.
+    expect(mockSettleCurrentRun).toHaveBeenCalledTimes(1);
+    expect(mockSettleCurrentRun.mock.invocationCallOrder[0]).toBeLessThan(
+      mockClearActiveRun.mock.invocationCallOrder[0],
+    );
     expect(mockReplace).toHaveBeenCalledWith("/results");
     expect(mockPush).not.toHaveBeenCalled();
     expect(mockBack).not.toHaveBeenCalled();

@@ -12,6 +12,7 @@ import {
 import { dailyPuzzleFor } from "../domain/daily/dailyPuzzle";
 import { createDailyGameState } from "../domain/game";
 import type { GameState } from "../domain/gameTypes";
+import { canRevive } from "../domain/selectors";
 import { useGameController, type GameController } from "../hooks/useGameController";
 import {
   useGamePersistence,
@@ -19,6 +20,7 @@ import {
   type LoadedRun,
 } from "../hooks/useGamePersistence";
 import { useAnalytics } from "../services/analytics/AnalyticsServiceProvider";
+import type { AnalyticsEvent } from "../services/analytics/types";
 import {
   bestScoreFor,
   runId,
@@ -73,6 +75,22 @@ export type GameSession = {
 
 const GameSessionContext = createContext<GameSession | null>(null);
 
+/** The terminal event of a normal run, with its final totals. */
+function runEndEvent(state: GameState): AnalyticsEvent {
+  return {
+    name: "run_end",
+    score: state.score,
+    turn: state.turn,
+    bestCombo: state.bestCombo,
+    linesCleared: state.linesCleared,
+    piecesPlaced: state.piecesPlaced,
+    piecesDefused: state.piecesDefused,
+    explosions: state.explosions,
+    rubbleCleared: state.rubbleCleared,
+    durationMs: Math.max(0, state.lastUpdatedAt - state.startedAt),
+  };
+}
+
 export function GameSessionProvider({ children }: { children: ReactNode }) {
   const { profile, loaded: profileLoaded, updateProfile } = useProfile();
   // App-lifetime guard so a run settles once even if Results remounts or Back
@@ -98,11 +116,23 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
   const { track } = useAnalytics();
   const daily = useOptionalDaily();
 
-  // A finished run found at launch already logged its end before the app
-  // closed, so only its score is settled. The profile ignores a repeat.
+  // A finished run found at launch is settled; the profile ignores a repeat. Its
+  // end is logged here only if it was never counted: a run closed while its
+  // continue was still on offer. One counted before the app closed already
+  // logged its end. The updater can run again, so it only notes the answer.
   const settleFoundRun = useCallback(
-    (state: GameState) => updateProfile((profile) => settleRun(profile, state, Date.now()).profile),
-    [updateProfile],
+    async (state: GameState) => {
+      let notYetCounted = false;
+      const saved = await updateProfile((profile) => {
+        notYetCounted = profile.lastSettledRunId !== runId(state);
+        return settleRun(profile, state, Date.now()).profile;
+      });
+      if (notYetCounted && !state.daily) {
+        track(runEndEvent(state));
+      }
+      return saved;
+    },
+    [track, updateProfile],
   );
   const {
     hydrationState,
@@ -141,23 +171,20 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
     });
     // run_end fires from the same once-per-run guard as settlement, so restart /
     // Back / remount can never double-log the terminal event.
-    track({
-      name: "run_end",
-      score: state.score,
-      turn: state.turn,
-      bestCombo: state.bestCombo,
-      linesCleared: state.linesCleared,
-      piecesPlaced: state.piecesPlaced,
-      piecesDefused: state.piecesDefused,
-      explosions: state.explosions,
-      rubbleCleared: state.rubbleCleared,
-      durationMs: Math.max(0, state.lastUpdatedAt - state.startedAt),
-    });
+    track(runEndEvent(state));
   }, [controller, track, updateProfile]);
 
   // Settle as soon as the run ends rather than when Results opens, so closing
-  // the app on the game-over screen cannot lose a best score.
-  const runEnded = loaded === "normal" && hasActiveRun && controller.state.status === "gameOver";
+  // the app on the game-over screen cannot lose a best score. A run that may
+  // still continue is not over yet: it is counted when the player leaves it
+  // (PLAY AGAIN, see results) or, if the game is closed on its panel, at the
+  // next launch, which finds it saved at game over.
+  const endedState = controller.state;
+  const runEnded =
+    loaded === "normal" &&
+    hasActiveRun &&
+    endedState.status === "gameOver" &&
+    !canRevive(endedState);
   useEffect(() => {
     if (runEnded) {
       settleCurrentRun();

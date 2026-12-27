@@ -92,6 +92,42 @@ describe("the end of a normal run", () => {
     expect(result.queryByTestId("game-over-overlay")).toBeNull();
   });
 
+  it("the ending beat plays again after a continue", async () => {
+    const held: { controller: GameController | null } = { controller: null };
+    function Harness() {
+      const live = useGameController({ seed: "s", now: () => NOW, initialState: endedRun() });
+      useEffect(() => {
+        held.controller = live;
+      });
+      return <GameView controller={live} boardSize={328} />;
+    }
+    const result = await render(
+      <StorageServiceProvider service={createMemoryStorageService()}>
+        <SettingsProvider>
+          <AudioServiceProvider>
+            <AdServiceProvider>
+              <Harness />
+            </AdServiceProvider>
+          </AudioServiceProvider>
+        </SettingsProvider>
+      </StorageServiceProvider>,
+    );
+    expect(await result.findByTestId("run-end-panel", {}, { timeout: 3000 })).toBeTruthy();
+
+    await act(async () => {
+      expect(held.controller?.revive()).toBe(true);
+    });
+    expect(result.queryByTestId("run-end-panel")).toBeNull();
+    const continued = held.controller?.state;
+    if (!continued) throw new Error("no controller");
+    await act(async () => held.controller?.hydrate({ ...continued, status: "gameOver" }));
+
+    // The same run ended again: first the lost board, then the panel.
+    expect(result.getByTestId("run-end-label")).toHaveTextContent("NO SPACE LEFT");
+    expect(result.queryByTestId("run-end-panel")).toBeNull();
+    expect(await result.findByTestId("run-end-panel", {}, { timeout: 3000 })).toBeTruthy();
+  });
+
   it("opens the results from see results, as END RUN did", async () => {
     const onResults = jest.fn();
     const result = await render(
@@ -205,6 +241,63 @@ describe("PLAY AGAIN on the real game screen", () => {
       .filter((name) => name === "run_start" || name === "run_end");
     expect(lifecycle).toEqual(["run_start", "run_end", "run_start"]);
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+});
+
+describe("leaving an ended run from the pause menu", () => {
+  beforeEach(() => mockReplace.mockClear());
+
+  it("Home from the pause menu during the ending beat counts a run that could still continue", async () => {
+    const storage = createMemoryStorageService();
+    storage.seed(
+      STORAGE_KEYS.profile,
+      JSON.stringify({ ...defaultProfile(NOW), totalRuns: 3, tutorialCompleted: true }),
+    );
+    const probe: { session: ReturnType<typeof useGameSession> | null } = { session: null };
+    function Probe() {
+      const current = useGameSession();
+      useEffect(() => {
+        probe.session = current;
+      });
+      return null;
+    }
+    const live = () => {
+      if (!probe.session) throw new Error("the session is not up yet");
+      return probe.session;
+    };
+    const result = await render(
+      <StorageServiceProvider service={storage}>
+        <SettingsProvider>
+          <AudioServiceProvider>
+            <AdServiceProvider>
+              <ProfileProvider>
+                <GameSessionProvider>
+                  <Probe />
+                  <GameScreen />
+                </GameSessionProvider>
+              </ProfileProvider>
+            </AdServiceProvider>
+          </AudioServiceProvider>
+        </SettingsProvider>
+      </StorageServiceProvider>,
+    );
+    await waitFor(() => expect(probe.session?.hydrated).toBe(true));
+    await act(async () => live().startNewRun());
+    await act(async () =>
+      live().controller.hydrate({ ...live().controller.state, ...endRunPatch }),
+    );
+    expect(result.queryByTestId("run-end-panel")).toBeNull();
+
+    await fireEvent.press(result.getByTestId("pause-button"));
+    await fireEvent.press(await result.findByTestId("pause-home-button"));
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/"));
+    await waitFor(() =>
+      expect(JSON.parse(storage.store.get(STORAGE_KEYS.profile) ?? "{}")).toMatchObject({
+        totalRuns: 4,
+        bestScore: 900,
+      }),
+    );
   });
 });
 

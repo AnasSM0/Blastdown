@@ -77,3 +77,27 @@ export function endedRunWithFuses(): GameState {
     lastUpdatedAt: CONTINUE_NOW + 50_000,
   };
 }
+
+/** A normal run whose next placement, `last` at row 0 column 0, leaves no legal
+ *  move; `stuck` cannot fit before or after. */
+export function oneMoveFromTheEnd(now: number, overrides: Partial<GameState> = {}): GameState {
+  const grid: GridCell[][] = Array.from({ length: 8 }, () =>
+    Array.from({ length: 8 }, (): GridCell => ({ kind: "normal", colorId: "cyan" })),
+  );
+  for (let row = 0; row < 8; row++) {
+    grid[row][row] = { kind: "empty" };
+    grid[row][(row + 1) % 8] = { kind: "empty" };
+  }
+  return {
+    ...createInitialGameState("near-end", now),
+    turn: 30,
+    piecesPlaced: 30,
+    score: 5000,
+    grid,
+    hand: [
+      { handId: "last", shapeId: "single", colorId: "amber", live: false },
+      { handId: "stuck", shapeId: "square2x2", colorId: "purple", live: false },
+    ],
+    ...overrides,
+  };
+}

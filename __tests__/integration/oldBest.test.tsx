@@ -40,14 +40,21 @@ function withBest(bestScore: number) {
 
 type Launched = Awaited<ReturnType<typeof launch>>["result"];
 
-/** Starts a run and ends it with this score, as the board filling up would. */
+/** Starts a run and ends it with this score, as the board filling up would,
+ *  with its continue already used, so it is counted at once. */
 async function endRunWith(result: Launched, score: number) {
   await waitFor(() => expect(result.current.session.hydrated).toBe(true));
   await waitFor(() => expect(result.current.profile.loaded).toBe(true));
   await act(async () => result.current.session.startNewRun());
   const { controller } = result.current.session;
   await act(async () =>
-    controller.hydrate({ ...controller.state, score, piecesPlaced: 12, status: "gameOver" }),
+    controller.hydrate({
+      ...controller.state,
+      score,
+      piecesPlaced: 12,
+      status: "gameOver",
+      reviveUsed: true,
+    }),
   );
   // The run settles the moment it ends: the saved best already counts it.
   await waitFor(() => expect(result.current.profile.profile.totalRuns).toBe(5));

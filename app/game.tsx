@@ -785,9 +785,10 @@ export function GameView({
   // The end of a normal run. A Daily keeps its own ending. For a short beat the
   // lost board stays in full view with NO SPACE LEFT over the dimmed shelf;
   // then the panel rises. Reduced motion skips the beat.
+  // A continued run that ends again is a new ending, so its beat plays again.
   const endKey =
     state.status === "gameOver" && !dailyRun
-      ? `${controller.sessionGeneration}:${state.seed}:${state.startedAt}`
+      ? `${controller.sessionGeneration}:${state.seed}:${state.startedAt}:${state.reviveUsed ? 2 : 1}`
       : null;
   const [panelFor, setPanelFor] = useState<string | null>(null);
   useEffect(() => {
@@ -1201,6 +1202,7 @@ export default function GameScreen() {
     flushActiveRun,
     openPractice,
     bestAtSettlement,
+    settleCurrentRun,
   } = useGameSession();
   const daily = useOptionalDaily();
   // Single profile read path for the HUD best score; before load this is the
@@ -1224,16 +1226,24 @@ export default function GameScreen() {
     [held, loaded, profile.seenHints, recordHint],
   );
   const handleExit = useCallback(() => {
+    // An ended run left for Home (from the pause menu, during its ending beat)
+    // is counted now, even if it could still have continued.
+    if (controller.state.status === "gameOver") {
+      settleCurrentRun();
+    }
     router.replace("/");
-  }, [router]);
+  }, [controller, router, settleCurrentRun]);
   const handleResults = useCallback(() => {
     if (held) {
       router.replace("/daily-results");
       return;
     }
+    // A run that could still have continued is counted now, before its save
+    // is cleared, so its best score is written first.
+    settleCurrentRun();
     clearActiveRun();
     router.replace("/results");
-  }, [clearActiveRun, held, router]);
+  }, [clearActiveRun, held, router, settleCurrentRun]);
   // A practice try starts over as a fresh practice try, never a normal run.
   const handleRestart = useCallback(() => {
     if (held?.practice) {
