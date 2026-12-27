@@ -33,6 +33,30 @@ describe("the continue on the run-end panel (stage 4a)", () => {
     );
   });
 
+  it("the panel gets the continue advertisement ready as soon as it offers CONTINUE (final review)", async () => {
+    const service = createMockAdService();
+    const preload = jest.spyOn(service, "preloadRewarded");
+    const result = await renderOver(service);
+
+    await result.findByTestId("run-end-continue", {}, PANEL_WAIT);
+
+    expect(preload).toHaveBeenCalledTimes(1);
+    expect(preload).toHaveBeenCalledWith("rewarded_continue");
+  });
+
+  it("a panel without CONTINUE gets nothing ready (final review)", async () => {
+    const service = createMockAdService();
+    const preload = jest.spyOn(service, "preloadRewarded");
+    const result = await renderOver(service, jest.fn(), {
+      ...endedRunWithFuses(),
+      reviveUsed: true,
+    });
+
+    await result.findByTestId("run-end-panel", {}, PANEL_WAIT);
+
+    expect(preload).not.toHaveBeenCalled();
+  });
+
   it("an earned continue resumes the same run with the same score and hand", async () => {
     const service = createMockAdService();
     const result = await renderOver(service);

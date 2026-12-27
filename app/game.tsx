@@ -76,7 +76,7 @@ import type { AudioService } from "../src/services/audio";
 import { bestBeforeRun, bestScoreFor } from "../src/services/profile/settlement";
 import { StorageServiceProvider, createMemoryStorageService } from "../src/services/storage";
 import { SettingsProvider, useSettings } from "../src/state/SettingsProvider";
-import { AdServiceProvider, REWARD_PLACEMENTS } from "../src/services/ads";
+import { AdServiceProvider, REWARD_PLACEMENTS, useAdService } from "../src/services/ads";
 import type { AdService } from "../src/services/ads";
 import { AnalyticsServiceProvider, rewardOutcome, useAnalytics } from "../src/services/analytics";
 import type { AnalyticsService } from "../src/services/analytics";
@@ -354,6 +354,7 @@ export function GameView({
     feedback.interrupt();
   }, [feedback, flushActiveRun]);
   const reward = useRewardedAction({ beforeShow: beforeReward, afterShow: feedback.restore });
+  const adService = useAdService();
   const [restartConfirmation, setRestartConfirmation] = useState<"closed" | "open">("closed");
   const restartTransitionRef = useRef(false);
   const homeTransitionRef = useRef(false);
@@ -842,10 +843,21 @@ export function GameView({
     offeredForRef.current = endKey;
     track({ name: "continue_offer" });
   }, [continueAvailable, endKey, runEndPanelShown, track]);
+  // The continue advertisement is loaded as soon as the panel offers it, so a
+  // tap usually shows it at once. This never asks the consent form.
+  const preloadedForRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!runEndPanelShown || !continueAvailable || endKey === null) return;
+    if (preloadedForRef.current === endKey) return;
+    preloadedForRef.current = endKey;
+    void adService.preloadRewarded(REWARD_PLACEMENTS.continue).catch(() => {});
+  }, [adService, continueAvailable, endKey, runEndPanelShown]);
   const continueOffer = useMemo(
     () =>
-      continueAvailable ? { noAd: noAdFor === endKey, onContinue: handleContinue } : undefined,
-    [continueAvailable, endKey, handleContinue, noAdFor],
+      continueAvailable
+        ? { noAd: noAdFor === endKey, pending: reward.pending, onContinue: handleContinue }
+        : undefined,
+    [continueAvailable, endKey, handleContinue, noAdFor, reward.pending],
   );
   // PLAY AGAIN starts the next run in place. On the real route it counts the
   // ended run, shows the advertisement between runs if one is due, then starts

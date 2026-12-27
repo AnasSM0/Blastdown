@@ -21,7 +21,8 @@ type RunEndPanelProps = {
   reducedMotion?: boolean;
   /** The run's one continue (stage 4a). Absent when the run has none left.
    *  `noAd`: no advertisement could be shown, so the line replaces the button. */
-  continueOffer?: { noAd: boolean; onContinue: () => void };
+  /** `pending`: its advertisement is on the way; the button shows it is busy. */
+  continueOffer?: { noAd: boolean; pending?: boolean; onContinue: () => void };
 };
 
 /** The words on the continue, exactly as the owner approved them. */
@@ -126,10 +127,10 @@ export function RunEndPanel({
           <PressableFeedback
             onPress={handleContinue}
             reducedMotion={reduced}
-            style={styles.continue}
+            style={continueOffer.pending ? [styles.continue, styles.continueBusy] : styles.continue}
             accessibilityRole="button"
             accessibilityLabel={`Continue. ${CONTINUE_LINE}`}
-            accessibilityState={{ disabled }}
+            accessibilityState={continueOffer.pending ? { disabled, busy: true } : { disabled }}
             testID="run-end-continue"
           >
             <Text style={styles.continueText}>CONTINUE</Text>
@@ -218,6 +219,9 @@ const styles = StyleSheet.create({
     borderColor: colors.accent,
     alignItems: "center",
     justifyContent: "center",
+  },
+  continueBusy: {
+    opacity: 0.6,
   },
   continueText: {
     ...typography.buttonText,

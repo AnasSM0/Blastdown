@@ -25,9 +25,10 @@ jest.mock("react-native-google-mobile-ads", () => ({
   RewardedAd: { createForAdRequest: jest.fn() },
 }));
 
+import { AppState } from "react-native";
 import { AdEventType, InterstitialAd, RewardedAdEventType } from "react-native-google-mobile-ads";
 
-import { CONSENT_INFO_WAIT_MS } from "../../src/config/ads";
+import { CONSENT_INFO_WAIT_MS, INTERSTITIAL_RETURN_GRACE_MS } from "../../src/config/ads";
 import {
   createGoogleMobileAdsService,
   type AdUnitIds,
@@ -327,6 +328,114 @@ describe("GoogleMobileAdsService", () => {
       await service.requestConsent();
       expect(sdk.requestConsentInfo).toHaveBeenCalledTimes(1);
       expect(sdk.showConsentForm).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("never holding the player on slow consent (final review)", () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it("requestConsent waits for slow consent information only once a session", async () => {
+      jest.useFakeTimers();
+      const { sdk, service } = harness();
+      jest.mocked(sdk.requestConsentInfo).mockReturnValue(new Promise<ConsentInfo>(() => {}));
+
+      const first = service.requestConsent();
+      jest.advanceTimersByTime(CONSENT_INFO_WAIT_MS);
+      await first;
+
+      let done = false;
+      const second = service.requestConsent().then(() => {
+        done = true;
+      });
+      await flush();
+      expect(done).toBe(true);
+      await second;
+    });
+
+    it("after one slow wait, a failed request is asked again without waiting", async () => {
+      jest.useFakeTimers();
+      const { sdk, service } = harness();
+      let fail: (error: Error) => void = () => {};
+      jest.mocked(sdk.requestConsentInfo).mockReturnValueOnce(
+        new Promise<ConsentInfo>((_resolve, reject) => {
+          fail = reject;
+        }),
+      );
+      jest.mocked(sdk.requestConsentInfo).mockReturnValue(new Promise<ConsentInfo>(() => {}));
+
+      const first = service.requestConsent();
+      jest.advanceTimersByTime(CONSENT_INFO_WAIT_MS);
+      await first;
+      fail(new Error("offline"));
+      await flush();
+
+      let done = false;
+      const second = service.requestConsent().then(() => {
+        done = true;
+      });
+      await flush();
+      expect(done).toBe(true);
+      expect(sdk.requestConsentInfo).toHaveBeenCalledTimes(2);
+      await second;
+    });
+
+    it("preloadRewarded never shows the consent form", async () => {
+      const { ads, sdk, service } = harness();
+      jest.mocked(sdk.requestConsentInfo).mockResolvedValue(FORM_NEEDED);
+
+      await service.preloadRewarded("rewarded_continue");
+
+      expect(sdk.showConsentForm).not.toHaveBeenCalled();
+      expect(ads).toHaveLength(0);
+    });
+
+    it("a preload that could not load does not stop the tap from asking consent and loading", async () => {
+      const { ads, sdk, service } = harness();
+      jest.mocked(sdk.requestConsentInfo).mockResolvedValue(FORM_NEEDED);
+      await service.preloadRewarded("rewarded_continue");
+
+      const shown = service.showRewarded("rewarded_continue");
+      await emitLoaded(ads);
+      expect(sdk.showConsentForm).toHaveBeenCalledTimes(1);
+      ads[0].emit(AdEventType.CLOSED);
+      await expect(shown).resolves.toBe("closed");
+    });
+  });
+
+  describe("an advertisement between runs that never reports closing (final review)", () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it("finishes once the game has been back in front for a moment", async () => {
+      const handlers: ((state: string) => void)[] = [];
+      const subscription = jest
+        .spyOn(AppState, "addEventListener")
+        .mockImplementation((_type, handler) => {
+          handlers.push(handler as (state: string) => void);
+          return { remove: jest.fn() } as unknown as ReturnType<typeof AppState.addEventListener>;
+        });
+      const h = harness();
+      await loadInterstitial(h);
+      jest.useFakeTimers();
+
+      let result: string | null = null;
+      const shown = h.service.showInterstitial().then((value) => {
+        result = value;
+      });
+      await flush();
+      handlers.forEach((handler) => handler("background"));
+      handlers.forEach((handler) => handler("active"));
+      jest.advanceTimersByTime(INTERSTITIAL_RETURN_GRACE_MS - 1);
+      await flush();
+      expect(result).toBeNull();
+      jest.advanceTimersByTime(1);
+      await flush();
+      expect(result).toBe("shown");
+      await shown;
+      subscription.mockRestore();
     });
   });
 

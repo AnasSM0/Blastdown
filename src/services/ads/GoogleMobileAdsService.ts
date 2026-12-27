@@ -8,7 +8,9 @@ import mobileAds, {
   RewardedAdEventType,
 } from "react-native-google-mobile-ads";
 
-import { CONSENT_INFO_WAIT_MS } from "../../config/ads";
+import { AppState } from "react-native";
+
+import { CONSENT_INFO_WAIT_MS, INTERSTITIAL_RETURN_GRACE_MS } from "../../config/ads";
 import type {
   AdService,
   InterstitialResult,
@@ -104,8 +106,10 @@ const nativeSdk: GoogleMobileAdsSdk = {
   },
 };
 
-/** Resolves with `promise`, or with null once `ms` have passed. */
+/** Resolves with `promise`, or with null once `ms` have passed; with `ms` 0,
+ *  at once unless `promise` has already settled. */
 function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  if (ms <= 0) return Promise.race([promise, Promise.resolve(null)]);
   return new Promise<T | null>((resolve) => {
     const timer = setTimeout(() => resolve(null), ms);
     void promise.then((value) => {
@@ -149,8 +153,11 @@ function loadAd(ad: NativeRewardedAd, loadedEvent: AdEvent): Promise<NativeRewar
  * Consent: an answer is remembered for the app session, a failure is not, so
  * the next request asks again. A reward advertisement waits for the consent
  * information and the form, as before. Leaving a finished run waits at most
- * `CONSENT_INFO_WAIT_MS` for the information, then for the form if one is
- * needed. Loading the advertisement between runs never shows the form. */
+ * `CONSENT_INFO_WAIT_MS` for the information, once a session: after one such
+ * wait runs out it no longer waits for the information, only uses it once it
+ * has arrived. The form, once shown, is waited for: the player is answering it.
+ * Preloading (a reward advertisement or the one between runs) never shows the
+ * form. */
 export function createGoogleMobileAdsService(
   unitIds: AdUnitIds,
   sdk: GoogleMobileAdsSdk = nativeSdk,
@@ -161,6 +168,8 @@ export function createGoogleMobileAdsService(
   let consentAnswer: boolean | null = null;
   let infoRequest: Promise<ConsentInfo | null> | null = null;
   let formRequest: Promise<boolean | null> | null = null;
+  // Set once a wait for the consent information ran out this session.
+  let infoWaitSpent = false;
   let initialization: Promise<boolean> | null = null;
   let interstitialLoad: Promise<NativeInterstitialAd | null> | null = null;
   let loadedInterstitial: NativeInterstitialAd | null = null;
@@ -203,7 +212,13 @@ export function createGoogleMobileAdsService(
   async function gatherConsent(infoWaitMs?: number): Promise<boolean | null> {
     if (consentAnswer !== null) return consentAnswer;
     const pending = consentInfo();
-    const info = infoWaitMs === undefined ? await pending : await within(pending, infoWaitMs);
+    let info: ConsentInfo | null;
+    if (infoWaitMs === undefined) {
+      info = await pending;
+    } else {
+      info = await within(pending, infoWaitSpent ? 0 : infoWaitMs);
+      if (!info) infoWaitSpent = true;
+    }
     if (!info) return null;
     if (consentAnswer !== null) return consentAnswer;
     if (!info.formRequired) return info.canRequestAds;
@@ -235,17 +250,30 @@ export function createGoogleMobileAdsService(
     return initialize();
   }
 
-  function beginLoad(placement: RewardedPlacement): Promise<NativeRewardedAd | null> {
+  /** One load per placement. `askForm: false` (a preload) never shows the
+   *  consent form, and a load that ends with nothing is forgotten, so the tap
+   *  that follows asks for consent and loads again. */
+  function beginLoad(
+    placement: RewardedPlacement,
+    askForm = true,
+  ): Promise<NativeRewardedAd | null> {
     const existing = pendingLoads.get(placement);
     if (existing) return existing;
     const unitId = unitIds.rewarded[placement];
     if (!unitId) return Promise.resolve(null);
 
-    const pending = prepareForAds(gatherConsent())
+    const consent = askForm ? gatherConsent() : knownConsent();
+    const pending: Promise<NativeRewardedAd | null> = prepareForAds(consent)
       .then((canRequestAds) =>
         canRequestAds ? loadAd(sdk.createRewarded(unitId), RewardedAdEventType.LOADED) : null,
       )
-      .catch(() => null);
+      .catch(() => null)
+      .then((ad) => {
+        if (!ad && !askForm && pendingLoads.get(placement) === pending) {
+          pendingLoads.delete(placement);
+        }
+        return ad;
+      });
     pendingLoads.set(placement, pending);
     return pending;
   }
@@ -274,7 +302,7 @@ export function createGoogleMobileAdsService(
   return {
     async preloadRewarded(placement) {
       if (!unitIds.rewarded[placement]) return;
-      await beginLoad(placement);
+      await beginLoad(placement, false);
     },
 
     async showRewarded(placement): Promise<RewardedResult> {
@@ -341,9 +369,25 @@ export function createGoogleMobileAdsService(
       const result = await new Promise<InterstitialResult>((resolve) => {
         let settled = false;
         let unsubscribe = () => {};
+        let grace: ReturnType<typeof setTimeout> | null = null;
+        // A safety net: if the close is never reported, the advertisement is
+        // taken as closed a moment after the game is back in front.
+        const appState: { remove(): void } | undefined = AppState.addEventListener(
+          "change",
+          (state) => {
+            if (grace) clearTimeout(grace);
+            grace =
+              state === "active"
+                ? setTimeout(() => finish("shown"), INTERSTITIAL_RETURN_GRACE_MS)
+                : null;
+          },
+        );
         const finish = (value: InterstitialResult) => {
           if (settled) return;
           settled = true;
+          if (grace) clearTimeout(grace);
+          // Optional: some test doubles of AppState return no subscription.
+          appState?.remove();
           unsubscribe();
           ad.removeAllListeners();
           resolve(value);

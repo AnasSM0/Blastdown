@@ -18,3 +18,8 @@ export const FULL_SCREEN_AD_MIN_GAP_MS = 120_000;
  *  the background, and the form (if one is needed) is asked the next time the
  *  player leaves a run; it never appears in the middle of a run. */
 export const CONSENT_INFO_WAIT_MS = 2_000;
+
+/** If Google's advertisement between runs never reports that it closed, it is
+ *  taken as closed this long after the game is back in front, so the player is
+ *  never left on a screen that does not answer. */
+export const INTERSTITIAL_RETURN_GRACE_MS = 3_000;

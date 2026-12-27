@@ -96,6 +96,17 @@ describe("RunEndPanel", () => {
       expect(order.indexOf("run-end-continue")).toBeLessThan(order.indexOf("run-end-play-again"));
     });
 
+    it("CONTINUE shows it is busy while its advertisement is on the way (final review)", async () => {
+      const result = await panel({
+        disabled: true,
+        continueOffer: { noAd: false, pending: true, onContinue: jest.fn() },
+      }).view;
+
+      const button = result.getByTestId("run-end-continue");
+      expect(button.props.accessibilityState).toEqual({ disabled: true, busy: true });
+      expect(button).toHaveStyle({ opacity: 0.6 });
+    });
+
     it("shows no CONTINUE without an offer", async () => {
       const result = await panel().view;
 
