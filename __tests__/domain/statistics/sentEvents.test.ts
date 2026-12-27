@@ -47,6 +47,9 @@ const SENT: AnalyticsEvent[] = [
   { name: "defuse_result", result: "closed" },
   { name: "undo_offer" },
   { name: "undo_result", result: "failed" },
+  { name: "continue_offer" },
+  { name: "continue_result", result: "unavailable" },
+  { name: "between_runs_ad" },
   { name: "daily_start", verified: true },
   {
     name: "daily_finish",

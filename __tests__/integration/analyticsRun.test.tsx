@@ -5,6 +5,7 @@ import { GameScreenContent } from "../../app/game";
 import { createInitialGameState } from "../../src/domain/game";
 import type { GameState, GridCell } from "../../src/domain/gameTypes";
 import { createMockAdService } from "../../src/services/ads/MockAdService";
+import { endedRunWithFuses } from "../fixtures/continueBoards";
 import { AnalyticsServiceProvider } from "../../src/services/analytics/AnalyticsServiceProvider";
 import { createMemoryAnalyticsService } from "../../src/services/analytics/MemoryAnalyticsService";
 import type { MemoryAnalyticsService } from "../../src/services/analytics/MemoryAnalyticsService";
@@ -195,5 +196,72 @@ describe("reward instrumentation analytics", () => {
       name: "freeze_result",
       result: "earned",
     });
+  });
+});
+
+describe("continue analytics (stage 4a)", () => {
+  function renderEnded(initialState: GameState, ads = createMockAdService()) {
+    const analytics = createMemoryAnalyticsService();
+    const view = render(
+      <GameScreenContent
+        controllerOptions={{ seed: "continue-analytics", now: () => NOW, initialState }}
+        boardSize={328}
+        adService={ads}
+        analytics={analytics}
+      />,
+    );
+    return { view, analytics };
+  }
+
+  it("a panel that offers CONTINUE records one continue_offer", async () => {
+    const { view, analytics } = renderEnded(endedRunWithFuses());
+    const result = await view;
+
+    await result.findByTestId("run-end-continue", {}, { timeout: 3000 });
+
+    expect(analytics.byName("continue_offer")).toEqual([{ name: "continue_offer" }]);
+    expect(analytics.count("continue_result")).toBe(0);
+  });
+
+  it("an earned continue records continue_result earned", async () => {
+    const ads = createMockAdService({ rewarded: { rewarded_continue: "earned" } });
+    const { view, analytics } = renderEnded(endedRunWithFuses(), ads);
+    const result = await view;
+
+    const user = userEvent.setup();
+    await user.press(await result.findByTestId("run-end-continue", {}, { timeout: 3000 }));
+
+    await waitFor(() => expect(analytics.count("continue_result")).toBe(1));
+    expect(analytics.byName("continue_result")[0]).toEqual({
+      name: "continue_result",
+      result: "earned",
+    });
+    expect(analytics.count("continue_offer")).toBe(1);
+  });
+
+  it("a closed continue records continue_result closed and no second offer", async () => {
+    const ads = createMockAdService({ rewarded: { rewarded_continue: "closed" } });
+    const { view, analytics } = renderEnded(endedRunWithFuses(), ads);
+    const result = await view;
+
+    const user = userEvent.setup();
+    await user.press(await result.findByTestId("run-end-continue", {}, { timeout: 3000 }));
+
+    await waitFor(() => expect(analytics.count("continue_result")).toBe(1));
+    expect(analytics.byName("continue_result")[0]).toEqual({
+      name: "continue_result",
+      result: "closed",
+    });
+    expect(analytics.count("continue_offer")).toBe(1);
+  });
+
+  it("a panel without the offer records none", async () => {
+    const { view, analytics } = renderEnded({ ...endedRunWithFuses(), reviveUsed: true });
+    const result = await view;
+
+    await result.findByTestId("run-end-panel", {}, { timeout: 3000 });
+
+    expect(result.queryByTestId("run-end-continue")).toBeNull();
+    expect(analytics.count("continue_offer")).toBe(0);
   });
 });

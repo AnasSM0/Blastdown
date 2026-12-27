@@ -18,6 +18,9 @@ type SentName =
   | "defuse_result"
   | "undo_offer"
   | "undo_result"
+  | "continue_offer"
+  | "continue_result"
+  | "between_runs_ad"
   | "daily_start"
   | "daily_finish"
   | "daily_practice_start"
@@ -59,6 +62,9 @@ const SENT_FIELDS: { readonly [N in SentName]: { readonly [F in FieldsOf<N>]: tr
   defuse_result: { result: true },
   undo_offer: {},
   undo_result: { result: true },
+  continue_offer: {},
+  continue_result: { result: true },
+  between_runs_ad: {},
   daily_start: { verified: true },
   daily_finish: {
     score: true,

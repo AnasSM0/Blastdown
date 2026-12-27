@@ -6,6 +6,11 @@ import { useLeaveFinishedRun, useWarmBetweenRunsAd } from "../../src/hooks/useLe
 import { AdServiceProvider } from "../../src/services/ads";
 import { createMockAdService } from "../../src/services/ads/MockAdService";
 import type { AdService } from "../../src/services/ads/types";
+import { AnalyticsServiceProvider } from "../../src/services/analytics/AnalyticsServiceProvider";
+import {
+  createMemoryAnalyticsService,
+  type MemoryAnalyticsService,
+} from "../../src/services/analytics/MemoryAnalyticsService";
 import { AudioServiceProvider } from "../../src/services/audio";
 import {
   createNoOpAudioService,
@@ -48,6 +53,7 @@ function mount(
   pace: Partial<AdPace>,
   ads: AdService,
   audio: RecordingAudioService = createNoOpAudioService(),
+  analytics: MemoryAnalyticsService = createMemoryAnalyticsService(),
 ) {
   const storage: MemoryStorageService = createMemoryStorageService();
   storage.seed(
@@ -57,11 +63,13 @@ function mount(
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <StorageServiceProvider service={storage}>
-        <ProfileProvider now={() => NOW}>
-          <AudioServiceProvider service={audio}>
-            <AdServiceProvider service={ads}>{children}</AdServiceProvider>
-          </AudioServiceProvider>
-        </ProfileProvider>
+        <AnalyticsServiceProvider service={analytics}>
+          <ProfileProvider now={() => NOW}>
+            <AudioServiceProvider service={audio}>
+              <AdServiceProvider service={ads}>{children}</AdServiceProvider>
+            </AudioServiceProvider>
+          </ProfileProvider>
+        </AnalyticsServiceProvider>
       </StorageServiceProvider>
     );
   }
@@ -110,7 +118,8 @@ describe("useLeaveFinishedRun", () => {
       },
     });
     const audio = createNoOpAudioService();
-    const { result } = await mount({ finishedRuns: 2, nextAdAtRun: 2 }, ads, audio);
+    const analytics = createMemoryAnalyticsService();
+    const { result } = await mount({ finishedRuns: 2, nextAdAtRun: 2 }, ads, audio, analytics);
     await waitFor(() => expect(result.current.profile.loaded).toBe(true));
 
     await act(async () => result.current.leave(() => order.push("next")));
@@ -123,11 +132,18 @@ describe("useLeaveFinishedRun", () => {
     });
     // Sound is held while the advertisement is on screen.
     expect(audio.lifecycleCalls).toEqual(["suspend", "resume"]);
+    expect(analytics.byName("between_runs_ad")).toEqual([{ name: "between_runs_ad" }]);
   });
 
   it("calls next at once when the advertisement is not ready and leaves it due", async () => {
     const { ads } = recordingAds({ showInterstitial: async () => "unavailable" });
-    const { result } = await mount({ finishedRuns: 2, nextAdAtRun: 2 }, ads);
+    const analytics = createMemoryAnalyticsService();
+    const { result } = await mount(
+      { finishedRuns: 2, nextAdAtRun: 2 },
+      ads,
+      createNoOpAudioService(),
+      analytics,
+    );
     await waitFor(() => expect(result.current.profile.loaded).toBe(true));
     const next = jest.fn();
 
@@ -138,6 +154,7 @@ describe("useLeaveFinishedRun", () => {
       nextAdAtRun: 2,
       lastFullScreenAdAt: 0,
     });
+    expect(analytics.count("between_runs_ad")).toBe(0);
   });
 
   it("shows none within two minutes of the last full-screen advertisement", async () => {

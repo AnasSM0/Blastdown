@@ -824,6 +824,7 @@ export function GameView({
         controller.revive();
       })
       .then((result) => {
+        track({ name: "continue_result", result: rewardOutcome(result) });
         if (result === "unavailable" || result === "error") {
           setNoAdFor(endKey);
         }
@@ -831,7 +832,16 @@ export function GameView({
       .finally(() => {
         continueInFlightRef.current = false;
       });
-  }, [controller, endKey, feedback, reward, state]);
+  }, [controller, endKey, feedback, reward, state, track]);
+  // One continue_offer each time a panel appears with CONTINUE on it; a panel
+  // left open after a closed advertisement is the same offer.
+  const offeredForRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!runEndPanelShown || !continueAvailable || endKey === null) return;
+    if (offeredForRef.current === endKey) return;
+    offeredForRef.current = endKey;
+    track({ name: "continue_offer" });
+  }, [continueAvailable, endKey, runEndPanelShown, track]);
   const continueOffer = useMemo(
     () =>
       continueAvailable ? { noAd: noAdFor === endKey, onContinue: handleContinue } : undefined,

@@ -43,6 +43,11 @@ export type AnalyticsEvent =
   // Undo that asks for an ad; the free Undo is not logged.
   | { name: "undo_offer" }
   | { name: "undo_result"; result: RewardResultOutcome }
+  // The run's one continue (stage 4a): offered on a run-end panel, then resolved.
+  | { name: "continue_offer" }
+  | { name: "continue_result"; result: RewardResultOutcome }
+  // An advertisement between runs was shown (stage 4a).
+  | { name: "between_runs_ad" }
   // Run end + results.
   | {
       name: "run_end";

@@ -54,6 +54,9 @@ the settings keys). No free text.
 | `freeze_offer` / `freeze_result` | `result` on result                                                                                                         | Freeze ad requested / resolved                                   |
 | `defuse_offer` / `defuse_result` | `result` on result                                                                                                         | Defuse ad requested / resolved                                   |
 | `undo_offer` / `undo_result`     | `result` on result                                                                                                         | Undo ad requested / resolved; the free Undo is not logged        |
+| `continue_offer`                 | —                                                                                                                          | A run-end panel appears with CONTINUE on it (once per panel)     |
+| `continue_result`                | `result`                                                                                                                   | The continue advertisement resolved                              |
+| `between_runs_ad`                | —                                                                                                                          | An advertisement between runs was shown                          |
 | `run_end`                        | `score`, `turn`, `bestCombo`, `linesCleared`, `piecesPlaced`, `piecesDefused`, `explosions`, `rubbleCleared`, `durationMs` | Run settled (once)                                               |
 | `results_view`                   | —                                                                                                                          | Results screen shown (once)                                      |
 | `settings_changed`               | `setting`, `value` (0/1)                                                                                                   | A settings toggle changes                                        |
@@ -85,7 +88,8 @@ changes what the privacy policy promises, so it is the owner's decision.** A
 test fails when a new event is neither sent nor named as not sent.
 
 **Sent:** `session_end`, the `tutorial_*` events, `run_start`, `run_end`, the
-Freeze, Defuse and Undo offers and results, the `daily_*` and `streak_*` events,
+Freeze, Defuse and Undo offers and results, `continue_offer`, `continue_result`,
+`between_runs_ad`, the `daily_*` and `streak_*` events,
 `reminder_answer`, `settings_changed`, and `day_active`, which the statistics
 service records itself, once for each calendar date the game is used.
 
@@ -150,6 +154,7 @@ nothing is sent to say so. The choice and the first-open date stay on the phone.
 
 Crash reporting, purchase statistics, and statistics on iOS.
 
-Bolts, Themes/economy, Double Bolts, rewarded Revive, and interstitials are
-excluded from V1 and therefore have no current analytics events or required
-properties.
+Bolts, Themes/economy and Double Bolts are excluded and therefore have no
+current analytics events or required properties. The continue and the
+advertisement between runs (stage 4a) have the events above; Remove Ads has
+none yet (stage 4a-2).

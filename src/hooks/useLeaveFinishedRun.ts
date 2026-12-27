@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 
 import { afterBetweenRunsAd, isBetweenRunsAdDue } from "../domain/adPace";
 import { useAdService } from "../services/ads/AdServiceProvider";
+import { useAnalytics } from "../services/analytics";
 import { useAudioService } from "../services/audio/AudioServiceProvider";
 import { reportCaught } from "../services/diagnostics/reportError";
 import { useProfile } from "../state/ProfileProvider";
@@ -27,6 +28,7 @@ export function useLeaveFinishedRun(): (next: () => void) => void {
   const ads = useAdService();
   const audio = useAudioService();
   const { readProfile, updateProfile } = useProfile();
+  const { track } = useAnalytics();
 
   return useCallback(
     (next: () => void) => {
@@ -54,13 +56,14 @@ export function useLeaveFinishedRun(): (next: () => void) => void {
             ...current,
             ...afterBetweenRunsAd(current, shownAt),
           }));
+          track({ name: "between_runs_ad" });
         }
       };
       void leave()
         .catch((error: unknown) => reportCaught("reward", error, { phase: "between_runs_ad" }))
         .finally(goOn);
     },
-    [ads, audio, readProfile, updateProfile],
+    [ads, audio, readProfile, track, updateProfile],
   );
 }
 
