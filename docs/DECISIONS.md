@@ -3377,3 +3377,63 @@ run; closing the game on the run-end panel ends the run.
 Still needing a separate yes: the download of a purchase library, the changed
 privacy and store words, and any upload to Google Play. Building follows the
 standing split: Claude plans and reviews, a separate Opus 5.5 session builds.
+
+## 2026-12-27 — Stage 4a-1 (continue, advertisements between runs) built and reviewed
+
+A separate Opus 5.5 builder session built stage 4a-1 on
+`feat/v2-stage-4a-money-features` (commits 5b0772c to 73e3aa0) from
+`docs/superpowers/plans/2026-12-27-stage-4a-1-continue-and-between-run-ads.md`.
+Its record, with every ruling and the deferred minor findings, is
+`docs/superpowers/plans/2026-12-27-stage-4a-1-build-ledger.md`.
+
+What is built: CONTINUE on the run-end panel (one rewarded advertisement, once
+per normal run, the blast of the fullest rows and columns); the advertisement
+between runs at the "Standard" pace; Google's sample advertisement units and
+Google's consent form in hand-installed test builds; a run counted once, when
+it finally ends; three anonymous statistics events (`continue_offer`,
+`continue_result`, `between_runs_ad`). Remove Ads and the Google Play build
+type are stage 4a-2 and are not built.
+
+Claude's review, on 73e3aa0:
+
+- Rerun: `npx jest --silent` 235 suites passed, 1 skipped; 2,208 tests passed,
+  1 skipped. `npx tsc --noEmit` exit 0. `npx eslint src app __tests__ scripts`
+  exit 0.
+- Read by eye: the blast rule, the pace, the settlement change, the choice of
+  advertisement service per build kind, the Google adapter, the panel and both
+  screens. No fault found beyond the builder's own deferred list.
+- The emulator capture of the blast was checked cell by cell against the rule:
+  the two fullest rows and the two fullest columns (tie to the lower index)
+  were cleared, a fuse piece lost only the cell in a cleared row and kept its
+  count, the score did not change, and the piece in hand then fitted.
+- Phone-level fit: `scripts/test-update-build.json` is unchanged (runtime
+  `test-35`), no package and nothing under `android/` changed, so the result
+  can reach build 35 over the air.
+- Correction to the ledger: it says no statistics event from the emulator
+  session reached PostHog. They did; the ledger looked at the wrong hours. On
+  2026-12-27 between 13:35 and 14:25 UTC project 418093 holds, for build 35
+  and kind `test`, two `continue_offer`, one `continue_result` and one
+  `between_runs_ad`, at the times of the emulator captures. So the three new
+  events are seen arriving, and that emulator session is in the test data.
+
+Not checked: a real phone; the blast's sound; the consent form on a real
+European setting; a Daily Puzzle at a moment when an advertisement was due
+(covered by an automated test only).
+
+Open:
+
+- `AGENTS.md` still lists the continue and advertisements between runs as
+  stage 5 and as excluded. The builder's edit was refused by the automatic
+  check; Claude did not make it another way. It waits for the owner's word.
+  The replacement text is in the ledger under Task 8.
+- The changed privacy and store words are drafted in the ledger under "Words
+  for the owner" and are not applied. They need the owner's approval before
+  any upload to Google Play.
+- Found by the builder, older than this stage: on the emulator's 1080 by 2400
+  screen the tutorial's first step shows no piece (it is laid out behind the
+  message panel), also on the build 35 file. A new tester on such a screen
+  could be stuck at step 1. Not fixed here.
+- The hardware Back button on the results screen acts as HOME and so can show
+  the advertisement between runs; the look of CONTINUE (outlined gold above
+  PLAY AGAIN) and the blast reusing the big-clear effect and sound are the
+  builder's calls, for the owner to judge by play.
