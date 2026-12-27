@@ -3289,3 +3289,29 @@ Nothing has been entered into Google Play. Still open in Part B: store
 screenshots 3 and 4 (they need the owner's Home and My Progress captures) and
 the aeroplane-mode check before "Offline" returns to the store text. With
 that, the before-testing package is accepted apart from those two items.
+
+## 2026-12-27 — Stage 4 (closed test on Google Play): the owner's answers
+
+Asked after the before-testing package was approved. The owner's picks, as
+chosen:
+
+- Where testers come from: "People you know + free groups (Recommended)".
+  No paid tester service.
+- Advertisements in the closed test: the owner first picked "Real ads". Claude
+  then checked Google's AdMob help and reported that an Android app must be
+  publicly listed before AdMob can link and review it, that advertisement
+  serving is limited until that review, and that nobody, testers included, may
+  tap live advertisements. Asked again with that in view, the owner picked
+  "Test ads now, real at launch (Recommended)".
+- What the closed test is for: "Pass the rule + feedback (Recommended)".
+  Come-back numbers from about twenty people are a hint, not proof.
+- Play Console today: "Created and partly filled", and an older build has been
+  uploaded before ("Yes, an older build"). Which track is not yet known.
+
+Sources for the advertisement finding: Google AdMob Help, "App readiness"
+(support.google.com/admob/answer/10564477) and "Set up an app"
+(support.google.com/admob/answer/9989980), and the AdMob policy on invalid
+activity (support.google.com/admob/answer/3342099).
+
+Nothing has been uploaded or entered in Google Play on these answers. Each
+upload to a Play track still needs the owner's yes.
