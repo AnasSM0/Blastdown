@@ -5,6 +5,7 @@ import { BackHandler } from "react-native";
 
 import { ResultsView } from "../src/components/ResultsScreen";
 import { useEffectiveReducedMotion } from "../src/hooks/useEffectiveReducedMotion";
+import { useLeaveFinishedRun } from "../src/hooks/useLeaveFinishedRun";
 import { useAnalytics } from "../src/services/analytics";
 import { recordPlaytestAction } from "../src/services/playtest/signal";
 import { bestBeforeRun, bestScoreFor } from "../src/services/profile/settlement";
@@ -22,6 +23,9 @@ export default function ResultsScreen() {
   const reducedMotion = useEffectiveReducedMotion();
   const state = controller.state;
   const routeTransitionRef = useRef(false);
+  // Both exits leave a finished, already counted run: the advertisement
+  // between runs is shown on the way out if one is due (stage 4a).
+  const leaveFinishedRun = useLeaveFinishedRun();
 
   // Settle on mount. The session guards against a second settlement (remount /
   // Back), so this is safe to call unconditionally. results_view is logged once
@@ -43,9 +47,11 @@ export default function ResultsScreen() {
     }
     routeTransitionRef.current = true;
     recordPlaytestAction("play_again");
-    startNewRun();
-    router.replace("/game");
-  }, [router, startNewRun]);
+    leaveFinishedRun(() => {
+      startNewRun();
+      router.replace("/game");
+    });
+  }, [leaveFinishedRun, router, startNewRun]);
 
   const handleHome = useCallback(() => {
     if (routeTransitionRef.current) {
@@ -53,8 +59,8 @@ export default function ResultsScreen() {
     }
     routeTransitionRef.current = true;
     recordPlaytestAction("results_home");
-    router.replace("/");
-  }, [router]);
+    leaveFinishedRun(() => router.replace("/"));
+  }, [leaveFinishedRun, router]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {

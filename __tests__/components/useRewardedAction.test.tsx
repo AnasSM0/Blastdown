@@ -5,6 +5,11 @@ import { AdServiceProvider } from "../../src/services/ads/AdServiceProvider";
 import { createMockAdService } from "../../src/services/ads/MockAdService";
 import type { AdService } from "../../src/services/ads/types";
 import { useRewardedAction } from "../../src/hooks/useRewardedAction";
+import { STORAGE_KEYS } from "../../src/services/storage";
+import { defaultProfile } from "../../src/services/storage/schemas";
+import { createMemoryStorageService } from "../../src/services/storage/StorageService";
+import { StorageServiceProvider } from "../../src/services/storage/StorageServiceProvider";
+import { ProfileProvider, useProfile } from "../../src/state/ProfileProvider";
 
 function wrapperFor(service: AdService) {
   return function Wrapper({ children }: { children: ReactNode }) {
@@ -153,5 +158,61 @@ describe("useRewardedAction", () => {
 
     expect(afterShow).toHaveBeenCalledTimes(1);
     expect(result.current.pending).toBe(false);
+  });
+
+  describe("the pace of advertisements between runs (stage 4a)", () => {
+    const NOW = 1_752_800_000_000;
+    const LATER = NOW + 600_000;
+    let clock: jest.SpyInstance;
+    beforeEach(() => {
+      clock = jest.spyOn(Date, "now").mockReturnValue(LATER);
+    });
+    afterEach(() => clock.mockRestore());
+
+    function withProfile(service: AdService) {
+      const storage = createMemoryStorageService();
+      storage.seed(STORAGE_KEYS.profile, JSON.stringify(defaultProfile(NOW)));
+      return function Wrapper({ children }: { children: ReactNode }) {
+        return (
+          <StorageServiceProvider service={storage}>
+            <ProfileProvider now={() => NOW}>
+              <AdServiceProvider service={service}>{children}</AdServiceProvider>
+            </ProfileProvider>
+          </StorageServiceProvider>
+        );
+      };
+    }
+
+    it.each(["earned", "closed"] as const)(
+      "a shown reward advertisement starts the two-minute gap (%s)",
+      async (outcome) => {
+        const service = createMockAdService({ rewarded: { rewarded_freeze: outcome } });
+        const { result } = await renderHook(
+          () => ({ reward: useRewardedAction(), profile: useProfile() }),
+          { wrapper: withProfile(service) },
+        );
+        await act(async () => {
+          await result.current.reward.run("rewarded_freeze", jest.fn());
+        });
+
+        expect(result.current.profile.profile.lastFullScreenAdAt).toBe(LATER);
+      },
+    );
+
+    it.each(["unavailable", "error"] as const)(
+      "a reward advertisement that was not shown leaves the gap alone (%s)",
+      async (outcome) => {
+        const service = createMockAdService({ rewarded: { rewarded_freeze: outcome } });
+        const { result } = await renderHook(
+          () => ({ reward: useRewardedAction(), profile: useProfile() }),
+          { wrapper: withProfile(service) },
+        );
+        await act(async () => {
+          await result.current.reward.run("rewarded_freeze", jest.fn());
+        });
+
+        expect(result.current.profile.profile.lastFullScreenAdAt).toBe(0);
+      },
+    );
   });
 });

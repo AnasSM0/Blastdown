@@ -65,6 +65,7 @@ import { useSettingToggle } from "../src/hooks/useSettingToggle";
 import { usePraiseCelebration } from "../src/hooks/usePraiseCelebration";
 import { useGameAnalytics } from "../src/hooks/useGameAnalytics";
 import { useGameFeedback } from "../src/hooks/useGameFeedback";
+import { useLeaveFinishedRun } from "../src/hooks/useLeaveFinishedRun";
 import { usePowerUpHint } from "../src/hooks/usePowerUpHint";
 import { useRewardedAction } from "../src/hooks/useRewardedAction";
 import { useHoverTick } from "../src/hooks/useHaptics";
@@ -111,6 +112,9 @@ type GameViewProps = {
   /** Replaces the active session with a fresh generation. The real route uses
    * GameSession; isolated tests fall back to the controller restart seam. */
   onRestart?: () => void;
+  /** PLAY AGAIN on the run-end panel: leaves the finished run for a new one,
+   *  with whatever is owed on the way (stage 4a). Defaults to `onRestart`. */
+  onPlayAgain?: () => void;
   /** Persistence boundary supplied by the real session. Isolated component
    * tests default to an already-resolved no-op. */
   flushActiveRun?: () => Promise<void>;
@@ -201,6 +205,7 @@ export function GameView({
   onExit,
   onResults,
   onRestart,
+  onPlayAgain,
   flushActiveRun = resolvedFlush,
   hints,
 }: GameViewProps) {
@@ -832,8 +837,9 @@ export function GameView({
       continueAvailable ? { noAd: noAdFor === endKey, onContinue: handleContinue } : undefined,
     [continueAvailable, endKey, handleContinue, noAdFor],
   );
-  // PLAY AGAIN starts the next run in place, through the same path as Restart
-  // (the session's startNewRun on the real route), which counts the ended run.
+  // PLAY AGAIN starts the next run in place. On the real route it counts the
+  // ended run, shows the advertisement between runs if one is due, then starts
+  // the new run (`onPlayAgain`); elsewhere it falls back to Restart's path.
   const playAgainForRef = useRef<string | null>(null);
   const handlePlayAgain = useCallback(() => {
     if (reward.pending || endKey === null || playAgainForRef.current === endKey) {
@@ -842,8 +848,16 @@ export function GameView({
     playAgainForRef.current = endKey;
     feedback.emit("uiTap");
     clearPendingUi();
-    (onRestart ?? controller.restart)();
-  }, [clearPendingUi, controller.restart, endKey, feedback, onRestart, reward.pending]);
+    (onPlayAgain ?? onRestart ?? controller.restart)();
+  }, [
+    clearPendingUi,
+    controller.restart,
+    endKey,
+    feedback,
+    onPlayAgain,
+    onRestart,
+    reward.pending,
+  ]);
 
   const handleHome = useCallback(() => {
     if (homeTransitionRef.current) {
@@ -1285,6 +1299,26 @@ export default function GameScreen() {
     }
     startNewRun();
   }, [held, openPractice, startNewRun]);
+  // PLAY AGAIN on the panel of a finished normal run (stage 4a): the run is
+  // counted first, so the pace of advertisements between runs includes it;
+  // then any advertisement due is shown over the ended board, and only then
+  // does the new run start. Restart and Home from the pause menu show none.
+  const leaveFinishedRun = useLeaveFinishedRun();
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const handlePlayAgain = useCallback(() => {
+    settleCurrentRun();
+    leaveFinishedRun(() => {
+      // Left for Home while the advertisement or the consent form was up:
+      // no new run starts behind the player's back.
+      if (mountedRef.current) startNewRun();
+    });
+  }, [leaveFinishedRun, settleCurrentRun, startNewRun]);
 
   // A scored try closed by the Daily (its day ended while it sat here) no
   // longer counts, so the screen gives way to Home. A try that ends by being
@@ -1319,6 +1353,7 @@ export default function GameScreen() {
       previousBest={bestBeforeRun(bestAtSettlement, profile, controller.state)}
       flushActiveRun={flushActiveRun}
       onRestart={handleRestart}
+      onPlayAgain={handlePlayAgain}
       onExit={handleExit}
       onResults={handleResults}
       hints={hints}

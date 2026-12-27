@@ -7,6 +7,9 @@ import { BackHandler } from "react-native";
 import ResultsScreen from "../../app/results";
 import { createInitialGameState } from "../../src/domain/game";
 import type { GameState } from "../../src/domain/gameTypes";
+import { AdServiceProvider } from "../../src/services/ads";
+import { createMockAdService } from "../../src/services/ads/MockAdService";
+import type { AdService } from "../../src/services/ads/types";
 import { AudioServiceProvider } from "../../src/services/audio";
 import * as playtestSignal from "../../src/services/playtest/signal";
 import { runId } from "../../src/services/profile/settlement";
@@ -21,6 +24,9 @@ const mockClearActiveRun = jest.fn();
 const mockBack = jest.fn();
 let mockProfileBest = 20000;
 let mockBestAtSettlement: { runId: string; best: number } | null = null;
+// The pace of advertisements between runs, as the newest profile has it.
+let mockPace = { finishedRuns: 1, nextAdAtRun: 2, lastFullScreenAdAt: 0 };
+const mockUpdateProfile = jest.fn(() => Promise.resolve(true));
 
 const mockFinishedState: GameState = {
   ...createInitialGameState("results-seed", NOW),
@@ -51,7 +57,8 @@ jest.mock("../../src/state/ProfileProvider", () => ({
   useProfile: () => ({
     profile: { bestScore: mockProfileBest, bolts: 500 },
     loaded: true,
-    updateProfile: jest.fn(),
+    updateProfile: mockUpdateProfile,
+    readProfile: () => ({ bestScore: mockProfileBest, bolts: 500, ...mockPace }),
   }),
 }));
 
@@ -68,6 +75,8 @@ describe("results route", () => {
     mockBack.mockClear();
     mockProfileBest = 20000;
     mockBestAtSettlement = null;
+    mockPace = { finishedRuns: 1, nextAdAtRun: 2, lastFullScreenAdAt: 0 };
+    mockUpdateProfile.mockClear();
     playtestActionSpy = jest.spyOn(playtestSignal, "recordPlaytestAction").mockImplementation();
     hardwareBack = undefined;
     backSubscription = jest
@@ -83,7 +92,7 @@ describe("results route", () => {
     playtestActionSpy.mockRestore();
   });
 
-  function renderResults() {
+  function renderResults(ads: AdService = createMockAdService()) {
     // Mirrors the real provider stack (app/_layout): the route plays the shared
     // reward outcome feedback, which reads the persisted sound/haptics settings
     // and the audio service.
@@ -91,7 +100,9 @@ describe("results route", () => {
       <StorageServiceProvider service={createMemoryStorageService()}>
         <SettingsProvider>
           <AudioServiceProvider>
-            <ResultsScreen />
+            <AdServiceProvider service={ads}>
+              <ResultsScreen />
+            </AdServiceProvider>
           </AudioServiceProvider>
         </SettingsProvider>
       </StorageServiceProvider>,
@@ -134,7 +145,7 @@ describe("results route", () => {
   it("Play Again starts a fresh run and navigates to the game", async () => {
     const result = await renderResults();
     await fireEvent.press(result.getByTestId("play-again-button"));
-    expect(mockStartNewRun).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(mockStartNewRun).toHaveBeenCalledTimes(1));
     expect(mockReplace).toHaveBeenCalledWith("/game");
     expect(playtestActionSpy).toHaveBeenCalledWith("play_again");
   });
@@ -142,7 +153,7 @@ describe("results route", () => {
   it("Home returns to the menu", async () => {
     const result = await renderResults();
     await fireEvent.press(result.getByTestId("results-home-button"));
-    expect(mockReplace).toHaveBeenCalledWith("/");
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/"));
     expect(playtestActionSpy).toHaveBeenCalledWith("results_home");
   });
 
@@ -153,6 +164,7 @@ describe("results route", () => {
     await fireEvent.press(home);
     await fireEvent.press(home);
 
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/"));
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith("/");
   });
@@ -165,7 +177,7 @@ describe("results route", () => {
       expect(hardwareBack?.({ type: "hardwareBackPress", timeStamp: Date.now() })).toBe(true);
     });
 
-    expect(mockReplace).toHaveBeenCalledWith("/");
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/"));
     expect(mockBack).not.toHaveBeenCalled();
   });
 
@@ -176,8 +188,56 @@ describe("results route", () => {
     await fireEvent.press(playAgain);
     await fireEvent.press(playAgain);
 
-    expect(mockStartNewRun).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(mockStartNewRun).toHaveBeenCalledTimes(1));
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith("/game");
+  });
+
+  describe("the advertisement between runs (stage 4a)", () => {
+    function recording() {
+      const order: string[] = [];
+      const ads: AdService = {
+        ...createMockAdService(),
+        async showInterstitial() {
+          order.push("ad");
+          return "shown";
+        },
+      };
+      mockReplace.mockImplementation((path: string) => order.push(`replace ${path}`));
+      return { ads, order };
+    }
+    afterEach(() => mockReplace.mockReset());
+
+    it("HOME from results shows it when due", async () => {
+      mockPace = { finishedRuns: 2, nextAdAtRun: 2, lastFullScreenAdAt: 0 };
+      const { ads, order } = recording();
+      const result = await renderResults(ads);
+
+      await fireEvent.press(result.getByTestId("results-home-button"));
+
+      await waitFor(() => expect(order).toEqual(["ad", "replace /"]));
+      expect(mockUpdateProfile).toHaveBeenCalledTimes(1);
+    });
+
+    it("PLAY AGAIN from results shows it when due, before the new run", async () => {
+      mockPace = { finishedRuns: 2, nextAdAtRun: 2, lastFullScreenAdAt: 0 };
+      const { ads, order } = recording();
+      mockStartNewRun.mockImplementation(() => order.push("new run"));
+      const result = await renderResults(ads);
+
+      await fireEvent.press(result.getByTestId("play-again-button"));
+
+      await waitFor(() => expect(order).toEqual(["ad", "new run", "replace /game"]));
+      mockStartNewRun.mockReset();
+    });
+
+    it("HOME from results shows none when none is due", async () => {
+      const { ads, order } = recording();
+      const result = await renderResults(ads);
+
+      await fireEvent.press(result.getByTestId("results-home-button"));
+
+      await waitFor(() => expect(order).toEqual(["replace /"]));
+    });
   });
 });

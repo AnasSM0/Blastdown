@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAdService } from "../services/ads/AdServiceProvider";
 import type { RewardedPlacement, RewardedResult } from "../services/ads/types";
+import { afterRewardedAd } from "../domain/adPace";
 import { reportCaught } from "../services/diagnostics/reportError";
+import { useOptionalProfile } from "../state/ProfileProvider";
 
 export type RewardedAction = {
   /** Show the rewarded ad for `placement`. On `earned` — and only then —
@@ -30,6 +32,7 @@ export type RewardedActionOptions = {
  *  It applies no game rules — `onEarned` calls the pure domain API. */
 export function useRewardedAction(options: RewardedActionOptions = {}): RewardedAction {
   const adService = useAdService();
+  const updateProfile = useOptionalProfile()?.updateProfile;
   const { afterShow, beforeShow } = options;
   const [pending, setPending] = useState(false);
   // The single-flight gate. A ref (not `pending`) so back-to-back synchronous
@@ -64,6 +67,12 @@ export function useRewardedAction(options: RewardedActionOptions = {}): Rewarded
       try {
         await beforeShow?.();
         result = await adService.showRewarded(placement);
+        // A reward advertisement that was on screen counts as a full-screen
+        // advertisement for the pace of those between runs (stage 4a).
+        if ((result === "earned" || result === "closed") && updateProfile) {
+          const shownAt = Date.now();
+          void updateProfile((current) => ({ ...current, ...afterRewardedAd(current, shownAt) }));
+        }
         // The native overlay has closed. Restore feedback before applying an
         // earned reward so its semantic success cue is not dropped by the
         // interruption gate.
@@ -86,7 +95,7 @@ export function useRewardedAction(options: RewardedActionOptions = {}): Rewarded
       }
       return result;
     },
-    [adService, afterShow, beforeShow],
+    [adService, afterShow, beforeShow, updateProfile],
   );
 
   return { run, pending };

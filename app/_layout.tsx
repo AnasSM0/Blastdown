@@ -11,6 +11,7 @@ import { AppErrorBoundary } from "../src/components/ErrorBoundary";
 import { ErrorReporterProvider } from "../src/services/diagnostics";
 import { getDefaultReminderService } from "../src/services/reminder";
 import { useReminderTapToHome } from "../src/hooks/useReminderTapToHome";
+import { useWarmBetweenRunsAd } from "../src/hooks/useLeaveFinishedRun";
 import { AudioServiceProvider } from "../src/services/audio";
 import { createExpoAudioService } from "../src/services/audio/ExpoAudioService";
 import { StorageServiceProvider } from "../src/services/storage";
@@ -27,6 +28,12 @@ const PlaytestObserver = resolvePlaytestObserver();
 
 function ReminderTapToHome() {
   useReminderTapToHome(getDefaultReminderService());
+  return null;
+}
+
+/** Loads the advertisement between runs at start, once a run has finished. */
+function BetweenRunsAdWarmUp() {
+  useWarmBetweenRunsAd();
   return null;
 }
 
@@ -53,6 +60,7 @@ export default function RootLayout() {
                               {PlaytestObserver ? <PlaytestObserver /> : null}
                               <AnalyticsSessionTracker />
                               <ReminderTapToHome />
+                              <BetweenRunsAdWarmUp />
                               <Stack
                                 screenOptions={{
                                   headerShown: false,

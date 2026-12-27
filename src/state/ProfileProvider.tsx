@@ -27,6 +27,9 @@ export type ProfileContextValue = {
    *  the update reached storage; it never rejects. The updater must be pure,
    *  because it can run again on a profile that was read late. */
   updateProfile: (updater: ProfileUpdater) => Promise<boolean>;
+  /** The newest profile, including an update applied in this same event, which
+   *  `profile` only shows after the next render; null until it has loaded. */
+  readProfile: () => PersistedProfile | null;
 };
 
 const ProfileContext = createContext<ProfileContextValue | null>(null);
@@ -141,9 +144,10 @@ export function ProfileProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const readProfile = useCallback(() => (loadedRef.current ? profileRef.current : null), []);
   const value = useMemo<ProfileContextValue>(
-    () => ({ profile, loaded, updateProfile }),
-    [profile, loaded, updateProfile],
+    () => ({ profile, loaded, updateProfile, readProfile }),
+    [profile, loaded, updateProfile, readProfile],
   );
 
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
@@ -155,4 +159,10 @@ export function useProfile(): ProfileContextValue {
     throw new Error("useProfile must be used within a ProfileProvider");
   }
   return value;
+}
+
+/** The profile where there is one; null in a tree without a ProfileProvider
+ *  (a screen mounted on its own in a test). */
+export function useOptionalProfile(): ProfileContextValue | null {
+  return useContext(ProfileContext);
 }
