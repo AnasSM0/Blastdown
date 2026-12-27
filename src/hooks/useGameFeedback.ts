@@ -4,14 +4,18 @@ import { AppState, type AppStateStatus } from "react-native";
 import type { GameEvent } from "../domain/events";
 import type { GameState } from "../domain/gameTypes";
 import { useAudioService } from "../services/audio/AudioServiceProvider";
-import { resolveTurnFeedback, type SemanticFeedbackCue } from "../services/feedback";
+import {
+  resolveContinueFeedback,
+  resolveTurnFeedback,
+  type SemanticFeedbackCue,
+} from "../services/feedback";
 import type { GoalMoment } from "../ui/runGoal";
 import { useSettings } from "../state/SettingsProvider";
 import { useFeedback } from "./useFeedback";
 
 const AT_ONCE = () => 0;
 
-type ObservedTurn = { sessionGeneration: number; turn: number };
+type ObservedTurn = { sessionGeneration: number; turn: number; events: readonly GameEvent[] };
 
 function safely(action: () => void): void {
   try {
@@ -56,7 +60,7 @@ export function useGameFeedback({
   const audio = useAudioService();
   const { emit, suspend, resume } = useFeedback();
   const { settings, loaded } = useSettings();
-  const observedRef = useRef<ObservedTurn>({ sessionGeneration, turn });
+  const observedRef = useRef<ObservedTurn>({ sessionGeneration, turn, events });
   const stateRef = useRef({ loaded, musicEnabled: settings.musicEnabled, paused, status, music });
   useEffect(() => {
     stateRef.current = { loaded, musicEnabled: settings.musicEnabled, paused, status, music };
@@ -74,10 +78,41 @@ export function useGameFeedback({
     if (paused) dropWaiting();
   }, [dropWaiting, paused]);
 
+  // One cue, held back until its picture appears when the picture comes later.
+  const play = useCallback(
+    (cue: SemanticFeedbackCue, identity: string, semitones: number | undefined) => {
+      const delay = cueDelay(cue);
+      if (delay <= 0) {
+        emit(cue, { identity, semitones });
+        return;
+      }
+      const timer = setTimeout(() => {
+        waitingRef.current.delete(timer);
+        emit(cue, { identity, semitones });
+      }, delay);
+      waitingRef.current.add(timer);
+    },
+    [cueDelay, emit],
+  );
+
   useEffect(() => {
     const previous = observedRef.current;
-    observedRef.current = { sessionGeneration, turn };
-    if (sessionGeneration !== previous.sessionGeneration || turn <= previous.turn) return;
+    observedRef.current = { sessionGeneration, turn, events };
+    if (sessionGeneration !== previous.sessionGeneration || turn < previous.turn) return;
+    if (turn === previous.turn) {
+      // The continue's blast (stage 4a) comes without a turn: it is heard once,
+      // when its events arrive, as the clear it is.
+      const blast = events.find((event) => event.type === "reviveApplied");
+      if (events === previous.events || !blast) return;
+      const resolved = resolveContinueFeedback({
+        sessionGeneration,
+        turn,
+        rows: blast.rows,
+        columns: blast.columns,
+      });
+      if (resolved) play(resolved.cue, resolved.identity, resolved.semitones);
+      return;
+    }
     // An undo takes back the move whose sound may still be waiting for its
     // picture, and that picture is gone.
     if (events.some((event) => event.type === "moveUndone")) {
@@ -94,29 +129,8 @@ export function useGameFeedback({
       goal,
     });
     if (!resolved) return;
-    const { cue, identity, semitones } = resolved;
-    const delay = cueDelay(cue);
-    if (delay <= 0) {
-      emit(cue, { identity, semitones });
-      return;
-    }
-    const timer = setTimeout(() => {
-      waitingRef.current.delete(timer);
-      emit(cue, { identity, semitones });
-    }, delay);
-    waitingRef.current.add(timer);
-  }, [
-    combo,
-    cueDelay,
-    dropWaiting,
-    emit,
-    events,
-    goal,
-    previousBest,
-    score,
-    sessionGeneration,
-    turn,
-  ]);
+    play(resolved.cue, resolved.identity, resolved.semitones);
+  }, [combo, dropWaiting, events, goal, play, previousBest, score, sessionGeneration, turn]);
 
   useEffect(() => {
     if (!loaded || !music) return;

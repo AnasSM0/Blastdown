@@ -674,6 +674,8 @@ export function buildEffectPlan(
   for (const event of events) {
     switch (event.type) {
       case "linesCleared":
+      // The continue's blast (stage 4a) is shown as the clear of its lines.
+      case "reviveApplied":
         rows = [...event.rows];
         columns = [...event.columns];
         break;

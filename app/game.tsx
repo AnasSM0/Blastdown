@@ -27,6 +27,7 @@ import type { CellPosition } from "../src/domain/placement";
 import {
   canActivateFreeze,
   canApplyRewardedDefuse,
+  canRevive,
   canUndo,
   dailyPiecesLeft,
   dailyStarTargets,
@@ -799,9 +800,40 @@ export function GameView({
     return () => clearTimeout(timer);
   }, [endKey, reducedMotion]);
   const runEndPanelShown = endKey !== null && (reducedMotion || panelFor === endKey);
+  // The run's one continue (stage 4a): CONTINUE on the panel of a normal run
+  // that has not used it. An earned advertisement blasts the fullest rows and
+  // columns and play resumes; its effect and sound come from the blast's own
+  // event. One closed early leaves the same panel; one that cannot be shown
+  // turns the button into the no-ad line for this panel.
+  const [noAdFor, setNoAdFor] = useState<string | null>(null);
+  const continueInFlightRef = useRef(false);
+  const continueAvailable = endKey !== null && canRevive(state);
+  const handleContinue = useCallback(() => {
+    if (reward.pending || continueInFlightRef.current || endKey === null || !canRevive(state)) {
+      return;
+    }
+    continueInFlightRef.current = true;
+    feedback.emit("uiTap");
+    void reward
+      .run(REWARD_PLACEMENTS.continue, () => {
+        controller.revive();
+      })
+      .then((result) => {
+        if (result === "unavailable" || result === "error") {
+          setNoAdFor(endKey);
+        }
+      })
+      .finally(() => {
+        continueInFlightRef.current = false;
+      });
+  }, [controller, endKey, feedback, reward, state]);
+  const continueOffer = useMemo(
+    () =>
+      continueAvailable ? { noAd: noAdFor === endKey, onContinue: handleContinue } : undefined,
+    [continueAvailable, endKey, handleContinue, noAdFor],
+  );
   // PLAY AGAIN starts the next run in place, through the same path as Restart
-  // (the session's startNewRun on the real route). The ended run has already
-  // settled, so it counts once.
+  // (the session's startNewRun on the real route), which counts the ended run.
   const playAgainForRef = useRef<string | null>(null);
   const handlePlayAgain = useCallback(() => {
     if (reward.pending || endKey === null || playAgainForRef.current === endKey) {
@@ -1092,6 +1124,7 @@ export function GameView({
             onResults={handleEndRun}
             disabled={reward.pending}
             reducedMotion={reducedMotion}
+            continueOffer={continueOffer}
           />
         ) : null}
         {state.status === "gameOver" && dailyRun ? (

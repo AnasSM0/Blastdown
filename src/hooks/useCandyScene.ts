@@ -50,11 +50,30 @@ export function useCandyScene(args: Args): CandyScene | null {
     return enabled ? seen.scene : null;
   }
 
-  // A revive or a rewarded defuse changes the board without a turn. It has its
-  // own effect, and the last turn's scene goes on.
+  // A rewarded defuse changes the board without a turn. It has its own effect,
+  // and the last turn's scene goes on. The continue's blast (stage 4a) also
+  // comes without a turn, and is drawn as the big clear it is.
   let scene = seen.scene;
   if (sessionGeneration !== seen.sessionGeneration || turn < seen.turn) {
     scene = null;
+  } else if (
+    turn === seen.turn &&
+    grid !== seen.grid &&
+    events.some((event) => event.type === "reviveApplied")
+  ) {
+    scene = enabled
+      ? buildCandyScene({
+          id: `s${sessionGeneration}:t${turn}:continue`,
+          session: sessionGeneration,
+          events,
+          previousGrid: seen.grid,
+          previousTimers: seen.timers,
+          placedColorId: undefined,
+          grid,
+          combo,
+          goal: null,
+        })
+      : null;
   } else if (turn > seen.turn) {
     const placed = events.find((event) => event.type === "piecePlaced");
     scene = enabled

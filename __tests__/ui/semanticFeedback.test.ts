@@ -4,6 +4,7 @@ import {
   comboPitchSemitones,
   feedbackSpec,
   playbackRateForSemitones,
+  resolveContinueFeedback,
   resolveTurnFeedback,
 } from "../../src/services/feedback";
 
@@ -149,5 +150,18 @@ describe("an undone move", () => {
   it("makes no sound, not even for a star it gives back", () => {
     expect(resolve([{ type: "moveUndone" }], { goal: { kind: "star", stars: 1 } })).toBeNull();
     expect(resolve([{ type: "moveUndone" }], { goal: { kind: "best" } })).toBeNull();
+  });
+});
+
+describe("the continue (stage 4a)", () => {
+  it("sounds like the big clear it is, once, with its own identity", () => {
+    expect(
+      resolveContinueFeedback({ sessionGeneration: 2, turn: 9, rows: [0, 2], columns: [0, 2] }),
+    ).toEqual({
+      identity: "s2:t9:continue",
+      cue: "clearOverload",
+      haptic: feedbackSpec("clearOverload").haptic,
+      semitones: 0,
+    });
   });
 });

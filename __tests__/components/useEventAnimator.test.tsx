@@ -91,6 +91,28 @@ describe("useEventAnimator", () => {
     expect(placed?.map((shard) => shard.colorId)).toEqual(["purple", "purple", "purple"]);
   });
 
+  it("plays the continue's blast as a clear of its rows and columns, without a turn", async () => {
+    const fullGrid: GridCell[][] = EMPTY_GRID.map((row) =>
+      row.map((): GridCell => ({ kind: "normal", colorId: "green" })),
+    );
+    type Props = { turn: number; events: GameEvent[]; grid: GridCell[][] };
+    const start: Props = { turn: 9, events: [], grid: fullGrid };
+    const { result, rerender } = await renderHook(
+      (props: Props) => useEventAnimator({ ...props, reducedMotion: false }),
+      { initialProps: start },
+    );
+    await act(async () => {
+      rerender({
+        turn: 9,
+        events: [{ type: "reviveApplied", rows: [0, 2], columns: [0, 2] }],
+        grid: EMPTY_GRID,
+      });
+    });
+    expect(result.current.plan?.clear?.rows).toEqual([0, 2]);
+    expect(result.current.plan?.clear?.columns).toEqual([0, 2]);
+    expect(result.current.isAnimating).toBe(true);
+  });
+
   it("reports a required sequence as active until its duration ends", async () => {
     const { result, rerender } = await renderHook(
       (props: { turn: number; events: GameEvent[]; reducedMotion: boolean }) =>

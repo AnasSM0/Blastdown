@@ -105,6 +105,25 @@ describe("committed game feedback", () => {
     expect(audio.cues).toEqual([{ identity: "s0:t1", cue: "clearDouble", semitones: 3 }]);
   });
 
+  it("plays the continue's blast once, as the big clear, without a turn", async () => {
+    const audio = createNoOpAudioService();
+    const storage = createMemoryStorageService();
+    const ended = { ...BASE, turn: 9, events: PLACEMENT, status: "gameOver" as const };
+    const { result, rerender } = await renderHook((props: Props) => useHarness(props), {
+      wrapper: wrapper(audio, storage),
+      initialProps: ended,
+    });
+    await waitFor(() => expect(result.current.settings.loaded).toBe(true));
+
+    const blast: GameEvent[] = [{ type: "reviveApplied", rows: [0, 2], columns: [0, 2] }];
+    await act(async () => rerender({ ...ended, status: "playing", events: blast }));
+    await act(async () => rerender({ ...ended, status: "playing", events: blast }));
+
+    expect(audio.cues).toEqual([
+      { identity: "s0:t9:continue", cue: "clearOverload", semitones: 0 },
+    ]);
+  });
+
   it("does not replay restored events on mount or after a fresh generation", async () => {
     const audio = createNoOpAudioService();
     const storage = createMemoryStorageService();

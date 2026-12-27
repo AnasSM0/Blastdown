@@ -271,9 +271,38 @@ describe("buildCandyScene: placing and stars", () => {
   });
 
   it("makes nothing for a change that was not a placement", () => {
-    expect(
-      buildCandyScene(input({ events: [{ type: "reviveApplied", rows: [0], columns: [0] }] })),
-    ).toBeNull();
+    expect(buildCandyScene(input({ events: [{ type: "moveUndone" }] }))).toBeNull();
+  });
+});
+
+describe("buildCandyScene: the continue (stage 4a)", () => {
+  /** A full green board but for one hole in row 2, blasted at rows 0 and 2 and
+   *  columns 0 and 2. */
+  function continuing(): CandyInput {
+    const previousGrid = eight.map(() =>
+      eight.map((): GridCell => ({ kind: "normal", colorId: "green" })),
+    );
+    previousGrid[2][4] = { kind: "empty" };
+    return input({
+      id: "s1:t9:continue",
+      previousGrid,
+      events: [{ type: "reviveApplied", rows: [0, 2], columns: [0, 2] }],
+    });
+  }
+
+  it("breaks every block of the blasted rows and columns, and nothing where there was none", () => {
+    const built = scene(continuing());
+    // 8 + 8 + 6 + 6 cells, one of them empty.
+    expect(named(built, "green")).toHaveLength(27);
+    expect(named(built, "pink")).toHaveLength(0);
+    expect(built.id).toBe("s1:t9:continue");
+  });
+
+  it("says the big clear word and gives no points", () => {
+    const built = scene(continuing());
+    expect(said(built).length).toBeGreaterThan(0);
+    expect(built.labels.filter((label) => label.text.startsWith("+"))).toEqual([]);
+    expect(built.countFor).toBe(0);
   });
 });
 

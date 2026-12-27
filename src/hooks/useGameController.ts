@@ -67,7 +67,8 @@ export type GameController = {
    *  if there is nothing to undo, none left, or the run is not live. A paid
    *  undo must only be applied after its reward is earned. */
   undo: () => boolean;
-  /** @deprecated Dormant compatibility seam; V1 has no Revive production flow. */
+  /** The run's one continue (stage 4a): blasts open space on an ended normal
+   *  run. Called only after its advertisement is earned. */
   revive: () => boolean;
   /** Replace the current run with a restored GameState (persistence rehydrate).
    *  Clears selection and events; does not emit any domain events. */

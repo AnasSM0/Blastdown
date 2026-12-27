@@ -180,6 +180,30 @@ export function useEventAnimator({
       // matches. Its timer is left to fire on an id that is already gone.
       setQueue(retireEffect(queue, turnEffectId(queue.sessionId, seen.turn)));
       attempt = null;
+    } else if (
+      turn === seen.turn &&
+      turnEffects &&
+      grid !== seen.grid &&
+      events.some((event) => event.type === "reviveApplied")
+    ) {
+      // The continue's blast (stage 4a) changes the board without a turn; it is
+      // shown as the clear of its rows and columns, over the board before it.
+      const plan = buildEffectPlan(events, reducedMotion, { previousGrid });
+      if (plan.hasRequiredSequence) {
+        const { sessionId } = queue;
+        const id = `${turnEffectId(sessionId, turn)}:continue`;
+        attempt = { id, sessionId, durationMs: plan.durationMs };
+        setQueue(
+          admitEffect(queue, {
+            id,
+            sessionId,
+            turn,
+            priority: priorityFor(plan),
+            plan,
+            durationMs: plan.durationMs,
+          }),
+        );
+      }
     } else if (turn > seen.turn && turnEffects) {
       // Only a forward turn is a new placement; a reset to 0 (restart) clears.
       const placed = events.find((event) => event.type === "piecePlaced");

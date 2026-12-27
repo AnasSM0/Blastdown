@@ -97,3 +97,23 @@ export function resolveTurnFeedback(input: TurnFeedbackInput): ResolvedFeedback 
     ...(clear ? { semitones: comboPitchSemitones(input.combo) } : {}),
   };
 }
+
+/** The continue's blast (stage 4a). It comes without a turn, so it has its own
+ *  identity; it sounds like the clear of its lines, at no combo pitch. */
+export function resolveContinueFeedback(input: {
+  sessionGeneration: number;
+  turn: number;
+  rows: readonly number[];
+  columns: readonly number[];
+}): ResolvedFeedback | null {
+  const cue = clearCue(input.rows.length + input.columns.length);
+  if (!cue) {
+    return null;
+  }
+  return {
+    identity: `s${input.sessionGeneration}:t${input.turn}:continue`,
+    cue,
+    haptic: feedbackSpec(cue).haptic,
+    semitones: 0,
+  };
+}

@@ -103,6 +103,7 @@ describe("game screen vertical slice", () => {
     expect(result.getByTestId("run-end-label")).toHaveTextContent("NO SPACE LEFT");
     expect(result.queryByTestId("game-over-overlay")).toBeNull();
     expect(await result.findByTestId("run-end-results", {}, { timeout: 3000 })).toBeTruthy();
-    expect(result.queryByTestId("revive-button")).toBeNull();
+    // A normal run's first ending offers its one continue (stage 4a).
+    expect(result.getByTestId("run-end-continue")).toBeTruthy();
   });
 });

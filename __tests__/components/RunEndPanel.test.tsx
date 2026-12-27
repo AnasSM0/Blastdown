@@ -3,6 +3,7 @@ import { StyleSheet, type ViewStyle } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { RunEndPanel } from "../../src/components/modals/RunEndPanel";
+import { NO_AD_LINE } from "../../src/ui/dailyCopy";
 import { spacing } from "../../src/ui/theme";
 
 function panel(overrides: Partial<Parameters<typeof RunEndPanel>[0]> = {}) {
@@ -78,5 +79,68 @@ describe("RunEndPanel", () => {
     await fireEvent.press(result.getByTestId("run-end-results"));
     expect(onResults).toHaveBeenCalledTimes(1);
     expect(onPlayAgain).not.toHaveBeenCalled();
+  });
+
+  describe("the continue (stage 4a)", () => {
+    it("shows CONTINUE above PLAY AGAIN when a continue is offered", async () => {
+      const result = await panel({ continueOffer: { noAd: false, onContinue: jest.fn() } }).view;
+
+      expect(result.getByTestId("run-end-continue")).toHaveTextContent(/CONTINUE/);
+      expect(result.getByTestId("run-end-panel")).toHaveTextContent(
+        /Watch an ad to blast open space/,
+      );
+      const order = result
+        .getAllByRole("button")
+        .map((button) => button.props.testID as string | undefined);
+      expect(order.indexOf("run-end-continue")).toBeGreaterThanOrEqual(0);
+      expect(order.indexOf("run-end-continue")).toBeLessThan(order.indexOf("run-end-play-again"));
+    });
+
+    it("shows no CONTINUE without an offer", async () => {
+      const result = await panel().view;
+
+      expect(result.queryByTestId("run-end-continue")).toBeNull();
+      expect(result.queryByTestId("run-end-no-ad")).toBeNull();
+      expect(result.getByTestId("run-end-panel")).not.toHaveTextContent(/Watch an ad/);
+    });
+
+    it("shows the no-ad line in place of the button", async () => {
+      const result = await panel({ continueOffer: { noAd: true, onContinue: jest.fn() } }).view;
+
+      expect(result.queryByTestId("run-end-continue")).toBeNull();
+      expect(result.getByTestId("run-end-no-ad")).toHaveTextContent(NO_AD_LINE);
+    });
+
+    it("PLAY AGAIN still works after CONTINUE was tapped and came back", async () => {
+      const onContinue = jest.fn();
+      const { view, onPlayAgain } = panel({ continueOffer: { noAd: false, onContinue } });
+      const result = await view;
+
+      await fireEvent.press(result.getByTestId("run-end-continue"));
+      expect(onContinue).toHaveBeenCalledTimes(1);
+      // The advertisement was closed early: the same panel, the offer still there.
+      await fireEvent.press(result.getByTestId("run-end-continue"));
+      expect(onContinue).toHaveBeenCalledTimes(2);
+      await fireEvent.press(result.getByTestId("run-end-play-again"));
+      expect(onPlayAgain).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not continue while something else owns the screen", async () => {
+      const onContinue = jest.fn();
+      const result = await panel({ continueOffer: { noAd: false, onContinue }, disabled: true })
+        .view;
+
+      await fireEvent.press(result.getByTestId("run-end-continue"));
+      expect(onContinue).not.toHaveBeenCalled();
+    });
+
+    it("does not continue once PLAY AGAIN has been chosen", async () => {
+      const onContinue = jest.fn();
+      const result = await panel({ continueOffer: { noAd: false, onContinue } }).view;
+
+      await fireEvent.press(result.getByTestId("run-end-play-again"));
+      await fireEvent.press(result.getByTestId("run-end-continue"));
+      expect(onContinue).not.toHaveBeenCalled();
+    });
   });
 });

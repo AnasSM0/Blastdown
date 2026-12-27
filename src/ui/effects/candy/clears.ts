@@ -12,7 +12,9 @@ type Burst = {
   columns: readonly number[];
   pivot: readonly CellPosition[];
   combo: number;
-  points: number;
+  /** Null for a clear that scores nothing (the continue's blast): no points
+   *  label and nothing flies to the score. */
+  points: number | null;
   pre: number;
   dimmed: boolean;
   /** Blocks still on the board, which hop away from the burst. */
@@ -194,6 +196,9 @@ export function burst(
     down: false,
   });
   kit.hop(settled, cells, (3.2 + count * 1.6) * power, first);
+  if (points === null) {
+    return { first, last: first };
+  }
   kit.labels.push({
     text: `+${points}`,
     x: clamp(middle.x, 50, 270),

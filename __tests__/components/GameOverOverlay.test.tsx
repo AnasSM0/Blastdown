@@ -18,7 +18,7 @@ describe("GameOverOverlay", () => {
     expect(result.getByTestId("end-run-button")).toBeTruthy();
   });
 
-  it("never exposes rewarded Revive", async () => {
+  it("never exposes a continue: a Daily ending has none (stage 4a)", async () => {
     const result = await render(<GameOverOverlay {...baseProps()} />);
     expect(result.queryByTestId("revive-button")).toBeNull();
     expect(result.getByTestId("end-run-button")).toBeTruthy();

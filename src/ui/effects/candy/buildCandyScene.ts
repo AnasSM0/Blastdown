@@ -54,7 +54,8 @@ export function buildCandyScene(input: CandyInput): CandyScene | null {
     events.filter((event): event is EventOf<Type> => event.type === type);
   const placed = all("piecePlaced")[0];
   if (!placed) {
-    return null;
+    const blast = all("reviveApplied")[0];
+    return blast ? buildContinueScene(input, blast) : null;
   }
   const kit = new SceneKit(id);
   const combo = Math.max(1, input.combo);
@@ -176,5 +177,59 @@ export function buildCandyScene(input: CandyInput): CandyScene | null {
     blastAt,
     warnAt: wait + 60,
     goalAt,
+  };
+}
+
+/** The continue's blast (stage 4a): the big clear of its rows and columns,
+ *  outward from where they cross, with its word but no points, since the
+ *  continue scores nothing. Only blocks that stood there break. */
+function buildContinueScene(input: CandyInput, blast: EventOf<"reviveApplied">): CandyScene {
+  const { id, session, previousGrid, grid } = input;
+  const kit = new SceneKit(id);
+  const { rows, columns } = blast;
+  const lineCount = rows.length + columns.length;
+  const settled = standingCells(grid);
+  const cells: BrokenCell[] = [];
+  previousGrid.forEach((line, row) =>
+    line.forEach((cell, column) => {
+      if (cell.kind !== "empty" && (rows.includes(row) || columns.includes(column))) {
+        cells.push({ row, column, block: blockName(cell, undefined) });
+      }
+    }),
+  );
+  const pivot: CellPosition[] = rows.flatMap((row) => columns.map((column) => ({ row, column })));
+  const tier = CANDY_TIERS[Math.min(lineCount, 4) - 1];
+  const first = tier.pre + tier.swell;
+  if (cells.length > 0 && pivot.length > 0) {
+    burst(kit, {
+      cells,
+      rows,
+      columns,
+      pivot,
+      combo: 1,
+      points: null,
+      pre: tier.pre,
+      dimmed: false,
+      settled,
+    });
+    sayClear(kit, { lineCount, fuses: [], save: undefined, combo: 1, first, pivot });
+  }
+  return {
+    id,
+    session,
+    actors: kit.actors(MAX_SCENE_ACTORS),
+    nudges: kit.nudges,
+    kicks: kit.kicks,
+    words: kit.words,
+    labels: kit.labels,
+    badges: kit.badges,
+    solid: settled.map(({ row, column }) => row * grid.length + column),
+    starVeil: null,
+    countFrom: 0,
+    countFor: 0,
+    clearAt: Math.max(0, first - 60),
+    blastAt: 0,
+    warnAt: first + 220,
+    goalAt: first + 420,
   };
 }
