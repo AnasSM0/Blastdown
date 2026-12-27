@@ -3362,3 +3362,18 @@ closed test. The owner's picks, as chosen:
 
 The design is `docs/superpowers/specs/2026-12-27-stage-4a-money-features-design.md`.
 It waits for the owner's approval; nothing is built.
+
+## 2026-12-27 — Stage 4a design approved
+
+The owner answered "Approve design" to
+`docs/superpowers/specs/2026-12-27-stage-4a-money-features-design.md`,
+which was shown together with the three new anonymous statistics events and
+the calls Claude had made: the "Standard" pace read as no advertisement after
+the first finished run and then after the second, fourth, sixth and so on, at
+least two minutes apart; a reward advertisement also starts the two minutes;
+the consent form is asked for when the player leaves their first finished
+run; closing the game on the run-end panel ends the run.
+
+Still needing a separate yes: the download of a purchase library, the changed
+privacy and store words, and any upload to Google Play. Building follows the
+standing split: Claude plans and reviews, a separate Opus 5.5 session builds.

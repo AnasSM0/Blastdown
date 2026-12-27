@@ -1,7 +1,7 @@
 # Stage 4a: money features (design)
 
-**Status:** written 2026-12-27 and read by a fresh reviewer against the code;
-waits for the owner's approval. Nothing is built.
+**Status:** approved by the owner on 2026-12-27 ("Approve design"), after a
+fresh reviewer read it against the code. Not built yet.
 
 ## Why
 
