@@ -6,6 +6,7 @@ import {
   REVIVE_TIMER_CAP,
 } from "../../config/balance";
 import { DAILY_RESULT_KEEP_DAYS, dailyVersionById } from "../../config/daily";
+import { INITIAL_AD_PACE, type AdPace } from "../../domain/adPace";
 import { BOARD_SIZE } from "../../domain/board";
 import { daysBetween, isDailyDate, type DailyDate } from "../../domain/daily/dailyDate";
 import { EMPTY_GUARD, type GuardAnchor, type GuardState } from "../../domain/daily/dateGuard";
@@ -67,7 +68,7 @@ export type PersistedProfile = {
   unlockedThemeIds: string[];
   createdAt: number;
   updatedAt: number;
-};
+} & AdPace;
 
 export type PersistedSettings = {
   schemaVersion: number;
@@ -104,6 +105,7 @@ export function defaultProfile(now: number): PersistedProfile {
     unlockedThemeIds: [...DEFAULT_UNLOCKED_THEME_IDS],
     createdAt: now,
     updatedAt: now,
+    ...INITIAL_AD_PACE,
   };
 }
 
@@ -603,6 +605,14 @@ export function parseProfile(raw: string | null, now: number): PersistedProfile 
     const stored = value.seenHints;
     for (const key of ["freeze", "defuse", "undo"] as const) {
       merged.seenHints[key] = stored[key] === true;
+    }
+  }
+  // The pace of advertisements between runs arrived in stage 4a. Each field
+  // falls back to its own default, so a damaged one costs nothing else.
+  for (const key of ["finishedRuns", "nextAdAtRun", "lastFullScreenAdAt"] as const) {
+    const candidate = value[key];
+    if (Number.isSafeInteger(candidate) && (candidate as number) >= 0) {
+      merged[key] = candidate as number;
     }
   }
   // v1 has no unlockedThemeIds — sanitize(undefined) yields the defaults.

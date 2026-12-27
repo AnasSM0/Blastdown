@@ -66,6 +66,32 @@ describe("settleRun", () => {
   });
 });
 
+describe("settleRun and the pace of advertisements between runs", () => {
+  it("a run that ended by game over adds one finished run", () => {
+    const { profile } = settleRun(defaultProfile(NOW), finishedRun(), NOW + 1);
+
+    expect(profile.finishedRuns).toBe(1);
+    expect(profile.nextAdAtRun).toBe(2);
+    expect(profile.lastFullScreenAdAt).toBe(0);
+  });
+
+  it("an abandoned run adds none", () => {
+    const abandoned = finishedRun({ status: "playing" });
+    const { profile } = settleRun(defaultProfile(NOW), abandoned, NOW + 1);
+
+    expect(profile.totalRuns).toBe(1);
+    expect(profile.finishedRuns).toBe(0);
+  });
+
+  it("settling the same run twice adds one", () => {
+    const once = settleRun(defaultProfile(NOW), finishedRun(), NOW + 1).profile;
+    const twice = settleRun(once, finishedRun(), NOW + 2).profile;
+
+    expect(twice.finishedRuns).toBe(1);
+    expect(twice.totalRuns).toBe(1);
+  });
+});
+
 describe("runId", () => {
   it("is stable for the same run and differs across runs", () => {
     const a = finishedRun();

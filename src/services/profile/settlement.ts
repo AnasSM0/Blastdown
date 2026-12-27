@@ -1,4 +1,5 @@
 import { BOLTS_SCORE_DIVISOR } from "../../config/balance";
+import { afterFinishedRun } from "../../domain/adPace";
 import type { GameState } from "../../domain/gameTypes";
 import type { PersistedProfile } from "../storage/schemas";
 
@@ -65,6 +66,10 @@ export function settleRun(
     piecesDefused: profile.piecesDefused + state.piecesDefused,
     explosions: profile.explosions + state.explosions,
     rubbleCleared: profile.rubbleCleared + state.rubbleCleared,
+    // Only a run that ended because no piece fitted moves the pace of
+    // advertisements between runs; a replaced or abandoned run does not.
+    finishedRuns:
+      state.status === "gameOver" ? afterFinishedRun(profile).finishedRuns : profile.finishedRuns,
     updatedAt: now,
   };
   return { profile: nextProfile };

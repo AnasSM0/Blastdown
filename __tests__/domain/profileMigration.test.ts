@@ -58,6 +58,56 @@ describe("profile theme-ownership migration", () => {
     expect(parsed.unlockedThemeIds).toEqual(["neon-reactor", "arctic"]);
   });
 
+  it("a profile saved before this stage loads with the initial pace", () => {
+    const saved = { ...defaultProfile(100), bestScore: 815, totalRuns: 3 } as Record<
+      string,
+      unknown
+    >;
+    delete saved.finishedRuns;
+    delete saved.nextAdAtRun;
+    delete saved.lastFullScreenAdAt;
+
+    const loaded = parseProfile(JSON.stringify(saved), 999);
+
+    expect(loaded.bestScore).toBe(815);
+    expect(loaded.totalRuns).toBe(3);
+    expect(loaded.finishedRuns).toBe(0);
+    expect(loaded.nextAdAtRun).toBe(2);
+    expect(loaded.lastFullScreenAdAt).toBe(0);
+  });
+
+  it("a damaged pace value falls back to its default and keeps the rest", () => {
+    const saved = {
+      ...defaultProfile(100),
+      bestScore: 815,
+      finishedRuns: -3,
+      nextAdAtRun: 2.5,
+      lastFullScreenAdAt: "soon",
+    };
+
+    const loaded = parseProfile(JSON.stringify(saved), 999);
+
+    expect(loaded.bestScore).toBe(815);
+    expect(loaded.finishedRuns).toBe(0);
+    expect(loaded.nextAdAtRun).toBe(2);
+    expect(loaded.lastFullScreenAdAt).toBe(0);
+  });
+
+  it("keeps a saved pace", () => {
+    const saved = {
+      ...defaultProfile(100),
+      finishedRuns: 7,
+      nextAdAtRun: 8,
+      lastFullScreenAdAt: 1234,
+    };
+
+    const loaded = parseProfile(JSON.stringify(saved), 999);
+
+    expect([loaded.finishedRuns, loaded.nextAdAtRun, loaded.lastFullScreenAdAt]).toEqual([
+      7, 8, 1234,
+    ]);
+  });
+
   it("discards an unknown future schema version", () => {
     const future = JSON.stringify({ ...defaultProfile(0), schemaVersion: 99, bolts: 5 });
     const parsed = parseProfile(future, 7);
