@@ -70,3 +70,31 @@ Branch: `feat/v2-stage-4a-money-features`, cut from `feat/v2-before-testing-pack
 - Tests seen failing first (8): `sentEvents` "sends continue_offer / continue_result / between_runs_ad with its own fields" and "is exactly the design's table and day_active"; `analyticsRun` "a panel that offers CONTINUE records one continue_offer", "an earned continue records continue_result earned", "a closed continue records continue_result closed and no second offer"; `useLeaveFinishedRun` "shows the advertisement when due, records the pace and then calls next" (now also asserts one `between_runs_ad`). "a panel without the offer records none" passed before the change; it is a guard. Then `npx jest --silent __tests__/tooling __tests__/domain __tests__/services __tests__/state`: 916 passed, 1 skipped.
 - Task 7: Ruling: `continue_offer` is sent once per ending (`endKey`) when the panel is on screen with CONTINUE, so a panel left open after a closed advertisement does not send a second one, and the panel that the earned continue's second ending shows sends none (no CONTINUE). `continue_result` is sent from the advertisement's promise, as the other `*_result` events are, so `closed`, `unavailable` and `failed` are sent too. `between_runs_ad` is sent only when one was shown — cost if wrong: offers counted per ending rather than per panel appearance; there is one panel per ending.
 - Task 7: Note: `docs/ANALYTICS.md` "Not in this phase" no longer lists rewarded Revive and interstitials as excluded; it names the new events and says Remove Ads has none yet (stage 4a-2). The privacy policy still lists what is sent without these three events: the words for the owner are drafted in Task 8 below; the forbidden files are not edited.
+
+## Task 8
+
+- Step 1: `npx jest --silent __tests__/tooling` before any change: 162 passed. No tooling test pinned the old stage lines; `v1ScopeGovernance` only checks that the V2 scope headings and the A-04 lock exist. A new test, "puts the continue and advertisements between runs in scope from stage 4 (owner, 2026-12-27)", was written first and seen failing; after the PRD edit: 163 passed.
+- Changed: `docs/PRD.md` (stage table: 4 is "Money features, then the closed test on Google Play", 5 is "Small public launch"; a note of the owner's decision of 2026-12-27; the A-04 V1 exclusions no longer list rewarded Revive and interstitial advertising), `docs/GAME_RULES.md` ("Game over" names the continue; "Deprecated recovery compatibility" became "Continue" with the exact blast rule and when the run is counted), `docs/MONETIZATION.md` (all placements, a section on advertisements between runs with the pace and the consent timing, what test builds show; the env table was done in Task 4).
+- Task 8: Ruling: **`AGENTS.md` is not changed.** Auto mode refused the edit (no reason given; `AGENTS.md` is the repository's rule file for agents). The task's stop list does not cover it, so the rest went on. The two changes it needs, for the owner or planner to apply:
+  - Lines 37-40, replace items 4 and 5 with:
+    `4. Money features, then the closed test on Google Play: one continue per run for a rewarded advertisement, paced advertisements between runs, and a one-time Remove Ads purchase (owner, 2026-12-27).`
+    `5. Small public launch.`
+  - Lines 58-59, replace "V1 excludes Bolts, Themes/economy, Double Bolts, rewarded Revive, interstitials, accounts, cloud save, leaderboards, missions, achievements," with "V1 excludes Bolts, Themes/economy, Double Bolts, accounts, cloud save, leaderboards, missions, achievements,".
+  - Then add `"AGENTS.md"` back to the loop in the new `v1ScopeGovernance` test (its comment says where).
+  Cost if wrong: until then `AGENTS.md` still says the continue and interstitials are stage 5 and excluded from V1, which contradicts the PRD (the PRD is higher in the order `AGENTS.md` itself sets).
+- Task 8: Note: `docs/MONETIZATION.md` "Governance" still says "Codex is the sole engineering agent"; out of this plan's scope, left as it was (follow-up).
+
+### Words for the owner (drafts, not applied)
+
+Privacy policy (`docs/PRIVACY_POLICY.md`, the same words in `docs/privacy-policy.html`, `app/privacy.tsx` and `src/config/privacyPolicy.ts`):
+
+- Heading "Optional rewarded advertising" becomes "Advertising".
+- Replace the first paragraph ("BlastDown offers optional rewarded advertisements for the Freeze, Defuse and Undo actions. If you choose to restore a Daily streak, … Core gameplay works offline and does not require an ad.") with:
+  "BlastDown offers optional rewarded advertisements for the Freeze, Defuse and Undo actions, for one continue when a run ends, and for restoring a Daily streak. After some finished runs, when you leave the run's end screen, the game also shows a full-screen advertisement between runs; never during a run and never around the Daily Puzzle. All of them come from Google AdMob. Core gameplay works offline and does not require an ad."
+- In "Anonymous statistics", replace "whether an optional advertisement offer was used," with "whether an optional advertisement offer, such as the continue, was used, whether an advertisement between runs was shown,". (The policy describes kinds of counts, not event names; the three new events fit these words.)
+- In "BlastDown asks UMP whether ads may be requested before initializing or loading an ad.", no change needed; optionally add after it: "The consent message, where required, appears the first time you leave a finished run."
+
+Store listing (`docs/PLAYSTORE_LISTING.md`, "ADVERTISEMENTS"):
+
+- Replace "Advertisements never interrupt a run and are never required to play." with:
+  "Advertisements never interrupt a run and are never required to play. When a run ends you may watch one to continue once, blasting open space on the board. Some advertisements appear between runs, only after a run has ended."

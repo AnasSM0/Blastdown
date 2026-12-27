@@ -126,7 +126,8 @@ appearance.
 ## Game over
 
 Run ends when none of the current-hand pieces can fit anywhere on the board.
-An explosion never ends the game by itself — damage is recoverable.
+An explosion never ends the game by itself — damage is recoverable. A normal
+run may then continue once (see "Continue"); a Daily Puzzle try may not.
 
 ## Freeze power-up (max 3 rewarded uses per run)
 
@@ -157,12 +158,30 @@ hand, so undoing it lets the player place that piece again having seen the
 next three pieces, and a different placement can change which pieces come
 next.
 
-## Deprecated recovery compatibility
+## Continue (stage 4a, owner 2026-12-27)
 
-Older game-state payloads may contain a `reviveUsed` marker, and dormant pure
-helpers for older recovery experiments may remain covered by unit tests. V1
-does not expose rewarded Revive or Repair Latest Blast, and these fields or
-helpers do not alter the canonical Game Over → Results flow.
+When a normal run ends, the run-end panel offers CONTINUE ("Watch an ad to blast
+open space") once per run. Only an earned rewarded advertisement applies it
+(`applyRevive`, `src/domain/game.ts`; the lines in `src/domain/continueBlast.ts`):
+
+- Rows and columns are ranked by how many filled cells they have (every
+  non-empty cell counts, rubble included); a tie goes to the lower index. The
+  ranking is made once, on the board as it ended.
+- The two fullest rows and the two fullest columns are cleared. If no piece of
+  the hand fits then, one more row and one more column are added at a time
+  until one does.
+- A fuse piece whose numbered cell is cleared is removed, as a line clear
+  removes it, without a defuse bonus. Nothing explodes.
+- No points, no lines counted, no combo change. The hand, the timers left and
+  the seeded piece sequence stay the same. Undo is not offered for the blast.
+- The run is marked `reviveUsed`: a second ending offers no CONTINUE. A closed
+  advertisement keeps the panel as it was; one that cannot be shown replaces
+  the button with "No ad is ready. Try again later." for that panel.
+
+A run that could still continue is counted (best score, totals, `run_end`) when
+the player leaves it: PLAY AGAIN, see results, Home from the pause menu, or at
+the next launch if the game was closed on the panel. A continued run counts
+once, with its final score.
 
 ## Scoring
 

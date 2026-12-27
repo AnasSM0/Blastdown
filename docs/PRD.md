@@ -16,15 +16,19 @@ started.
 **Audience:** casual adults aged 25 and over, mainly in Western markets.
 **Feel:** bright and juicy blocks on a dark, warm background.
 
-| Stage | Scope                                                                                                                                                                            |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Lively start rules (`docs/GAME_RULES.md`); best scores are never lost; reliable sound                                                                                            |
-| 2     | Approved mockups, then blocks, effects, sounds, score count-up and star score targets                                                                                            |
-| 3     | Daily Puzzle: same pieces for everyone, fixed length, one scored try, streak that one rewarded advertisement can restore after one or two missed days; basic anonymous analytics |
-| 4     | Closed test on Google Play                                                                                                                                                       |
-| 5     | Small public launch; then one rewarded continue per run, capped interstitials between runs, and one-time Remove Ads                                                              |
+| Stage | Scope                                                                                                                                                                              |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Lively start rules (`docs/GAME_RULES.md`); best scores are never lost; reliable sound                                                                                              |
+| 2     | Approved mockups, then blocks, effects, sounds, score count-up and star score targets                                                                                              |
+| 3     | Daily Puzzle: same pieces for everyone, fixed length, one scored try, streak that one rewarded advertisement can restore after one or two missed days; basic anonymous analytics   |
+| 4     | Money features, then the closed test on Google Play: one continue per run for a rewarded advertisement, paced advertisements between runs, one-time Remove Ads (owner, 2026-12-27) |
+| 5     | Small public launch                                                                                                                                                                |
 
-Each stage starts only after the owner accepts the previous one. The owner
+Each stage starts only after the owner accepts the previous one. On 2026-12-27
+the owner moved the money features from stage 5 into stage 4, before the
+closed test (design: `docs/superpowers/specs/2026-12-27-stage-4a-money-features-design.md`).
+The continue and advertisements between runs are built in stage 4a-1; Remove
+Ads follows in stage 4a-2. The owner
 separately approves the final look, the analytics provider and privacy changes,
 spending, and every release.
 
@@ -55,8 +59,8 @@ audio/music/haptics, accessibility and reduced motion, consent/privacy,
 production rewarded-ad support, analytics/crash reporting, and Android-first
 release work.
 
-V1 explicitly excludes Bolts, Themes or any economy, Double Bolts, rewarded
-Revive, interstitial advertising, accounts, cloud save, leaderboards,
+V1 explicitly excludes Bolts, Themes or any economy, Double Bolts, accounts,
+cloud save, leaderboards,
 missions, achievements, daily systems, levels, special hazards, and
 progression systems. These features must not appear in production UI or be
 required by current persistence, analytics, or monetization. Deprecated stored

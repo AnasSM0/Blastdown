@@ -1,22 +1,46 @@
-# V1 Monetization
+# Monetization
 
-The PRD is authoritative. BlastDown V1 uses optional rewarded advertising only
-for Freeze and Defuse. Core gameplay remains available offline and no reward is
-required to complete or restart a run.
+The PRD is authoritative. BlastDown uses optional rewarded advertising for
+Freeze, Defuse, Undo, the streak restore and the continue, and paced
+advertisements between runs (stage 4a, owner 2026-12-27). Core gameplay remains
+available offline and no reward is required to complete or restart a run.
 
 ## Approved placements
 
 - `rewarded_freeze`
 - `rewarded_defuse`
+- `rewarded_undo` — the paid Undo after the free one
 - `rewarded_streak_restore` — restores a Daily streak broken by one or two
   missed days (approved: owner, 2026-12-21)
+- `rewarded_continue` — CONTINUE on the run-end panel of a normal run, once per
+  run (`docs/GAME_RULES.md`, "Continue")
+- The advertisement between runs (an interstitial), described below
 
-The V1 wording in this file predates the paid Undo (`rewarded_undo`) and the
-streak restore placement; the reward contract below applies to both.
+Bolts, Double Bolts and repair-blast offers stay excluded. They must not appear
+in the placement catalog, production UI, analytics event requirements, or
+persistence/settlement behavior. Remove Ads (one-time purchase, removes only the
+advertisements between runs) is approved and follows in stage 4a-2.
 
-Bolts, Double Bolts, rewarded Revive, repair-blast offers, and interstitials are
-excluded from V1. They must not appear in the placement catalog, production UI,
-analytics event requirements, or persistence/settlement behavior.
+## Advertisements between runs
+
+Never during a run, never around a Daily Puzzle, never before the first
+finished run. The pace ("Standard", `src/config/ads.ts`, kept in the profile by
+`src/domain/adPace.ts`):
+
+- A finished run is a normal run that ended because no piece fitted; a
+  continued run counts once.
+- The first is due after the second finished run, then after every second
+  finished run.
+- None within two minutes of the previous full-screen advertisement; a shown
+  reward advertisement (earned or closed) counts.
+- Shown only when the player leaves a finished run: PLAY AGAIN on the run-end
+  panel, PLAY AGAIN or HOME on the results screen. Not when the results open,
+  not from the pause menu, not from Home.
+- Google's consent form is asked the first time the player leaves a finished
+  run, never at start and never during a run. Leaving waits at most two seconds
+  for Google's consent information, then carries on.
+- One that is not loaded is skipped and stays due; the player is never held.
+- Sound and music pause while it is on screen.
 
 ## Reward contract
 
@@ -36,9 +60,13 @@ determines whether and how the approved action applies.
 
 Production release requires approved consent handling, a published privacy
 policy, correct audience classification, Play Data Safety declarations, and
-production rewarded-ad identifiers. Development and automated tests use the
-mock adapter. Production native builds use `GoogleMobileAdsService`, which
-requests non-personalized inventory until the approved consent flow is wired.
+production advertisement identifiers. Development and automated tests use the
+mock adapter. Production native builds use `GoogleMobileAdsService` with the
+real unit ids below; `preview` (test) builds on a phone use the same service
+with Google's sample unit ids, so testers see Google's test advertisements.
+Sample ids never reach a production bundle (`metro.config.js` swaps them out,
+and `__tests__/tooling/adMobProductionConfig.test.ts` checks it). All requests
+ask for non-personalized advertisements.
 
 ### EAS production environment
 

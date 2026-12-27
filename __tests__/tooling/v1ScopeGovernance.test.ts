@@ -82,4 +82,20 @@ describe("V1 scope and repository governance", () => {
       expect(read(document)).toMatch(/A-04|V1 scope lock/i);
     }
   });
+
+  it("puts the continue and advertisements between runs in scope from stage 4 (owner, 2026-12-27)", () => {
+    // AGENTS.md carries the same two lines; its edit waits for the owner
+    // (build ledger, Task 8), so only the PRD is pinned here.
+    for (const document of ["docs/PRD.md"]) {
+      const text = read(document).replace(/\s+/gu, " ");
+      expect(text).toContain("Money features, then the closed test on Google Play");
+      expect(text).toMatch(/5\.? \|? ?Small public launch/u);
+      expect(text).not.toMatch(/rewarded Revive|interstitials? (advertising|between runs)/iu);
+      for (const excluded of ["Bolts", "Double Bolts", "accounts", "cloud save", "leaderboards"]) {
+        expect(text).toContain(excluded);
+      }
+      expect(text).toContain("Remove Ads");
+    }
+    expect(read("docs/PRD.md")).toContain("2026-12-27");
+  });
 });
