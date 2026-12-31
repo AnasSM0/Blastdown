@@ -1,6 +1,6 @@
 # BlastDown Privacy Policy
 
-**Effective date:** December 26, 2026
+**Effective date:** January 1, 2027
 **App:** BlastDown (`com.blastdown.app`)
 **Developer:** Naxum Games
 
@@ -27,13 +27,15 @@ or a BlastDown-operated backend. Apart from the anonymous statistics described
 below, the local information above is not uploaded by BlastDown. It remains until it is replaced by normal use, the app's data is
 cleared, or the app is uninstalled.
 
-## Optional rewarded advertising
+## Advertising
 
 BlastDown offers optional rewarded advertisements for the Freeze, Defuse and
-Undo actions. If you choose to restore a Daily streak, the game shows a
-rewarded advertisement from Google AdMob, under the same terms as other
-advertisements in the game. Core gameplay works offline and does not require an ad. Production ads
-use the Google Mobile Ads SDK and Google User Messaging Platform (UMP).
+Undo actions, for one continue when a run ends, and for restoring a Daily
+streak. After some finished runs, when you leave the run's end screen, the game
+also shows a full-screen advertisement between runs; never during a run and
+never around the Daily Puzzle. All of them come from Google AdMob. Core gameplay
+works offline and does not require an ad. Production ads use the Google Mobile
+Ads SDK and Google User Messaging Platform (UMP).
 
 When an ad is requested, Google's SDK automatically collects and shares an IP
 address (which may be used to estimate general location), product interactions
@@ -64,7 +66,8 @@ that stores them in the European Union. They are counts of what happens in the
 game: that the game was opened, how many days after it was first opened and in
 which week that was, how long a session lasted, how a run or a Daily Puzzle
 ended with its score and totals, how long a Daily streak is, whether the
-tutorial was finished, whether an optional advertisement offer was used, and
+tutorial was finished, whether an optional advertisement offer, such as the
+continue, was used, whether an advertisement between runs was shown, and
 which settings were changed. Each count carries the time it happened and the
 game's build number. BlastDown does not send a name, an account, an advertising
 ID, a device identifier, the device model, a location or any text you enter,
@@ -84,7 +87,7 @@ available in Android Settings.
 ## Third-party services
 
 Three services receive requests from this app: Google Mobile Ads, including
-UMP, for the optional advertisements; PostHog, for the anonymous statistics
+UMP, for the advertisements; PostHog, for the anonymous statistics
 above, sent by BlastDown's own code and not by a PostHog SDK; and a Google
 server that answers the Daily Puzzle's time check. BlastDown does not include a
 third-party analytics or crash-reporting SDK, and its error-reporting seam is a

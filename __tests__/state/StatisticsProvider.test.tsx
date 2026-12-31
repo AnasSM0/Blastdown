@@ -192,8 +192,8 @@ describe("the privacy screen's text", () => {
       "BlastDown stores your active run, settings, tutorial status, best score, play totals, Daily Puzzle results and streak locally. BlastDown has no account system or cloud save.",
     ],
     [
-      "REWARDED ADS",
-      "Optional Freeze, Defuse, Undo and streak restore ads use Google Mobile Ads. The advertising SDK may process device identifiers, approximate location derived from network information, diagnostics, interactions, and ad performance data under your consent choices and Google's policies.",
+      "ADVERTISING",
+      "Optional Freeze, Defuse, Undo, continue and streak restore ads, and the ads shown between some runs, use Google Mobile Ads. The advertising SDK may process device identifiers, approximate location derived from network information, diagnostics, interactions, and ad performance data under your consent choices and Google's policies.",
     ],
     [
       "DAILY PUZZLE",

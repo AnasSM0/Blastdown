@@ -33,7 +33,7 @@ describe("privacy and consent surface", () => {
     const result = await render(<PrivacyScreen />);
 
     expect(result.getByText("ON THIS DEVICE")).toBeTruthy();
-    expect(result.getByText("REWARDED ADS")).toBeTruthy();
+    expect(result.getByText("ADVERTISING")).toBeTruthy();
 
     await fireEvent.press(result.getByTestId("privacy-options-button"));
     await waitFor(() => expect(mockShowPrivacyOptions).toHaveBeenCalledTimes(1));

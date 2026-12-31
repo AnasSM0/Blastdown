@@ -3466,3 +3466,45 @@ fix").
 - Statistics: the builder's emulator runs sent 5 `day_active` and 2
   `tutorial_start` events (build 35, kind `test`) on 2026-12-31 between 22:25
   and 23:03 UTC. They are test data; that window is not a player.
+
+## 2027-01-01 — Launch pulled forward; changed privacy and store words approved
+
+The owner said they want BlastDown published "as it is now", with updates to
+follow, to get traction, and asked for two agents to play like real users who
+try to break the game and get rewards without advertisements, then to fix and
+launch "in a day or two". Claude told the owner that a public release in that
+time is not possible for this account: Google requires a closed test with at
+least twelve testers opted in for fourteen days in a row first. The fastest
+path is the closed test starting as soon as the playtest's blockers are fixed.
+"As it is now" means with the continue and advertisements between runs and
+without Remove Ads, which follows by update.
+
+Two hostile testers were started the same day: one playing the app on the
+emulator, one attacking the real code with automated play in the test harness
+(reports under `qa-evidence/V2-PLAYTEST/`, git-ignored).
+
+The owner answered "Approve both" to the changed privacy and store words shown
+in chat (the three drafts from the stage 4a-1 ledger). Applied:
+
+- `docs/PRIVACY_POLICY.md`: effective date January 1, 2027; heading
+  "Advertising"; the approved first paragraph; the approved statistics phrase.
+- `docs/PLAYSTORE_LISTING.md`: the approved advertisements sentence.
+- `docs/privacy-policy.html` produced by the script; the public page is
+  republished from it.
+
+Claude's calls, told to the owner, not separately approved:
+
+- The short summary inside the game (`app/privacy.tsx`) is titled
+  "ADVERTISING" and names the continue and the advertisements between runs.
+- In the policy's "Third-party services", "for the optional advertisements"
+  became "for the advertisements", since those between runs are not optional.
+- `docs/PLAYSTORE_DATA_SAFETY.md`: the four advertising data rows changed from
+  optional to required, because advertisements between runs load without the
+  player asking. This is a reading of Google's form, to be reconfirmed by the
+  owner at submission. `docs/PLAY_CONSOLE_DECLARATIONS.md`: "contains ads"
+  stays yes; its explanation now names the advertisements between runs.
+
+Not brought in line: older design documents in `docs/` that still say
+interstitials are excluded from version 1 (`APP_FLOW.md`, `ARCHITECTURE.md`,
+`BACKEND_DESIGN.md`, `ENGINEERING_PLAN.md`, `TECHNICAL_DESIGN.md`,
+`UI_UX_BRIEF.md`), and `AGENTS.md`, whose edit still waits for the owner.

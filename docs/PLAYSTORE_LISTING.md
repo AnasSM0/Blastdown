@@ -1,6 +1,6 @@
 # BlastDown Google Play Listing
 
-Status: written 2026-12-26; waits for the owner's approval before it is pasted into Google Play.
+Status: written 2026-12-26 and approved by the owner on 2026-12-27; the advertisements sentence was changed and approved on 2027-01-01. Not yet pasted into Google Play.
 
 ## App name
 
@@ -32,7 +32,7 @@ A FAIR DEAL
 The pieces you are dealt never depend on your score or on advertisements. The Fair Play page in the game says exactly how dealing works.
 
 ADVERTISEMENTS
-Advertisements never interrupt a run and are never required to play.
+Advertisements never interrupt a run and are never required to play. When a run ends you may watch one to continue once, blasting open space on the board. Some advertisements appear between runs, only after a run has ended.
 
 FEATURES
 • Endless runs on an 8×8 board
