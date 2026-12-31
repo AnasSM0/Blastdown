@@ -3437,3 +3437,32 @@ Open:
   the advertisement between runs; the look of CONTINUE (outlined gold above
   PLAY AGAIN) and the blast reusing the big-clear effect and sound are the
   builder's calls, for the owner to judge by play.
+
+## 2027-01-01 — Tutorial first step fixed and reviewed
+
+The owner answered "Fix it" to the fault the stage 4a-1 builder had found: on
+a 1080 by 2400 screen the tutorial's first step showed no piece. A separate
+Opus 5.5 builder session fixed it on `feat/v2-stage-4a-money-features`
+(`5ef5ef3`, record in the stage 4a-1 ledger, section "Tutorial first step
+fix").
+
+- Cause: the box around the tutorial board had a width but no height, and the
+  shake frame inside it is as tall as its parent, so on the phone the box took
+  the whole play area and pushed the piece shelf under the message panel. It
+  came in with `8fd43ba` (found from that commit's diff and the layout dump,
+  not by running an older build). The game screen never had it.
+- Fix: the box is as tall as the board, as on the game screen. Words, steps and
+  step ids are unchanged.
+- Claude's review, on 5ac71fc: `npx jest --silent` 235 suites passed, 1
+  skipped; 2,209 tests passed, 1 skipped; `npx tsc --noEmit` exit 0;
+  `npx eslint src app __tests__ scripts` exit 0. The one-line change and its
+  test were read. Captures looked at: step 1 with the piece and shelf under
+  the board at 1080x2400 (420 dpi) and at 720x1280 (320 dpi, NEXT on screen),
+  step 4 after the fuse row cleared, and the first run opened by PLAY.
+  `scripts/test-update-build.json` has no diff, so it fits build 35 over the
+  air.
+- Not checked: a real phone; large system text; tapping the piece and then a
+  cell; the effect words and sounds on steps 2 and 4.
+- Statistics: the builder's emulator runs sent 5 `day_active` and 2
+  `tutorial_start` events (build 35, kind `test`) on 2026-12-31 between 22:25
+  and 23:03 UTC. They are test data; that window is not a player.
