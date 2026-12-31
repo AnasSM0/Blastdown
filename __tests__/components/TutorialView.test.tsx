@@ -131,6 +131,27 @@ describe("TutorialView", () => {
     expect(await room(400)).toBe(short);
   });
 
+  it("keeps the shelf inside the play area, under a board box no taller than the board", async () => {
+    const result = await renderTutorial(<TutorialView onComplete={jest.fn()} onSkip={jest.fn()} />);
+    for (const height of [600, 340]) {
+      await act(async () => {
+        fireEvent(result.getByTestId("tutorial-play-area"), "layout", {
+          nativeEvent: { layout: { x: 0, y: 0, width: 328, height } },
+        });
+      });
+      const box = StyleSheet.flatten(result.getByTestId("tutorial-board").props.style);
+      const frame = StyleSheet.flatten(result.getByTestId("board-impulse-frame").props.style);
+      const side = Number(box.width);
+      // How tall the board's box lays out: its own height when it has one;
+      // otherwise a frame of "100%" inside it takes the play area's height,
+      // as React Native's layout does on Android; otherwise the board's.
+      const boxHeight =
+        typeof box.height === "number" ? box.height : frame.height === "100%" ? height : side;
+      const shelf = trayMetrics(cellSizeForBoard(side), 328).shelfHeight;
+      expect(boxHeight + spacing.lg + shelf).toBeLessThanOrEqual(height);
+    }
+  });
+
   it("uses the full width when there is room", async () => {
     const result = await renderTutorial(<TutorialView onComplete={jest.fn()} onSkip={jest.fn()} />);
     await act(async () => {

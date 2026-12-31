@@ -375,7 +375,10 @@ export function TutorialView({
           <View
             ref={boardRef}
             collapsable={false}
-            style={[styles.boardWrap, { width: size }]}
+            // As tall as the board, as on the game screen: the impulse frame
+            // inside is "100%" tall and would otherwise fill the play area and
+            // push the shelf out of it, under the panel.
+            style={[styles.boardWrap, { width: size, height: size }]}
             testID="tutorial-board"
           >
             <BoardGlow />
