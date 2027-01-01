@@ -159,3 +159,29 @@ belonged to another tester), and no build or over-the-air push was made.
   close does.
 - **Not verified.** Real Google advertisements, consent forms and their timing;
   whether Google ever fails to report a close.
+
+## F6. Daily expiry from the raw phone clock
+
+- **Cause.** `tryExpired` in `DailyProvider.tsx` read `reading.netMs ?? reading.wallMs`,
+  so without fresh internet time the raw phone clock decided whether a try was
+  past 03:00 of the next day, going round the date guard.
+- **Tests.** `__tests__/integration/dailyTrustedExpiry.test.tsx`: online at
+  10:00 with the phone 17, 24 or 48 hours ahead, then a refresh offline a
+  minute later keeps today's try open (was closed, `done`); offline in the same
+  switch-on 30 hours later with the clock set back, the try is closed as not
+  finished and no streak (was kept open); after a restart with the clock behind
+  a guarded date two days later, the try is closed (was kept open). All five
+  failed on the unfixed code.
+- **Fix.** `resolveDailyDate` now also returns `timeMs`, the time the guard
+  counts from (internet time, anchor plus time since switched on, or the clock
+  it accepted; null in doubt). The pure `isTryPastGrace` in `dateGuard.ts`
+  works out expiry from it, taking the start of the guarded day where the
+  guard kept a later date than that time reads. In doubt nothing is closed, as
+  before.
+- **Rulings.** After a restart (rule 3) the guard accepts the phone clock as
+  before, within its limits; a clock set back there reads as the start of the
+  guarded day. If wrong: a player who restarts and sets the clock back on the
+  day after a try can still finish it until the guarded date moves on, which
+  is the design's existing honest limit for rule 3.
+- **Side effects on out-of-scope notes.** F7 (a missed day played late) is not
+  changed: it is about which date is today, not about expiry.

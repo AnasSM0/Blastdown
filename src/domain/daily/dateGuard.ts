@@ -1,4 +1,4 @@
-import { DAILY_CLOCK_TOLERANCE_MS } from "../../config/daily";
+import { DAILY_CLOCK_TOLERANCE_MS, DAILY_TRY_GRACE_HOUR } from "../../config/daily";
 import { daysBetween, toDailyDate, type DailyDate } from "./dailyDate";
 
 /**
@@ -42,7 +42,12 @@ export type GuardResult = {
   guard: GuardState;
   /** Results dated after this are removed. Null when nothing is proven. */
   removeResultsAfter: DailyDate | null;
+  /** The time the guard counts from: internet time, the anchor plus the time
+   *  since switched on, or the clock it accepted. Null when in doubt. */
+  timeMs: number | null;
 };
+
+const DAY_MS = 86_400_000;
 
 /** The latest offset from UTC anywhere on Earth: a date past this has not come anywhere. */
 const LATEST_OFFSET_MINUTES = 14 * 60;
@@ -120,6 +125,7 @@ export function resolveDailyDate(guard: GuardState, reading: ClockReading): Guar
       today,
       guard: { latestDate: today, anchor: anchorNow(reading.netMs, true) },
       removeResultsAfter: ceiling,
+      timeMs: reading.netMs,
     };
   }
 
@@ -133,11 +139,11 @@ export function resolveDailyDate(guard: GuardState, reading: ClockReading): Guar
         timeMs,
         reading.utcOffsetMinutes,
       );
-      return { today, guard: { latestDate: today, anchor }, removeResultsAfter: ceiling };
+      return { today, guard: { latestDate: today, anchor }, removeResultsAfter: ceiling, timeMs };
     }
     const local = toDailyDate(timeMs, reading.utcOffsetMinutes);
     const today = guard.latestDate === null ? local : later(guard.latestDate, local);
-    return { today, guard: { latestDate: today, anchor }, removeResultsAfter: null };
+    return { today, guard: { latestDate: today, anchor }, removeResultsAfter: null, timeMs };
   }
 
   // Rule 3.
@@ -147,6 +153,7 @@ export function resolveDailyDate(guard: GuardState, reading: ClockReading): Guar
     today,
     guard: { latestDate: today, anchor: anchorNow(reading.wallMs, false) },
     removeResultsAfter: null,
+    timeMs: reading.wallMs,
   });
   if (latest === null) {
     return accept(phoneDate);
@@ -159,5 +166,26 @@ export function resolveDailyDate(guard: GuardState, reading: ClockReading): Guar
     return accept(phoneDate);
   }
   // In doubt: the old anchor is kept, so a corrected clock is judged afresh.
-  return { today: null, guard, removeResultsAfter: null };
+  return { today: null, guard, removeResultsAfter: null, timeMs: null };
+}
+
+/**
+ * Whether a try for `tryDate` is past its grace: past `DAILY_TRY_GRACE_HOUR`
+ * of the next day, or later, where the player is. Worked out from the guard's
+ * answer, never from the phone clock alone (playtest finding F6). Where the
+ * guard kept a later date than its time reads (a clock set back), the time is
+ * taken as the start of the guarded day. In doubt, no try is past its grace.
+ */
+export function isTryPastGrace(
+  tryDate: DailyDate,
+  guarded: Pick<GuardResult, "today" | "timeMs">,
+  utcOffsetMinutes: number,
+): boolean {
+  if (guarded.today === null || guarded.timeMs === null) return false;
+  const startOfToday = daysBetween("1970-01-01", guarded.today) * DAY_MS;
+  const instant = Math.max(guarded.timeMs + utcOffsetMinutes * 60_000, startOfToday);
+  const localDate = toDailyDate(instant, 0);
+  const hour = new Date(instant).getUTCHours();
+  const days = daysBetween(tryDate, localDate);
+  return days >= 2 || (days === 1 && hour >= DAILY_TRY_GRACE_HOUR);
 }

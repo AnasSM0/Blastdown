@@ -10,10 +10,10 @@ import {
 } from "react";
 import { InteractionManager } from "react-native";
 
-import { DAILY_TRY_GRACE_HOUR, dailyVersionById } from "../config/daily";
-import { daysBetween, toDailyDate, type DailyDate } from "../domain/daily/dailyDate";
+import { dailyVersionById } from "../config/daily";
+import { daysBetween, type DailyDate } from "../domain/daily/dailyDate";
 import { dailyPuzzleFor, dailyStars } from "../domain/daily/dailyPuzzle";
-import { resolveDailyDate, type ClockReading } from "../domain/daily/dateGuard";
+import { isTryPastGrace, resolveDailyDate, type ClockReading } from "../domain/daily/dateGuard";
 import {
   EMPTY_STREAK,
   streakAfterFinish,
@@ -77,16 +77,6 @@ const DailyContext = createContext<DailyContextValue | null>(null);
 
 const EMPTY_VIEW: StreakView = { current: 0, longest: 0, restore: null };
 const EMPTY_RESULTS: Readonly<Record<DailyDate, DailyResult>> = {};
-
-/** Whether a try for `tryDate` is past its grace on the local clock: past 03:00
- *  of the next day, or later. */
-function tryExpired(tryDate: DailyDate, reading: ClockReading): boolean {
-  const instant = (reading.netMs ?? reading.wallMs) + reading.utcOffsetMinutes * 60_000;
-  const localDate = toDailyDate(instant, 0);
-  const hour = new Date(instant).getUTCHours();
-  const days = daysBetween(tryDate, localDate);
-  return days >= 2 || (days === 1 && hour >= DAILY_TRY_GRACE_HOUR);
-}
 
 function latestFinished(results: Readonly<Record<DailyDate, DailyResult>>): DailyDate | null {
   const dates = Object.keys(results)
@@ -315,7 +305,7 @@ export function DailyProvider({
         if (saved.state.status === "gameOver") {
           await recordScoredTry(saved.state);
           await clearActiveRun(storage, "daily");
-        } else if (todayDate !== null && tryExpired(run.date, reading)) {
+        } else if (isTryPastGrace(run.date, guarded, reading.utcOffsetMinutes)) {
           await closeExpiredTry(saved.state);
           await clearActiveRun(storage, "daily");
         } else {
