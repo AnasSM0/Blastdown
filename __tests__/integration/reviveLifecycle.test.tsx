@@ -6,7 +6,7 @@ import { createDailyGameState } from "../../src/domain/game";
 import type { GameState } from "../../src/domain/gameTypes";
 import { createMockAdService } from "../../src/services/ads/MockAdService";
 import type { AdService } from "../../src/services/ads/types";
-import { NO_AD_LINE } from "../../src/ui/dailyCopy";
+import { CONTINUE_NO_AD_LINE } from "../../src/components/modals/RunEndPanel";
 import { CONTINUE_NOW, endedRunWithFuses } from "../fixtures/continueBoards";
 
 function renderOver(adService: AdService, onResults = jest.fn(), state = endedRunWithFuses()) {
@@ -95,7 +95,7 @@ describe("the continue on the run-end panel (stage 4a)", () => {
 
     await fireEvent.press(await result.findByTestId("run-end-continue", {}, PANEL_WAIT));
 
-    expect(await result.findByTestId("run-end-no-ad")).toHaveTextContent(NO_AD_LINE);
+    expect(await result.findByTestId("run-end-no-ad")).toHaveTextContent(CONTINUE_NO_AD_LINE);
     expect(result.queryByTestId("run-end-continue")).toBeNull();
     // The other ways on still act.
     await fireEvent.press(result.getByTestId("run-end-results"));
@@ -108,7 +108,7 @@ describe("the continue on the run-end panel (stage 4a)", () => {
 
     await fireEvent.press(await result.findByTestId("run-end-continue", {}, PANEL_WAIT));
 
-    expect(await result.findByTestId("run-end-no-ad")).toHaveTextContent(NO_AD_LINE);
+    expect(await result.findByTestId("run-end-no-ad")).toHaveTextContent(CONTINUE_NO_AD_LINE);
   });
 
   it("PLAY AGAIN still starts a new run after a closed advertisement", async () => {

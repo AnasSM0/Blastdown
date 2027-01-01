@@ -8,6 +8,7 @@ import { HomeScreenView } from "../src/components/HomeScreen";
 import { RunConfirmationCard } from "../src/components/modals/RunConfirmationCard";
 import { useEffectiveReducedMotion } from "../src/hooks/useEffectiveReducedMotion";
 import { useOptionalDaily } from "../src/state/DailyProvider";
+import { useOptionalRewardGate } from "../src/services/ads/AdServiceProvider";
 import { useGameSession } from "../src/state/GameSessionProvider";
 import { useProfile } from "../src/state/ProfileProvider";
 
@@ -23,6 +24,11 @@ export default function HomeScreen() {
     openPractice,
   } = useGameSession();
   const daily = useOptionalDaily();
+  // While a reward advertisement (the streak restore) is being asked for or
+  // shown, Home is not left: an advertisement never opens over another screen
+  // (device playtest item D2).
+  const rewardPending = useOptionalRewardGate()?.pending ?? false;
+  const canAct = hydrated && !rewardPending;
   const { profile, loaded } = useProfile();
   const reducedMotion = useEffectiveReducedMotion();
   const [newGameConfirmation, setNewGameConfirmation] = useState<"closed" | "open">("closed");
@@ -54,7 +60,7 @@ export default function HomeScreen() {
 
   const openGame = useCallback(
     (mode: "new" | "continue") => {
-      if (gameTransitionRef.current || !hydrated || (mode === "continue" && !canContinue)) {
+      if (gameTransitionRef.current || !canAct || (mode === "continue" && !canContinue)) {
         return;
       }
       gameTransitionRef.current = true;
@@ -75,12 +81,12 @@ export default function HomeScreen() {
         }
       })();
     },
-    [canContinue, hydrated, loadedRun, openNormal, router, startNewRun],
+    [canAct, canContinue, loadedRun, openNormal, router, startNewRun],
   );
 
   const openDailyGame = useCallback(
     (kind: "daily" | "practice") => {
-      if (gameTransitionRef.current || !hydrated) {
+      if (gameTransitionRef.current || !canAct) {
         return;
       }
       gameTransitionRef.current = true;
@@ -93,11 +99,11 @@ export default function HomeScreen() {
         router.replace("/game");
       })();
     },
-    [hydrated, openDaily, openPractice, router],
+    [canAct, openDaily, openPractice, router],
   );
 
   const handlePlay = useCallback(() => {
-    if (!hydrated || gameTransitionRef.current) {
+    if (!canAct || gameTransitionRef.current) {
       return;
     }
     if (canContinue) {
@@ -105,7 +111,7 @@ export default function HomeScreen() {
       return;
     }
     openGame("new");
-  }, [canContinue, hydrated, openGame]);
+  }, [canAct, canContinue, openGame]);
 
   const handleContinue = useCallback(() => {
     openGame("continue");
@@ -135,20 +141,20 @@ export default function HomeScreen() {
       <HomeScreenView
         bestScore={profile.bestScore}
         classicBestScore={profile.classicBestScore}
-        actionsEnabled={hydrated}
+        actionsEnabled={canAct}
         canContinue={canContinue}
         onPlay={handlePlay}
         onContinue={handleContinue}
-        onSettings={() => router.push("/settings")}
-        onHowToPlay={() => router.push("/tutorial")}
-        onProgress={() => router.push("/progress")}
-        onPrivacy={() => router.push("/privacy")}
+        onSettings={() => canAct && router.push("/settings")}
+        onHowToPlay={() => canAct && router.push("/tutorial")}
+        onProgress={() => canAct && router.push("/progress")}
+        onPrivacy={() => canAct && router.push("/privacy")}
         reducedMotion={reducedMotion}
         primaryOutlined={daily !== null && dailyCardIsPrimary(daily.status)}
         dailyCard={
           daily ? (
             <HomeDailyCard
-              disabled={!hydrated}
+              disabled={!canAct}
               onOpen={openDailyGame}
               reducedMotion={reducedMotion}
             />

@@ -18,13 +18,34 @@ export type InterstitialResult = "shown" | "unavailable" | "error";
 /** Result of asking the SDK-owned consent layer to reopen privacy choices. */
 export type PrivacyOptionsResult = "shown" | "not-required" | "error";
 
+/** What a caller of `showRewarded` may be told or asked along the way. */
+export type RewardedShowOptions = {
+  /** Called once, at the moment Google reports the reward earned, before the
+   *  advertisement closes; never without that report. */
+  onEarned?: () => void;
+  /** Asked just before the advertisement would be shown. False: it is not
+   *  shown (it is kept for the next request) and the answer is `unavailable`. */
+  stillWanted?: () => boolean;
+};
+
+/** What a caller of `showInterstitial` may be told along the way. */
+export type InterstitialShowOptions = {
+  /** Called once, when the advertisement opens. */
+  onOpened?: () => void;
+};
+
 /** The seam every ad-dependent flow talks to. `MockAdService` backs
  *  development and tests; Google Mobile Ads backs production native builds.
  *  Nothing in `src/domain` may import this — rewards are applied by calling
  *  the pure domain APIs only after `earned`. */
 export interface AdService {
   preloadRewarded(placement: RewardedPlacement): Promise<void>;
-  showRewarded(placement: RewardedPlacement): Promise<RewardedResult>;
+  /** Resolves when the advertisement is over, or with `error` if it is not
+   *  ready to show within `REWARDED_TAP_WAIT_MS` of the call. */
+  showRewarded(
+    placement: RewardedPlacement,
+    options?: RewardedShowOptions,
+  ): Promise<RewardedResult>;
   showPrivacyOptions(): Promise<PrivacyOptionsResult>;
   /** Asks Google's consent form if one is needed and resolves when it is
    *  answered. Never rejects. The form is asked at most once per app session;
@@ -35,5 +56,5 @@ export interface AdService {
    *  loads nothing until the consent answer is known in this session. */
   preloadInterstitial(): Promise<void>;
   /** Shows it only if already loaded; never waits for a load. */
-  showInterstitial(): Promise<InterstitialResult>;
+  showInterstitial(options?: InterstitialShowOptions): Promise<InterstitialResult>;
 }

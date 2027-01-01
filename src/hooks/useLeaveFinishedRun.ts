@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 
-import { afterBetweenRunsAd, isBetweenRunsAdDue } from "../domain/adPace";
+import { afterBetweenRunsAd, afterRewardedAd, isBetweenRunsAdDue } from "../domain/adPace";
 import { useAdService } from "../services/ads/AdServiceProvider";
 import { useAnalytics } from "../services/analytics";
 import { useAudioService } from "../services/audio/AudioServiceProvider";
@@ -49,19 +49,36 @@ export function useLeaveFinishedRun(): (next: () => void, stillLeaving?: () => b
         if (!profile || !isBetweenRunsAdDue(profile, Date.now())) return;
         if (!stillLeaving()) return;
         safely(() => audio.suspend());
+        // Counted when it opens, so a game that dies while it is on screen
+        // still keeps the pace and the two-minute gap (device playtest item
+        // D4). Once only; the close then moves the gap's start to its end.
+        let counted = false;
+        const count = () => {
+          if (counted) return;
+          counted = true;
+          const openedAt = Date.now();
+          void updateProfile((current) => ({
+            ...current,
+            ...afterBetweenRunsAd(current, openedAt),
+          }));
+          track({ name: "between_runs_ad" });
+        };
         let shown = false;
         try {
-          shown = (await ads.showInterstitial()) === "shown";
+          shown = (await ads.showInterstitial({ onOpened: count })) === "shown";
         } finally {
           safely(() => audio.resume());
         }
         if (shown) {
-          const shownAt = Date.now();
-          void updateProfile((current) => ({
-            ...current,
-            ...afterBetweenRunsAd(current, shownAt),
-          }));
-          track({ name: "between_runs_ad" });
+          if (counted) {
+            const closedAt = Date.now();
+            void updateProfile((current) => ({
+              ...current,
+              ...afterRewardedAd(current, closedAt),
+            }));
+          } else {
+            count();
+          }
         }
       };
       void leave()

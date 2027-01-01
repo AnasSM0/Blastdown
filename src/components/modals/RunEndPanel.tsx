@@ -3,7 +3,6 @@ import { Animated, StyleSheet, Text, View } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { useReducedMotion } from "../../hooks/useReducedMotion";
-import { NO_AD_LINE } from "../../ui/dailyCopy";
 import { motionKey } from "../../ui/motionKey";
 import { panelStanding } from "../../ui/runStanding";
 import { colors, radius, spacing, typography } from "../../ui/theme";
@@ -20,13 +19,18 @@ type RunEndPanelProps = {
   disabled?: boolean;
   reducedMotion?: boolean;
   /** The run's one continue (stage 4a). Absent when the run has none left.
-   *  `noAd`: no advertisement could be shown, so the line replaces the button. */
-  /** `pending`: its advertisement is on the way; the button shows it is busy. */
+   *  `noAd`: no advertisement could be shown; the button then offers to try
+   *  again (device playtest item D1). `pending`: its advertisement is on the
+   *  way; the button says so. */
   continueOffer?: { noAd: boolean; pending?: boolean; onContinue: () => void };
 };
 
 /** The words on the continue, exactly as the owner approved them. */
 export const CONTINUE_LINE = "Watch an ad to blast open space";
+/** While the continue's advertisement is on the way (device playtest item D1). */
+export const CONTINUE_LOADING_LINE = "Getting the ad ready…";
+/** When none came in time; the button then tries again (item D1). */
+export const CONTINUE_NO_AD_LINE = "No ad is ready.";
 
 /** How far below its place the panel starts, and how long it takes to rise. */
 const RISE_FROM = 220;
@@ -119,22 +123,43 @@ export function RunEndPanel({
         <Text style={styles.standing} testID="run-end-standing">
           {standing}
         </Text>
-        {continueOffer?.noAd ? (
-          <Text style={styles.noAd} testID="run-end-no-ad">
-            {NO_AD_LINE}
-          </Text>
+        {continueOffer?.noAd && !continueOffer.pending ? (
+          <PressableFeedback
+            onPress={handleContinue}
+            reducedMotion={reduced}
+            style={styles.continue}
+            accessibilityRole="button"
+            accessibilityLabel={`Try again. ${CONTINUE_NO_AD_LINE}`}
+            accessibilityState={{ disabled }}
+            testID="run-end-try-again"
+          >
+            <Text style={styles.continueText}>TRY AGAIN</Text>
+            <Text style={styles.continueLine} testID="run-end-no-ad">
+              {CONTINUE_NO_AD_LINE}
+            </Text>
+          </PressableFeedback>
         ) : continueOffer ? (
           <PressableFeedback
             onPress={handleContinue}
             reducedMotion={reduced}
             style={continueOffer.pending ? [styles.continue, styles.continueBusy] : styles.continue}
             accessibilityRole="button"
-            accessibilityLabel={`Continue. ${CONTINUE_LINE}`}
+            accessibilityLabel={
+              continueOffer.pending
+                ? `Continue. ${CONTINUE_LOADING_LINE}`
+                : `Continue. ${CONTINUE_LINE}`
+            }
             accessibilityState={continueOffer.pending ? { disabled, busy: true } : { disabled }}
             testID="run-end-continue"
           >
             <Text style={styles.continueText}>CONTINUE</Text>
-            <Text style={styles.continueLine}>{CONTINUE_LINE}</Text>
+            {continueOffer.pending ? (
+              <Text style={styles.continueLine} testID="run-end-continue-loading">
+                {CONTINUE_LOADING_LINE}
+              </Text>
+            ) : (
+              <Text style={styles.continueLine}>{CONTINUE_LINE}</Text>
+            )}
           </PressableFeedback>
         ) : null}
         <PressableFeedback
@@ -230,14 +255,6 @@ const styles = StyleSheet.create({
   continueLine: {
     ...typography.body,
     color: colors.onSurfaceVariant,
-  },
-  noAd: {
-    ...typography.body,
-    marginTop: spacing.md,
-    minHeight: 44,
-    color: colors.onSurfaceVariant,
-    textAlign: "center",
-    textAlignVertical: "center",
   },
   playAgain: {
     marginTop: spacing.md,

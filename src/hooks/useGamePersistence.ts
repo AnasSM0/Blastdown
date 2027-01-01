@@ -315,16 +315,19 @@ export function useGamePersistence(
   }, [persister]);
 
   const flushActiveRun = useCallback(async (): Promise<void> => {
+    // The run as it is now, not as last drawn: a reward applied at Google's
+    // earned event is saved before the next render (device playtest item D3).
+    const live = controller.readState();
     try {
-      if (loaded === "daily") {
-        await saveDailyTry(state);
+      if (loadedRef.current === "daily") {
+        await saveDailyTry(live);
         await dailyPersister.flush();
-      } else if (loaded === "practice") {
+      } else if (loadedRef.current === "practice") {
         await persister.flush();
-      } else if (hasActiveRun) {
-        // Enqueue the state from this committed render, then await the whole
-        // drain. A newer operation queued before the drain finishes is included.
-        await persister.save(state);
+      } else if (activeRef.current || hasActiveRun) {
+        // Enqueue the live run, then await the whole drain. A newer operation
+        // queued before the drain finishes is included.
+        await persister.save(live);
       } else {
         await persister.flush();
       }
@@ -332,7 +335,7 @@ export function useGamePersistence(
       // The persister reports each failed operation exactly once. Lifecycle
       // callers must remain usable after the attempted durability boundary.
     }
-  }, [dailyPersister, hasActiveRun, loaded, persister, saveDailyTry, state]);
+  }, [controller, dailyPersister, hasActiveRun, persister, saveDailyTry]);
 
   // Continue always means the normal run, whichever run is held.
   const canContinue =

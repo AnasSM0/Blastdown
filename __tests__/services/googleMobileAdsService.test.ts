@@ -2,7 +2,7 @@
 jest.mock("react-native-google-mobile-ads", () => ({
   __esModule: true,
   default: () => ({ initialize: () => Promise.resolve() }),
-  AdEventType: { CLOSED: "closed", ERROR: "error", LOADED: "loaded" },
+  AdEventType: { CLOSED: "closed", ERROR: "error", LOADED: "loaded", OPENED: "opened" },
   AdsConsent: {
     requestInfoUpdate: jest.fn(async () => ({
       canRequestAds: true,
@@ -28,7 +28,12 @@ jest.mock("react-native-google-mobile-ads", () => ({
 import { AppState } from "react-native";
 import { AdEventType, InterstitialAd, RewardedAdEventType } from "react-native-google-mobile-ads";
 
-import { CONSENT_INFO_WAIT_MS, INTERSTITIAL_RETURN_GRACE_MS } from "../../src/config/ads";
+import {
+  CONSENT_INFO_WAIT_MS,
+  FULL_SCREEN_AD_OPEN_LIMIT_MS,
+  INTERSTITIAL_RETURN_GRACE_MS,
+  REWARDED_TAP_WAIT_MS,
+} from "../../src/config/ads";
 import {
   createGoogleMobileAdsService,
   type AdUnitIds,
@@ -776,6 +781,158 @@ describe("GoogleMobileAdsService playtest fixes (2027-01-01)", () => {
       expect(h.interstitials[0].show).toHaveBeenCalledTimes(1);
       h.interstitials[0].emit(AdEventType.CLOSED);
       await expect(shown).resolves.toBe("shown");
+    });
+  });
+});
+
+describe("GoogleMobileAdsService device playtest items (2027-01-01)", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  // D1: CONTINUE held the panel for up to a minute when no advertisement came.
+  describe("a tap waits a few seconds at most", () => {
+    it("answers error within the tap's wait when the consent information never comes", async () => {
+      jest.useFakeTimers();
+      const { sdk, service } = harness();
+      jest.mocked(sdk.requestConsentInfo).mockReturnValue(new Promise(() => {}));
+      let result: string | null = null;
+      void service.showRewarded("rewarded_continue").then((value) => {
+        result = value;
+      });
+      await flush();
+      jest.advanceTimersByTime(REWARDED_TAP_WAIT_MS - 1);
+      await flush();
+      expect(result).toBeNull();
+      jest.advanceTimersByTime(1);
+      await flush();
+      expect(result).toBe("error");
+    });
+
+    it("an advertisement that loads after the wait is not shown, and the next tap shows it at once", async () => {
+      jest.useFakeTimers();
+      const { ads, sdk, service } = harness();
+      let first: string | null = null;
+      void service.showRewarded("rewarded_continue").then((value) => {
+        first = value;
+      });
+      await flush(100);
+      expect(ads).toHaveLength(1);
+      jest.advanceTimersByTime(REWARDED_TAP_WAIT_MS);
+      await flush();
+      expect(first).toBe("error");
+      ads[0].emit(RewardedAdEventType.LOADED);
+      await flush(50);
+      expect(ads[0].show).not.toHaveBeenCalled();
+
+      const again = service.showRewarded("rewarded_continue");
+      await flush(50);
+      expect(sdk.createRewarded).toHaveBeenCalledTimes(1);
+      expect(ads[0].show).toHaveBeenCalledTimes(1);
+      ads[0].emit(AdEventType.CLOSED);
+      await expect(again).resolves.toBe("closed");
+    });
+
+    it("the wait stops while the consent form is up", async () => {
+      jest.useFakeTimers();
+      const { ads, sdk, service } = harness();
+      jest.mocked(sdk.requestConsentInfo).mockResolvedValue(FORM_NEEDED);
+      const form = deferred<boolean>();
+      jest.mocked(sdk.showConsentForm).mockReturnValue(form.promise);
+      let result: string | null = null;
+      void service.showRewarded("rewarded_continue").then((value) => {
+        result = value;
+      });
+      await flush(50);
+      expect(sdk.showConsentForm).toHaveBeenCalledTimes(1);
+      jest.advanceTimersByTime(60_000);
+      await flush();
+      expect(result).toBeNull();
+      form.resolve(true);
+      await flush(100);
+      expect(ads).toHaveLength(1);
+      ads[0].emit(RewardedAdEventType.LOADED);
+      await flush(50);
+      expect(ads[0].show).toHaveBeenCalledTimes(1);
+      ads[0].emit(AdEventType.CLOSED);
+      await flush();
+      expect(result).toBe("closed");
+    });
+
+    it("a tap the caller no longer wants is not shown and keeps the advertisement", async () => {
+      const { ads, sdk, service } = harness();
+      let wanted = true;
+      const shown = service.showRewarded("rewarded_freeze", { stillWanted: () => wanted });
+      await flush(100);
+      wanted = false;
+      ads[0].emit(RewardedAdEventType.LOADED);
+      await expect(shown).resolves.toBe("unavailable");
+      expect(ads[0].show).not.toHaveBeenCalled();
+      const again = service.showRewarded("rewarded_freeze");
+      await flush(50);
+      expect(sdk.createRewarded).toHaveBeenCalledTimes(1);
+      ads[0].emit(AdEventType.CLOSED);
+      await expect(again).resolves.toBe("closed");
+    });
+  });
+
+  // D3: the reward is told at Google's earned event, before the close.
+  it("tells the caller at the earned event, once, before the close", async () => {
+    const { ads, service } = harness();
+    const earned = jest.fn();
+    const shown = service.showRewarded("rewarded_continue", { onEarned: earned });
+    await flush(100);
+    ads[0].emit(RewardedAdEventType.LOADED);
+    await flush(50);
+    ads[0].emit(RewardedAdEventType.EARNED_REWARD);
+    expect(earned).toHaveBeenCalledTimes(1);
+    ads[0].emit(RewardedAdEventType.EARNED_REWARD);
+    ads[0].emit(AdEventType.CLOSED);
+    await expect(shown).resolves.toBe("earned");
+    expect(earned).toHaveBeenCalledTimes(1);
+  });
+
+  it("never tells the caller earned without Google's earned event", async () => {
+    const { ads, service } = harness();
+    const earned = jest.fn();
+    const shown = service.showRewarded("rewarded_continue", { onEarned: earned });
+    await flush(100);
+    ads[0].emit(RewardedAdEventType.LOADED);
+    await flush(50);
+    ads[0].emit(AdEventType.CLOSED);
+    await expect(shown).resolves.toBe("closed");
+    expect(earned).not.toHaveBeenCalled();
+  });
+
+  // D4 and the review's Important 1: the advertisement between runs.
+  describe("the advertisement between runs", () => {
+    it("tells the caller when it opens", async () => {
+      const h = harness();
+      await loadInterstitial(h);
+      const opened = jest.fn();
+      const shown = h.service.showInterstitial({ onOpened: opened });
+      await flush();
+      h.interstitials[0].emit(AdEventType.OPENED);
+      expect(opened).toHaveBeenCalledTimes(1);
+      h.interstitials[0].emit(AdEventType.CLOSED);
+      await expect(shown).resolves.toBe("shown");
+      expect(opened).toHaveBeenCalledTimes(1);
+    });
+
+    it("answers error when it never opens and the game stays in front", async () => {
+      captureAppState();
+      const h = harness();
+      await loadInterstitial(h);
+      jest.useFakeTimers();
+      let result: string | null = null;
+      void h.service.showInterstitial().then((value) => {
+        result = value;
+      });
+      await flush();
+      jest.advanceTimersByTime(FULL_SCREEN_AD_OPEN_LIMIT_MS);
+      await flush();
+      expect(result).toBe("error");
     });
   });
 });

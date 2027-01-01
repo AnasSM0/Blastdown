@@ -409,3 +409,137 @@ against build 35.
   record write is pending keeps the slot when that write fails" failed on that
   code. `recordScoredTry` and `closeExpiredTry` now wait for the write chain
   before reading whether the record is saved, and work on the newest record.
+
+## D1 to D4 and the review's Important 1: one design for advertisements
+
+The planner asked for D1 to D4 as one coherent design with F4, F5 and F14, not
+time limits fighting each other. They touch the same files
+(`GoogleMobileAdsService.ts`, `useRewardedAction.ts`, `app/game.tsx`), so they
+are one commit; each item below names its own tests.
+
+**The design.** `AdService.showRewarded(placement, options)` takes
+`onEarned` (called once, at Google's earned event, never without it) and
+`stillWanted` (asked just before showing; false keeps the advertisement for the
+next tap and answers `unavailable`). `showInterstitial(options)` takes
+`onOpened`. In the Google adapter each tap has one wait,
+`REWARDED_TAP_WAIT_MS` (6 s), from the tap until the advertisement is asked to
+show; joining a preload, the F4 fresh load, consent information and SDK start
+all fall inside it, and it stops while the consent form is up. Past it the tap
+answers `error` at once; a load that finishes later is kept for the next tap
+and never shown. A load still hanging from before the wait is not joined
+again. Once asked to show, a full-screen advertisement that does not open
+within `FULL_SCREEN_AD_OPEN_LIMIT_MS` (8 s, down from F5's 15 s) while the game
+stays in front answers `error`; the F5 return grace is unchanged. The consent
+form's native call is now remembered until it settles, so a second request
+never opens a second form; waiters still stop after `CONSENT_FORM_LIMIT_MS`.
+`useRewardedAction` now takes `{ apply, present, stillWanted }`: `apply`
+changes and saves the state that owns the reward, once, at the earned event (or
+when the result is `earned`, for a service that does not report the event),
+whether or not the asking screen is still there; `present` plays the cue after
+the close, only while the screen is there. One request at a time is now
+app-wide (a gate in `AdServiceProvider`), and `pending` is app-wide too.
+
+### D1. CONTINUE held the panel when no advertisement came (device finding 1)
+
+- **Tests.** `googleMobileAdsService.test.ts` "device playtest items": a tap
+  answers `error` exactly at `REWARDED_TAP_WAIT_MS` when consent information
+  never comes; an advertisement that loads after the wait is not shown, and the
+  next tap shows that one at once without a new load; the wait stops while the
+  consent form is up (60 s on the form, then the advertisement is shown); a tap
+  the caller no longer wants is not shown and the advertisement is kept.
+  `rewardsKeptAndLocked.test.tsx` "D1": CONTINUE shows "Getting the ad ready…"
+  while its request is out, then "No ad is ready." on a TRY AGAIN button that
+  makes a fresh request and can earn the continue; the exits work once the
+  advertisement has given up. The adapter and panel tests failed on the old
+  code (the exits test is a guard that passed before).
+- **Fix.** The tap wait above; CONTINUE's `stillWanted` is "this view is on
+  screen, PLAY AGAIN has not been pressed, and the same ended run is held", so
+  an advertisement that arrives after the player left is neither shown nor
+  granted. The panel shows a loading line on CONTINUE while pending and, after
+  a failure, the same button as TRY AGAIN with the line "No ad is ready.". One
+  continue per run is still the domain's rule (`applyRevive`).
+- **Player text added** (D1 asked for it): "Getting the ad ready…", "No ad is
+  ready." and "TRY AGAIN" on the run-end panel. The streak restore's "No ad is
+  ready. Try again later." is unchanged.
+- **Rulings.** 6 s for the tap wait and 8 s for opening. If wrong: on a slow
+  connection more taps end in "No ad is ready" (the load goes on and TRY AGAIN
+  usually shows it at once); an advertisement that takes over 8 s to open after
+  being asked is answered as failed and, if it then opens, gives nothing (the
+  review's Minor 5 names the same risk for 15 s).
+- **Not verified.** Real Google timings on a phone.
+
+### D2. RESTORE STREAK, then PLAY: the reward was dropped (device finding 2)
+
+- **Cause.** `useRewardedAction` ran `onEarned` only while the asking screen
+  was mounted, and Home did not lock its other buttons while the restore's
+  request was out.
+- **Tests** (`rewardsKeptAndLocked.test.tsx` "D2"): Home ignores PLAY and HOW
+  TO PLAY while the restore's advertisement is being asked for, and the
+  restore then lands; an earned restore is kept even when Home has gone. Both
+  failed on the unfixed code.
+- **Fix.** Every reward's `apply` is called whatever the screen, and checks for
+  itself that the reward still fits: the game's four rewards apply only to the
+  same run (`runId`) they were asked for, and the domain still refuses an
+  action that is no longer allowed; the restore honours the offer seen at the
+  tap, as before. Home (every button, the Daily card and the footer links) and
+  the Daily results screen (Home, Practice, Back) do nothing while the app-wide
+  request is out. The game screen already locked its input on `pending`.
+
+### D3. The app dying between "Reward granted" and the close (device finding 7)
+
+- **Cause.** The reward was applied only when `showRewarded` resolved, at the
+  close.
+- **Tests** (`rewardsKeptAndLocked.test.tsx` "D3"): CONTINUE earned and then
+  the app dies before the close: the saved run already holds the blast
+  (`reviveUsed`, playing) and a relaunch offers Continue; paid Undo the same
+  (saved `undoUses` 2, the move undone); the earned event twice and then the
+  close grant once; a result of `earned` without the event still grants once.
+  The first two failed on the unfixed code; the last two are guards.
+- **Fix.** `apply` runs at the earned event and saves at once:
+  `flushActiveRun` now saves `controller.readState()`, the live run, instead of
+  the last drawn one, so the save needs no render. The restore commits the
+  Daily record at the event. Sound and the success cue still come after the
+  close (`present`). `apply` is latched once per request.
+- **Ruling.** The pace update for reward advertisements (`afterRewardedAd` on
+  `earned` or `closed`) still happens at the close: whether a reward
+  advertisement closed early should start the two-minute wait is waiting on
+  the owner, so its timing was not touched.
+
+### D4. An advertisement between runs killed on screen was forgotten (device finding 13)
+
+- **Test.** `rewardsKeptAndLocked.test.tsx` "D4": the advertisement opens and
+  the game dies before it closes; the saved profile already has the pace moved
+  on (`nextAdAtRun` 6) and the gap started. Failed on the unfixed code
+  (`nextAdAtRun` 2).
+- **Fix.** `useLeaveFinishedRun` counts the advertisement (pace, gap start,
+  `between_runs_ad`) when Google reports it opened; the close then only moves
+  the gap's start to the close, so the two minutes still run from the end of
+  the advertisement. A service that does not report opening is counted at the
+  close, as before.
+
+### Review Important 1. PLAY AGAIN could lock on a between-runs advertisement that never opened
+
+- **Test.** `googleMobileAdsService.test.ts` "answers error when it never opens
+  and the game stays in front" (failed on the old adapter).
+- **Fix.** The advertisement between runs has the same opening watchdog as the
+  reward one (`FULL_SCREEN_AD_OPEN_LIMIT_MS`), so the leave goes on.
+
+### Review Minor 3 (consent form limit) and the planner
+
+The form's limit stays (120 s, its waiters only; the native call is now never
+repeated while it is open, which answers the review's cost b). Cost a (a reward
+tap after a slow form answer) is answered by D1's TRY AGAIN. The reversal of the
+stage 4a-1 ruling still needs the owner's yes; it is in the report to the
+planner. Not recorded in `docs/DECISIONS.md`, which this task may not touch.
+
+### Review Minors 4, 5 and 6
+
+- **4** (the game route guard rests on React batching the run and the
+  navigation together): the reviewer checked it by reading React 19.2.3 and
+  expo-router; added nothing here. It needs one pass on a phone (Results then
+  PLAY AGAIN, Home PLAY right after a Daily, the tutorial's end).
+- **5** (the reward safety net rests on AppState behaviour not seen on a
+  phone): unchanged; it never grants without the earned event.
+- **6** (F6 residue: after a restart, offline, with the clock exactly one day
+  ahead, rule 3 accepts the next day and today's try can close): this is the
+  design's existing rule 3 limit on the forward side; not changed.

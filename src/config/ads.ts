@@ -37,9 +37,17 @@ export const ADS_START_LIMIT_MS = 15_000;
  *  comes later is still kept for the next advertisement. */
 export const CONSENT_FORM_LIMIT_MS = 120_000;
 
-/** How long a reward advertisement may take to open while the game stays in
- *  front. If it has not opened by then, it is taken as failed. */
-export const REWARDED_OPEN_LIMIT_MS = 15_000;
+/** How long a full-screen advertisement (reward or between runs) may take to
+ *  open once it is asked to show, while the game stays in front. If it has not
+ *  opened by then, it is taken as failed. */
+export const FULL_SCREEN_AD_OPEN_LIMIT_MS = 8_000;
+
+/** How long a tap on a reward button (CONTINUE, Freeze, Defuse, Undo, the
+ *  streak restore) waits for its advertisement to be ready to show, counted
+ *  from the tap; the wait stops while Google's consent form is up. Past it the
+ *  player is told no advertisement is ready and can try again (device
+ *  playtest item D1). */
+export const REWARDED_TAP_WAIT_MS = 6_000;
 
 /** A loaded advertisement older than this is thrown away and loaded again
  *  (playtest finding F14): Google keeps one for about an hour. */

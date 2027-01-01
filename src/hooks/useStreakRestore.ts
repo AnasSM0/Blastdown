@@ -56,8 +56,13 @@ export function useStreakRestore(): StreakRestore {
     const honour: StreakOffer = { count: offer.count, lastDay: offer.lastDay };
     void (async () => {
       try {
-        const result = await run(REWARD_PLACEMENTS.streakRestore, () => {
-          void restoreStreakRef.current(honour);
+        const result = await run(REWARD_PLACEMENTS.streakRestore, {
+          // Restored and saved at the earned event by the Daily, whether or not
+          // the asking screen is still there (device playtest items D2, D3).
+          apply: () => {
+            void restoreStreakRef.current(honour);
+            return true;
+          },
         });
         track({ name: "streak_restore_result", outcome: rewardOutcome(result) });
         if (mountedRef.current) {

@@ -361,6 +361,14 @@ export function GameView({
   const resultsTransitionRef = useRef(false);
   // Set by Defuse's confirm until the dialog is opened again.
   const defuseConfirmedRef = useRef(false);
+  // Whether this view is still on screen, for a reward that comes back late.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   // Set by PLAY AGAIN until the ended run is left (its end key changes).
   const leavingRef = useRef(false);
   // Measured gameplay content box; drives a responsive square board that fits
@@ -619,18 +627,27 @@ export function GameView({
     // a granted reward — the domain can still reject the action — and a
     // rejected one must never be reported as a success.
     let applied = false;
+    const asked = runId(current);
     void reward
-      .run(REWARD_PLACEMENTS.freeze, () => {
-        if (controller.activateFreeze()) {
+      .run(REWARD_PLACEMENTS.freeze, {
+        // Applied and saved at the earned event, on this run only (device
+        // playtest items D2 and D3); its cue comes after the advertisement.
+        apply: () => {
+          if (runId(controller.readState()) !== asked || !controller.activateFreeze()) {
+            return false;
+          }
           applied = true;
-          feedback.emit("freezeApplied");
-        }
+          void flushActiveRun();
+          return true;
+        },
+        present: () => feedback.emit("freezeApplied"),
+        stillWanted: () => runId(controller.readState()) === asked,
       })
       .then((result) => {
         track({ name: "freeze_result", result: rewardOutcome(result) });
         freezeOutcome.settle(result, applied);
       });
-  }, [controller, feedback, free, freezeOutcome, inputLocked, reward, track]);
+  }, [controller, feedback, flushActiveRun, free, freezeOutcome, inputLocked, reward, track]);
 
   const handleUndo = useCallback(() => {
     // Read from the run as it is now, not as last drawn (playtest finding F13).
@@ -654,18 +671,34 @@ export function GameView({
     // As with Freeze: an earned ad is not a granted undo until the domain
     // accepts it, and a rejected one is never reported as a success.
     let applied = false;
+    const asked = runId(current);
     void reward
-      .run(REWARD_PLACEMENTS.undo, () => {
-        if (controller.undo()) {
+      .run(REWARD_PLACEMENTS.undo, {
+        // Applied and saved at the earned event, on this run only (device
+        // playtest items D2 and D3): the use is spent exactly once.
+        apply: () => {
+          if (runId(controller.readState()) !== asked || !controller.undo()) return false;
           applied = true;
-          feedback.emit("undoApplied");
-        }
+          void flushActiveRun();
+          return true;
+        },
+        present: () => feedback.emit("undoApplied"),
+        stillWanted: () => runId(controller.readState()) === asked,
       })
       .then((result) => {
         track({ name: "undo_result", result: rewardOutcome(result) });
         undoOutcome.settle(result, applied);
       });
-  }, [clearSelection, controller, feedback, inputLocked, reward, track, undoOutcome]);
+  }, [
+    clearSelection,
+    controller,
+    feedback,
+    flushActiveRun,
+    inputLocked,
+    reward,
+    track,
+    undoOutcome,
+  ]);
 
   const handleDefuseOpen = useCallback(() => {
     if (inputLocked || !canApplyRewardedDefuse(state)) {
@@ -712,16 +745,25 @@ export function GameView({
     const target = getRewardedDefuseTarget(state);
     const targetCells = target ? cellsOfPiece(state.grid, target.id) : [];
     let applied = false;
+    const asked = runId(controller.readState());
     void reward
-      .run(REWARD_PLACEMENTS.defuse, () => {
-        if (controller.defuse()) {
+      .run(REWARD_PLACEMENTS.defuse, {
+        // Applied and saved at the earned event, on this run only (device
+        // playtest items D2 and D3); its cue comes after the advertisement.
+        apply: () => {
+          if (runId(controller.readState()) !== asked || !controller.defuse()) return false;
           applied = true;
+          void flushActiveRun();
+          return true;
+        },
+        present: () => {
           feedback.emit("defusePowerUpApplied");
           // A rewarded defuse advances no turn, so the turn-keyed animator never
           // sees it — play it explicitly. The board is already updated and stays
           // usable while this presentation runs.
           animator.playCue("rewardedDefuse", targetCells);
-        }
+        },
+        stillWanted: () => runId(controller.readState()) === asked,
       })
       .then((result) => {
         track({ name: "defuse_result", result: rewardOutcome(result) });
@@ -730,7 +772,7 @@ export function GameView({
       .finally(() => {
         setDefuseConfirmOpen(false);
       });
-  }, [animator, controller, defuseOutcome, feedback, free, reward, state, track]);
+  }, [animator, controller, defuseOutcome, feedback, flushActiveRun, free, reward, state, track]);
 
   const handleEndRun = useCallback(() => {
     if (reward.pending || resultsTransitionRef.current) {
@@ -835,10 +877,26 @@ export function GameView({
       return;
     }
     continueInFlightRef.current = true;
+    setNoAdFor(null);
     feedback.emit("uiTap");
+    const asked = runId(controller.readState());
+    const sameEndedRun = () => {
+      const live = controller.readState();
+      return runId(live) === asked && live.status === "gameOver";
+    };
     void reward
-      .run(REWARD_PLACEMENTS.continue, () => {
-        controller.revive();
+      .run(REWARD_PLACEMENTS.continue, {
+        // The blast is applied and saved at the earned event, on this run only,
+        // so a game that dies before the advertisement closes keeps it (device
+        // playtest item D3). One continue per run stays the domain's rule.
+        apply: () => {
+          if (!sameEndedRun() || !controller.revive()) return false;
+          void flushActiveRun();
+          return true;
+        },
+        // Not shown once the player has left this ended run (device playtest
+        // item D1).
+        stillWanted: () => mountedRef.current && !leavingRef.current && sameEndedRun(),
       })
       .then((result) => {
         track({ name: "continue_result", result: rewardOutcome(result) });
@@ -849,7 +907,7 @@ export function GameView({
       .finally(() => {
         continueInFlightRef.current = false;
       });
-  }, [controller, endKey, feedback, reward, state, track]);
+  }, [controller, endKey, feedback, flushActiveRun, reward, state, track]);
   // One continue_offer each time a panel appears with CONTINUE on it; a panel
   // left open after a closed advertisement is the same offer.
   const offeredForRef = useRef<string | null>(null);

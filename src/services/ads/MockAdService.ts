@@ -1,4 +1,11 @@
-import type { AdService, InterstitialResult, RewardedPlacement, RewardedResult } from "./types";
+import type {
+  AdService,
+  InterstitialResult,
+  InterstitialShowOptions,
+  RewardedPlacement,
+  RewardedResult,
+  RewardedShowOptions,
+} from "./types";
 
 /** Per-placement scripted outcomes for the mock. A single result repeats for
  *  every show; an array is consumed one entry per show (the last entry repeats
@@ -59,9 +66,16 @@ export function createMockAdService(config: MockAdServiceConfig = {}): AdService
     async preloadRewarded() {
       // No-op: the mock is always "loaded".
     },
-    async showRewarded(placement: RewardedPlacement): Promise<RewardedResult> {
+    async showRewarded(
+      placement: RewardedPlacement,
+      options: RewardedShowOptions = {},
+    ): Promise<RewardedResult> {
+      if (options.stillWanted && !options.stillWanted()) return "unavailable";
       shown.push(placement);
-      return nextRewarded(placement);
+      const result = nextRewarded(placement);
+      // As Google does: the reward is reported before the advertisement closes.
+      if (result === "earned") options.onEarned?.();
+      return result;
     },
     async showPrivacyOptions() {
       return "not-required";
@@ -72,8 +86,11 @@ export function createMockAdService(config: MockAdServiceConfig = {}): AdService
     async preloadInterstitial() {
       // No-op: the mock is always "loaded".
     },
-    async showInterstitial(): Promise<InterstitialResult> {
-      if (interstitial === "shown") shownInterstitials += 1;
+    async showInterstitial(options: InterstitialShowOptions = {}): Promise<InterstitialResult> {
+      if (interstitial === "shown") {
+        shownInterstitials += 1;
+        options.onOpened?.();
+      }
       return interstitial;
     },
   };

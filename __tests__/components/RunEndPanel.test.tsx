@@ -3,7 +3,7 @@ import { StyleSheet, type ViewStyle } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { RunEndPanel } from "../../src/components/modals/RunEndPanel";
-import { NO_AD_LINE } from "../../src/ui/dailyCopy";
+import { CONTINUE_NO_AD_LINE } from "../../src/components/modals/RunEndPanel";
 import { spacing } from "../../src/ui/theme";
 
 function panel(overrides: Partial<Parameters<typeof RunEndPanel>[0]> = {}) {
@@ -115,11 +115,16 @@ describe("RunEndPanel", () => {
       expect(result.getByTestId("run-end-panel")).not.toHaveTextContent(/Watch an ad/);
     });
 
-    it("shows the no-ad line in place of the button", async () => {
-      const result = await panel({ continueOffer: { noAd: true, onContinue: jest.fn() } }).view;
+    // Device playtest item D1: no advertisement came in time, so the button
+    // says so and tries again.
+    it("shows the no-ad line on a TRY AGAIN button in place of CONTINUE", async () => {
+      const onContinue = jest.fn();
+      const result = await panel({ continueOffer: { noAd: true, onContinue } }).view;
 
       expect(result.queryByTestId("run-end-continue")).toBeNull();
-      expect(result.getByTestId("run-end-no-ad")).toHaveTextContent(NO_AD_LINE);
+      expect(result.getByTestId("run-end-no-ad")).toHaveTextContent(CONTINUE_NO_AD_LINE);
+      await fireEvent.press(result.getByTestId("run-end-try-again"));
+      expect(onContinue).toHaveBeenCalledTimes(1);
     });
 
     it("PLAY AGAIN still works after CONTINUE was tapped and came back", async () => {

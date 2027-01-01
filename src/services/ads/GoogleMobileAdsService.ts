@@ -16,15 +16,18 @@ import {
   CONSENT_INFO_LIMIT_MS,
   CONSENT_INFO_WAIT_MS,
   INTERSTITIAL_RETURN_GRACE_MS,
+  FULL_SCREEN_AD_OPEN_LIMIT_MS,
   LOADED_AD_MAX_AGE_MS,
-  REWARDED_OPEN_LIMIT_MS,
+  REWARDED_TAP_WAIT_MS,
 } from "../../config/ads";
 import type {
   AdService,
   InterstitialResult,
+  InterstitialShowOptions,
   PrivacyOptionsResult,
   RewardedPlacement,
   RewardedResult,
+  RewardedShowOptions,
 } from "./types";
 
 export type RewardedUnitIds = Readonly<Record<RewardedPlacement, string | null>>;
@@ -130,6 +133,15 @@ function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
 /** A loaded advertisement and the moment it loaded. */
 type LoadedAd = Readonly<{ ad: NativeRewardedAd; loadedAt: number }>;
 
+/** One reward advertisement loading, or loaded and kept for the next tap.
+ *  `askForm` tells a tap's load from a preload's. */
+type LoadEntry = {
+  promise: Promise<LoadedAd | null>;
+  askForm: boolean;
+  startedAt: number;
+  settled: boolean;
+};
+
 /** Whether a loaded advertisement is too old to show (playtest finding F14). A
  *  clock set back since it loaded makes its age negative: also too old, or
  *  it would be kept for ever. */
@@ -182,15 +194,22 @@ export function createGoogleMobileAdsService(
   sdk: GoogleMobileAdsSdk = nativeSdk,
 ): AdService {
   // One load per placement. `askForm` tells a tap's load from a preload's.
-  const pendingLoads = new Map<
-    RewardedPlacement,
-    { promise: Promise<LoadedAd | null>; askForm: boolean }
-  >();
+  const pendingLoads = new Map<RewardedPlacement, LoadEntry>();
   // Reset by `showPrivacyOptions`; late answers from before it are dropped.
   let generation = 0;
   let consentAnswer: boolean | null = null;
   let infoRequest: Promise<ConsentInfo | null> | null = null;
-  let formRequest: Promise<boolean | null> | null = null;
+  // The consent form's native call, kept until it settles, so a second request
+  // never opens a second form while one is up.
+  let formCall: Promise<boolean | null> | null = null;
+  // Whether the form is up, and who wants to know (a tap's wait stops while it
+  // is: the player is answering it).
+  let formUp = false;
+  const formWatchers = new Set<(up: boolean) => void>();
+  const setFormUp = (up: boolean) => {
+    formUp = up;
+    formWatchers.forEach((watch) => watch(up));
+  };
   // Set once a wait for the consent information ran out this session.
   let infoWaitSpent = false;
   let initialization: Promise<boolean> | null = null;
@@ -236,23 +255,37 @@ export function createGoogleMobileAdsService(
     return request;
   }
 
+  /** The consent form's answer, or null once `CONSENT_FORM_LIMIT_MS` pass or
+   *  it fails. The native call is remembered until it settles: a failure is
+   *  then forgotten, so the next request asks again, and an answer is kept. */
   function consentForm(): Promise<boolean | null> {
-    if (formRequest) return formRequest;
-    const asked = generation;
-    const request = limited(
-      () => sdk.showConsentForm(),
-      CONSENT_FORM_LIMIT_MS,
-      (canRequestAds) => {
-        if (asked === generation) consentAnswer = canRequestAds;
-      },
-    ).then((canRequestAds) => {
-      if (canRequestAds === null && asked === generation && formRequest === request) {
-        formRequest = null;
+    if (!formCall) {
+      const asked = generation;
+      let call: Promise<boolean>;
+      try {
+        call = sdk.showConsentForm();
+      } catch (error) {
+        call = Promise.reject(error);
       }
-      return canRequestAds;
-    });
-    formRequest = request;
-    return request;
+      setFormUp(true);
+      const request: Promise<boolean | null> = call
+        .then(
+          (canRequestAds) => {
+            if (asked === generation) consentAnswer = canRequestAds;
+            return canRequestAds;
+          },
+          () => null,
+        )
+        .then((canRequestAds) => {
+          if (formCall === request) {
+            if (canRequestAds === null) formCall = null;
+            setFormUp(false);
+          }
+          return canRequestAds;
+        });
+      formCall = request;
+    }
+    return within(formCall, CONSENT_FORM_LIMIT_MS);
   }
 
   /** The consent answer, asking the form if needed. Null: not known yet. */
@@ -302,14 +335,18 @@ export function createGoogleMobileAdsService(
   /** One load per placement. `askForm: false` (a preload) never shows the
    *  consent form, and a load that ends with nothing is forgotten, so the tap
    *  that follows asks for consent and loads again. */
-  function beginLoad(
-    placement: RewardedPlacement,
-    askForm = true,
-  ): { promise: Promise<LoadedAd | null>; askForm: boolean } {
+  function beginLoad(placement: RewardedPlacement, askForm = true): LoadEntry {
     const existing = pendingLoads.get(placement);
-    if (existing) return existing;
+    // A load still hanging from before a tap's wait is not joined again: a
+    // fresh one starts (device playtest item D1).
+    const hung =
+      existing !== undefined &&
+      askForm &&
+      !existing.settled &&
+      Date.now() - existing.startedAt >= REWARDED_TAP_WAIT_MS;
+    if (existing && !hung) return existing;
     const unitId = unitIds.rewarded[placement];
-    if (!unitId) return { promise: Promise.resolve(null), askForm };
+    if (!unitId) return { promise: Promise.resolve(null), askForm, startedAt: 0, settled: true };
 
     const consent = askForm ? gatherConsent() : knownConsent();
     const promise: Promise<LoadedAd | null> = prepareForAds(consent)
@@ -318,21 +355,37 @@ export function createGoogleMobileAdsService(
       )
       .catch(() => null)
       .then((loaded) => {
-        if (!loaded && !askForm && pendingLoads.get(placement) === entry) {
-          pendingLoads.delete(placement);
+        entry.settled = true;
+        if (pendingLoads.get(placement) !== entry) {
+          // Replaced while it hung: nothing waits for it any more.
+          loaded?.ad.removeAllListeners();
+          return null;
         }
+        if (!loaded && !askForm) pendingLoads.delete(placement);
         return loaded;
       });
-    const entry = { promise, askForm };
+    const entry: LoadEntry = { promise, askForm, startedAt: Date.now(), settled: false };
     pendingLoads.set(placement, entry);
     return entry;
   }
 
+  /** Keep a loaded advertisement for the next tap. */
+  function keepForLater(placement: RewardedPlacement, loaded: LoadedAd): void {
+    const current = pendingLoads.get(placement);
+    if (current && !current.settled) {
+      loaded.ad.removeAllListeners();
+      return;
+    }
+    pendingLoads.set(placement, {
+      promise: Promise.resolve(loaded),
+      askForm: true,
+      startedAt: loaded.loadedAt,
+      settled: true,
+    });
+  }
+
   /** Forget `entry` if it is still the placement's load. */
-  function forgetLoad(
-    placement: RewardedPlacement,
-    entry: { promise: Promise<LoadedAd | null> },
-  ): void {
+  function forgetLoad(placement: RewardedPlacement, entry: LoadEntry): void {
     if (pendingLoads.get(placement) === entry) pendingLoads.delete(placement);
   }
 
@@ -340,7 +393,7 @@ export function createGoogleMobileAdsService(
    *  A preload that ended with nothing (it may not ask the consent form) and
    *  an advertisement too old to show are each followed by one fresh load that
    *  may ask the form (playtest findings F4 and F14). */
-  async function adForTap(placement: RewardedPlacement): Promise<NativeRewardedAd | null> {
+  async function adForTap(placement: RewardedPlacement): Promise<LoadedAd | null> {
     let entry = beginLoad(placement);
     let loaded = await entry.promise;
     forgetLoad(placement, entry);
@@ -349,12 +402,86 @@ export function createGoogleMobileAdsService(
       loaded.ad.removeAllListeners();
       loaded = null;
     } else if (loaded || !joinedPreload) {
-      return loaded?.ad ?? null;
+      return loaded;
     }
     entry = beginLoad(placement);
     loaded = await entry.promise;
     forgetLoad(placement, entry);
-    return loaded?.ad ?? null;
+    return loaded;
+  }
+
+  /** Shows a loaded reward advertisement and answers when it is over. */
+  function presentRewarded(
+    ad: NativeRewardedAd,
+    onEarned: (() => void) | undefined,
+  ): Promise<RewardedResult> {
+    return new Promise<RewardedResult>((resolve) => {
+      let earned = false;
+      let settled = false;
+      let unsubscribe = () => {};
+      let grace: ReturnType<typeof setTimeout> | null = null;
+      // Safety nets (playtest finding F5). If the close is never reported,
+      // the advertisement is taken as closed a moment after the game is back
+      // in front: a reward earned before then is still given, never one that
+      // was not. If it never opens while the game stays in front, it is taken
+      // as failed.
+      let opening: ReturnType<typeof setTimeout> | null = setTimeout(
+        () => finish("error"),
+        FULL_SCREEN_AD_OPEN_LIMIT_MS,
+      );
+      const opened = () => {
+        if (opening) clearTimeout(opening);
+        opening = null;
+      };
+      const appState: { remove(): void } | undefined = AppState.addEventListener(
+        "change",
+        (state) => {
+          if (grace) clearTimeout(grace);
+          grace = null;
+          if (state === "active") {
+            if (!opening) {
+              grace = setTimeout(
+                () => finish(earned ? "earned" : "closed"),
+                INTERSTITIAL_RETURN_GRACE_MS,
+              );
+            }
+          } else {
+            opened();
+          }
+        },
+      );
+      const finish = (result: RewardedResult) => {
+        if (settled) return;
+        settled = true;
+        opened();
+        if (grace) clearTimeout(grace);
+        // Optional: some test doubles of AppState return no subscription.
+        appState?.remove();
+        unsubscribe();
+        ad.removeAllListeners();
+        resolve(result);
+      };
+      unsubscribe = ad.addAdEventsListener(({ type }) => {
+        if (type === AdEventType.OPENED) opened();
+        if (type === RewardedAdEventType.EARNED_REWARD && !earned && !settled) {
+          earned = true;
+          // Told at the event itself, so the reward is kept even if the app
+          // dies before the close (device playtest item D3).
+          try {
+            onEarned?.();
+          } catch {
+            // The caller's own failure; the result still says earned.
+          }
+        }
+        if (type === AdEventType.CLOSED) finish(earned ? "earned" : "closed");
+        if (type === AdEventType.ERROR) finish("error");
+      });
+      try {
+        void ad.show().catch(() => finish("error"));
+      } catch {
+        finish("error");
+      }
+    });
   }
 
   async function loadInterstitial(): Promise<void> {
@@ -395,68 +522,62 @@ export function createGoogleMobileAdsService(
       }
     },
 
-    async showRewarded(placement): Promise<RewardedResult> {
-      if (!unitIds.rewarded[placement]) return "unavailable";
-      const ad = await adForTap(placement);
-      if (!ad) return "error";
-
+    showRewarded(placement, options: RewardedShowOptions = {}): Promise<RewardedResult> {
+      if (!unitIds.rewarded[placement]) return Promise.resolve("unavailable");
+      // One wait per tap, from the tap until the advertisement is asked to
+      // show: joining a preload, a fresh load, consent information and the
+      // start of the SDK all fall inside it. It stops while the consent form
+      // is up. Past it the tap answers `error` at once, and an advertisement
+      // that loads later is kept for the next tap, never shown over whatever
+      // the player went on to (device playtest item D1).
       return new Promise<RewardedResult>((resolve) => {
-        let earned = false;
-        let settled = false;
-        let unsubscribe = () => {};
-        let grace: ReturnType<typeof setTimeout> | null = null;
-        // Safety nets (playtest finding F5). If the close is never reported,
-        // the advertisement is taken as closed a moment after the game is back
-        // in front: a reward earned before then is still given, never one
-        // that was not. If it never opens while the game stays in front, it is
-        // taken as failed.
-        let opening: ReturnType<typeof setTimeout> | null = setTimeout(
-          () => finish("error"),
-          REWARDED_OPEN_LIMIT_MS,
-        );
-        const opened = () => {
-          if (opening) clearTimeout(opening);
-          opening = null;
+        let answered = false;
+        let waitOver = false;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const stopWaiting = () => {
+          if (timer) clearTimeout(timer);
+          timer = null;
         };
-        const appState: { remove(): void } | undefined = AppState.addEventListener(
-          "change",
-          (state) => {
-            if (grace) clearTimeout(grace);
-            grace = null;
-            if (state === "active") {
-              if (!opening) {
-                grace = setTimeout(
-                  () => finish(earned ? "earned" : "closed"),
-                  INTERSTITIAL_RETURN_GRACE_MS,
-                );
-              }
-            } else {
-              opened();
-            }
-          },
-        );
-        const finish = (result: RewardedResult) => {
-          if (settled) return;
-          settled = true;
-          opened();
-          if (grace) clearTimeout(grace);
-          // Optional: some test doubles of AppState return no subscription.
-          appState?.remove();
-          unsubscribe();
-          ad.removeAllListeners();
+        const answer = (result: RewardedResult) => {
+          stopWaiting();
+          formWatchers.delete(watchForm);
+          if (answered) return;
+          answered = true;
           resolve(result);
         };
-        unsubscribe = ad.addAdEventsListener(({ type }) => {
-          if (type === AdEventType.OPENED) opened();
-          if (type === RewardedAdEventType.EARNED_REWARD) earned = true;
-          if (type === AdEventType.CLOSED) finish(earned ? "earned" : "closed");
-          if (type === AdEventType.ERROR) finish("error");
-        });
-        try {
-          void ad.show().catch(() => finish("error"));
-        } catch {
-          finish("error");
-        }
+        const startWaiting = () => {
+          stopWaiting();
+          timer = setTimeout(() => {
+            waitOver = true;
+            answer("error");
+          }, REWARDED_TAP_WAIT_MS);
+        };
+        const watchForm = (up: boolean) => {
+          if (answered) return;
+          if (up) stopWaiting();
+          else startWaiting();
+        };
+        formWatchers.add(watchForm);
+        if (!formUp) startWaiting();
+
+        void adForTap(placement).then(
+          (loaded) => {
+            if (!loaded) {
+              answer("error");
+              return;
+            }
+            const wanted = !waitOver && !answered && (options.stillWanted?.() ?? true);
+            if (!wanted) {
+              keepForLater(placement, loaded);
+              answer("unavailable");
+              return;
+            }
+            stopWaiting();
+            formWatchers.delete(watchForm);
+            void presentRewarded(loaded.ad, options.onEarned).then(answer);
+          },
+          () => answer("error"),
+        );
       });
     },
 
@@ -466,7 +587,7 @@ export function createGoogleMobileAdsService(
       generation += 1;
       consentAnswer = null;
       infoRequest = null;
-      formRequest = null;
+      formCall = null;
       initialization = null;
       pendingLoads.clear();
       interstitialLoad = null;
@@ -490,7 +611,7 @@ export function createGoogleMobileAdsService(
       }
     },
 
-    async showInterstitial(): Promise<InterstitialResult> {
+    async showInterstitial(options: InterstitialShowOptions = {}): Promise<InterstitialResult> {
       const loaded = loadedInterstitial;
       if (!unitIds.interstitial || !loaded) return "unavailable";
       loadedInterstitial = null;
@@ -507,21 +628,35 @@ export function createGoogleMobileAdsService(
         let settled = false;
         let unsubscribe = () => {};
         let grace: ReturnType<typeof setTimeout> | null = null;
+        // If it never opens while the game stays in front, it is taken as
+        // failed, so leaving the run goes on (review of the playtest fixes).
+        let opening: ReturnType<typeof setTimeout> | null = setTimeout(
+          () => finish("error"),
+          FULL_SCREEN_AD_OPEN_LIMIT_MS,
+        );
+        let toldOpened = false;
+        const opened = () => {
+          if (opening) clearTimeout(opening);
+          opening = null;
+        };
         // A safety net: if the close is never reported, the advertisement is
         // taken as closed a moment after the game is back in front.
         const appState: { remove(): void } | undefined = AppState.addEventListener(
           "change",
           (state) => {
             if (grace) clearTimeout(grace);
-            grace =
-              state === "active"
-                ? setTimeout(() => finish("shown"), INTERSTITIAL_RETURN_GRACE_MS)
-                : null;
+            grace = null;
+            if (state === "active") {
+              if (!opening) grace = setTimeout(() => finish("shown"), INTERSTITIAL_RETURN_GRACE_MS);
+            } else {
+              opened();
+            }
           },
         );
         const finish = (value: InterstitialResult) => {
           if (settled) return;
           settled = true;
+          opened();
           if (grace) clearTimeout(grace);
           // Optional: some test doubles of AppState return no subscription.
           appState?.remove();
@@ -530,6 +665,19 @@ export function createGoogleMobileAdsService(
           resolve(value);
         };
         unsubscribe = ad.addAdEventsListener(({ type }) => {
+          if (type === AdEventType.OPENED) {
+            opened();
+            // Told when it opens, so the pace is kept even if the app dies
+            // while it is on screen (device playtest item D4).
+            if (!toldOpened && !settled) {
+              toldOpened = true;
+              try {
+                options.onOpened?.();
+              } catch {
+                // The caller's own failure; the advertisement goes on.
+              }
+            }
+          }
           if (type === AdEventType.CLOSED) finish("shown");
           if (type === AdEventType.ERROR) finish("error");
         });

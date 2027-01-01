@@ -236,5 +236,16 @@ export async function mountRoute(
       ),
     );
   };
-  return { view, refs, show };
+  /** Take the screen away, keeping the providers (the player left it). */
+  const hide = async () => {
+    await view.rerender(
+      tree(
+        <>
+          <Gate open={false} />
+          <RouteProbe onUpdate={keep} />
+        </>,
+      ),
+    );
+  };
+  return { view, refs, show, hide };
 }

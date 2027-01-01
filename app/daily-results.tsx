@@ -24,14 +24,17 @@ export default function DailyResultsScreen() {
   const run = state.daily;
   const finished = run !== undefined && state.status === "gameOver";
   const routeTransitionRef = useRef(false);
+  // While the restore's advertisement is being asked for or shown, this
+  // screen is not left (device playtest item D2).
+  const rewardPending = restore.pending;
 
   const handleHome = useCallback(() => {
-    if (routeTransitionRef.current) {
+    if (routeTransitionRef.current || rewardPending) {
       return;
     }
     routeTransitionRef.current = true;
     router.replace("/");
-  }, [router]);
+  }, [rewardPending, router]);
 
   // Nothing to show without a finished Daily in the session.
   useEffect(() => {
@@ -49,7 +52,7 @@ export default function DailyResultsScreen() {
   }, [handleHome]);
 
   const handlePractice = useCallback(() => {
-    if (routeTransitionRef.current) {
+    if (routeTransitionRef.current || rewardPending) {
       return;
     }
     routeTransitionRef.current = true;
@@ -60,7 +63,7 @@ export default function DailyResultsScreen() {
         routeTransitionRef.current = false;
       }
     });
-  }, [openPractice, router]);
+  }, [openPractice, rewardPending, router]);
 
   const { setReminder } = daily;
   const handleReminder = useCallback(
