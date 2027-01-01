@@ -48,8 +48,11 @@ finished run. The pace ("Standard", `src/config/ads.ts`, kept in the profile by
   run, never at start and never during a run; once shown, it waits for the
   player's answer. Leaving waits at most two seconds for Google's consent
   information, and only once a session: after that it never waits for it.
-- When the run-end panel offers CONTINUE, its advertisement starts loading at
-  once (without asking the form), so a tap usually shows it straight away.
+- A reward advertisement starts loading as soon as the button that costs one
+  can be seen, never asking the form and only once Google's consent answer
+  already allows it: CONTINUE as the run ends, RESTORE STREAK when it is
+  offered, Freeze, Defuse and Undo once their next use costs one. One closed
+  early is followed by the next load. So a tap usually shows it straight away.
 - If an advertisement between runs never reports that it closed, it counts as
   closed three seconds after the game is back in front.
 - One that is not loaded is skipped and stays due; the player is never held.

@@ -955,15 +955,46 @@ export function GameView({
     offeredForRef.current = endKey;
     track({ name: "continue_offer" });
   }, [continueAvailable, endKey, runEndPanelShown, track]);
-  // The continue advertisement is loaded as soon as the panel offers it, so a
-  // tap usually shows it at once. This never asks the consent form.
+  // The continue advertisement is loaded as soon as the run ends, during the
+  // ending beat before the panel offers it, so a tap usually shows it at once
+  // (retest leftover R1). This never asks the consent form.
   const preloadedForRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!runEndPanelShown || !continueAvailable || endKey === null) return;
+    if (!continueAvailable || endKey === null) return;
     if (preloadedForRef.current === endKey) return;
     preloadedForRef.current = endKey;
     void adService.preloadRewarded(REWARD_PLACEMENTS.continue).catch(() => {});
-  }, [adService, continueAvailable, endKey, runEndPanelShown]);
+  }, [adService, continueAvailable, endKey]);
+  // Freeze, Defuse and Undo load their advertisement as soon as the next use
+  // costs one and the run has uses left, so the tap usually finds it ready
+  // (retest leftover R1). Keyed on the uses spent: the next paid use loads
+  // again. Never in a Daily, whose power-ups are free. Never the consent form.
+  const paidPowerUps = !free && state.status === "playing";
+  const thisRun = runId(state);
+  const freezePreload =
+    paidPowerUps && !nextFreezeIsFree(state) && getFreezesLeft(state) > 0
+      ? `${thisRun}:${state.rewardedFreezeUses}`
+      : null;
+  const defusePreload =
+    paidPowerUps && !nextDefuseIsFree(state) && getDefusesLeft(state) > 0
+      ? `${thisRun}:${state.rewardedDefuseUses}`
+      : null;
+  const undoPreload =
+    paidPowerUps && !nextUndoIsFree(state) && undosLeft(state) > 0
+      ? `${thisRun}:${state.undoUses}`
+      : null;
+  useEffect(() => {
+    if (freezePreload === null) return;
+    void adService.preloadRewarded(REWARD_PLACEMENTS.freeze).catch(() => {});
+  }, [adService, freezePreload]);
+  useEffect(() => {
+    if (defusePreload === null) return;
+    void adService.preloadRewarded(REWARD_PLACEMENTS.defuse).catch(() => {});
+  }, [adService, defusePreload]);
+  useEffect(() => {
+    if (undoPreload === null) return;
+    void adService.preloadRewarded(REWARD_PLACEMENTS.undo).catch(() => {});
+  }, [adService, undoPreload]);
   const continueOffer = useMemo(
     () =>
       continueAvailable

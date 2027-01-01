@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { StreakOffer } from "../domain/daily/streak";
+import { useAdService } from "../services/ads/AdServiceProvider";
 import { REWARD_PLACEMENTS } from "../services/ads/placements";
 import type { RewardedResult } from "../services/ads/types";
 import { useAnalytics } from "../services/analytics/AnalyticsServiceProvider";
@@ -33,6 +34,16 @@ export function useStreakRestore(): StreakRestore {
   const { run, pending } = useRewardedAction({ beforeShow: flushActiveRun });
   const [lastOutcome, setLastOutcome] = useState<RewardedResult | null>(null);
   const offer = daily.streak.restore;
+  const adService = useAdService();
+
+  // Its advertisement loads as soon as the offer can be seen, so the tap
+  // usually finds it ready (retest leftover R1). A preload never asks the
+  // consent form.
+  const offerKey = offer ? `${offer.count}:${offer.lastDay}` : null;
+  useEffect(() => {
+    if (offerKey === null) return;
+    void adService.preloadRewarded(REWARD_PLACEMENTS.streakRestore).catch(() => {});
+  }, [adService, offerKey]);
 
   // The reward may arrive after a refresh; restore through the latest context.
   const restoreStreakRef = useRef(daily.restoreStreak);

@@ -153,6 +153,13 @@ export function useRewardedAction(options: RewardedActionOptions = {}): Rewarded
         // "Only watched ads count"). An earned reward whose show then ended
         // in error was still watched.
         if (result === "earned" || tried) startGap();
+        // One closed early used its advertisement up while the offer still
+        // stands: the next loads now, for the next tap (retest leftover R1).
+        // Never after a tap that found none: that tap's own load is left to
+        // finish for the next. A preload never asks the consent form.
+        if (result === "closed" && !tried) {
+          void adService.preloadRewarded(placement).catch(() => {});
+        }
         // A service that does not report the earned event: applied now.
         if (result === "earned") applyOnce();
         // The native overlay has closed. Restore feedback before presenting an

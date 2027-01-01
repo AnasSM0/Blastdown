@@ -835,6 +835,36 @@ describe("GoogleMobileAdsService device playtest items (2027-01-01)", () => {
       await expect(again).resolves.toBe("closed");
     });
 
+    // Retest leftover R1: a load that takes longer than the tap's wait is
+    // still shown when it was begun ahead of the tap (the screens now preload
+    // as soon as the button that costs an advertisement can be seen).
+    it("a preload begun ahead of the tap covers a load longer than the tap's wait", async () => {
+      jest.useFakeTimers();
+      const { ads, sdk, service } = harness();
+      void service.preloadRewarded("rewarded_streak_restore");
+      await flush(100);
+      expect(ads).toHaveLength(1);
+      jest.advanceTimersByTime(3_000);
+      let result: string | null = null;
+      void service
+        .showRewarded("rewarded_streak_restore", { onEarned: () => {} })
+        .then((value) => {
+          result = value;
+        });
+      await flush();
+      // Seven seconds after the preload began, four after the tap.
+      jest.advanceTimersByTime(4_000);
+      ads[0].emit(RewardedAdEventType.LOADED);
+      await flush(50);
+      expect(result).toBeNull();
+      expect(sdk.createRewarded).toHaveBeenCalledTimes(1);
+      expect(sdk.showConsentForm).not.toHaveBeenCalled();
+      expect(ads[0].show).toHaveBeenCalledTimes(1);
+      ads[0].emit(AdEventType.CLOSED);
+      await flush();
+      expect(result).toBe("closed");
+    });
+
     it("the wait stops while the consent form is up", async () => {
       jest.useFakeTimers();
       const { ads, sdk, service } = harness();

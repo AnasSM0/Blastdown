@@ -1099,3 +1099,55 @@ as before: test first, one commit per item, no emulator, no build, no push.
   before. A failure to save the gap is reported and never stops the reward.
 - Spec section 2 gained one sentence saying when the two minutes start. No
   other wording changed.
+
+## R1. The first RESTORE STREAK tap after opening the app often found no advertisement
+
+- Cause, from the code: nothing loaded the streak's advertisement before the
+  tap. The tap then had to get Google's consent information, start the
+  advertisement system and load one, all inside its 6-second wait
+  (`REWARDED_TAP_WAIT_MS`); on the emulator that took about as long. The
+  second tap found the system started and took about 2.5 s. Freeze, Defuse and
+  paid Undo had the same gap; CONTINUE already had a preload, but only once the
+  panel had risen.
+- Tests, all failing first (`__tests__/integration/rewardPreloads.test.tsx`):
+  - "Home loads it as soon as it offers the restore", "one closed early used
+    the advertisement up: the next is loaded for the offer still there", "a
+    tap that found none loads no further from the offer" (this last one failed
+    first only because nothing was preloaded at all);
+  - "loads all three once each free use is spent and uses are left", "loads
+    the next paid Undo again after one was used";
+  - "is asked for when the run ends, before the panel rises", "one closed
+    early is followed by the next load; one that never came is not".
+  - Also passing before and after: no preload for an offer that is not there,
+    for a use that is still free, or once a run's uses are spent.
+  - A guard in the adapter's tests: "a preload begun ahead of the tap covers a
+    load longer than the tap's wait" (7-second load, tap at 3 seconds: shown,
+    no form). It passed before too; it pins why preloading is the fix.
+- Fix:
+  - `useStreakRestore` preloads `rewarded_streak_restore` whenever an offer is
+    there (Home and the Daily's results both use it).
+  - The game preloads Freeze, Defuse and Undo once the next use costs an
+    advertisement and the run still has uses of it, keyed on the uses spent,
+    so the next paid use loads again. Never in a Daily (its kit is free).
+  - CONTINUE's preload now starts when the run ends, not when the panel has
+    risen (gains the 0.7 s ending beat). The `continue_offer` event is
+    unchanged.
+  - `useRewardedAction` preloads the same placement again after a `closed`
+    result (the offer still stands and its advertisement was used up). Not
+    after `unavailable` or `error`: the adapter's rule that a tap that gave up
+    starts no further load is kept, and that tap's own load is left to finish
+    for the next tap.
+- Unchanged: every preload goes through `preloadRewarded`, which never shows
+  the consent form and loads only when the consent answer already allows
+  advertisements; the 55-minute age rule; the 6-second tap wait. No number
+  changed.
+- What preloading cannot cover, from the code: (1) a player who needs the
+  consent form: the preload loads nothing, the tap raises the form, and the
+  load after the answer gets its own fresh 6 seconds; (2) a tap so soon after
+  the button appears on a cold start that starting the system and loading
+  take longer than the time on screen plus 6 seconds. Neither is a case for a
+  longer wait on its own; recorded, not changed.
+- A run in progress may now ask Google for the consent information (never the
+  form) when a paid power-up becomes due; CONTINUE's preload already did so at
+  the end of a player's first run. No doc names a moment for that request.
+- `docs/MONETIZATION.md`: the CONTINUE preload bullet now names all five.
