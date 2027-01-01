@@ -924,6 +924,12 @@ export function GameView({
         setRestartConfirmation("closed");
         return true;
       }
+      // Back cancels the Defuse card, as its CANCEL does (device playtest
+      // finding 8).
+      if (defuseConfirmOpen) {
+        handleDefuseCancel();
+        return true;
+      }
       if (paused) {
         handleResume();
         return true;
@@ -934,7 +940,15 @@ export function GameView({
       return true;
     });
     return () => subscription.remove();
-  }, [handlePause, handleResume, paused, restartConfirmation, state.status]);
+  }, [
+    defuseConfirmOpen,
+    handleDefuseCancel,
+    handlePause,
+    handleResume,
+    paused,
+    restartConfirmation,
+    state.status,
+  ]);
 
   const freezeActive = state.freezeTurnsRemaining > 0;
   const hasFuse = Object.keys(state.activeTimers).length > 0;

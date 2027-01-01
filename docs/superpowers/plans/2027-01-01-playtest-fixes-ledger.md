@@ -380,3 +380,17 @@ findings 5 and 6 are F11. Same rules: test first, nothing checked on a phone.
 - **Ruling.** A second answer during the first (YES then NO quickly) is ignored,
   not queued. If wrong: the player's second choice is lost; the card offers the
   choice again only where it already did.
+
+## D5 and D6. Back on a question (device findings 8 and 9)
+
+- **Causes.** The game screen's Back handler knew Pause and the restart
+  question but not the Defuse card, so Back opened Pause over the card. Home had
+  no Back handler for its new-game question, so Android left the app.
+- **Tests** (`__tests__/integration/backOnQuestions.test.tsx`, pressing Back
+  through every registered handler, newest first, as Android does): Back on the
+  Defuse card closes it, opens no Pause and spends nothing; Back on Home's
+  new-game question closes it and the saved run is still offered. Both failed
+  on the unfixed code.
+- **Fix.** The game screen's Back closes an open Defuse card first (as its
+  CANCEL does). Home registers a Back handler while the new-game question is
+  open, which closes it.

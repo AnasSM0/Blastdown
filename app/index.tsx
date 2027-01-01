@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BackHandler } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useRouter } from "expo-router";
 
@@ -109,6 +110,17 @@ export default function HomeScreen() {
   const handleContinue = useCallback(() => {
     openGame("continue");
   }, [openGame]);
+
+  // Back closes the new-game question instead of leaving the app (device
+  // playtest finding 9).
+  useEffect(() => {
+    if (newGameConfirmation !== "open") return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      setNewGameConfirmation("closed");
+      return true;
+    });
+    return () => subscription.remove();
+  }, [newGameConfirmation]);
 
   const handleConfirmNewGame = useCallback(() => {
     if (gameTransitionRef.current) {
