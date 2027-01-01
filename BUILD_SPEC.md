@@ -224,7 +224,9 @@ The first monetizable MVP must include:
 * Haptic settings
 * Privacy and consent flow
 * Local analytics/debug statistics
-* Android development, preview, and production builds
+* Android development, preview, and production builds (a preview build on the
+  Google Play closed test's own update track is made from the `closed-test`
+  profile; see `docs/TEST_PLAN.md`, 2027-01-01)
 
 ## 5.2 Nice-to-have after the MVP
 

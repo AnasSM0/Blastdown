@@ -110,6 +110,55 @@ Gradle runs. After a build, check that the embedded update id in the APK's
 there by hand too. A production build must be made from a fresh prebuild with
 the production environment, never from this folder: it is set up as a test build.
 
+## The Google Play closed-test build and its own update channel
+
+The closed test on Google Play runs a build of its own, made in Expo's cloud,
+on an update channel of its own (`closed`, runtime version `play-36`, in
+`src/config/closedTestUpdates.json`), so nothing reaches its testers until it
+is pushed there. It is otherwise a test build: `EXPO_PUBLIC_APP_ENV=preview`,
+Google's sample advertisements, statistics marked as test. It is chosen by
+`BLASTDOWN_UPDATE_TRACK=closed`, which only a test build accepts.
+
+Play takes only files signed with the upload key kept at Expo, so this build is
+made by Expo's build service from the `closed-test` profile in `eas.json` (an
+app bundle, its own build numbers). That service makes `android/` afresh from
+`app.config.ts`; what the hand-kept folder adds (Gradle's memory setting) comes
+from `plugins/withGradleMetaspace.js`, used by the closed track only.
+
+**To make the build:** set Expo's build counter so the next build is the one
+wanted (`eas build:version:set --platform android --profile closed-test`), then
+from a clean, committed tree run
+
+```
+node scripts/test-updates.cjs closed-build
+```
+
+It checks the tree and prints the cloud build it would start; `--run` starts
+it. When the build has finished, from the same commit, record it:
+
+```
+node scripts/test-updates.cjs closed-record --version-code 36 --commit <the commit>
+```
+
+and commit `scripts/closed-test-build.json`. It holds the build's version code,
+runtime version, commit and phone-level parts: Expo's fingerprint under the
+closed-test environment (libraries, the candy-stage module, the configuration).
+The hand-kept `android/` folder is not part of it: the cloud never sees it.
+The file is uploaded to Play by hand; there is no submit profile.
+
+**To push to the closed channel:**
+
+```
+node scripts/test-updates.cjs push --track closed
+```
+
+The same guards as a `test` push: a clean tree, a one-line note of 1 to 120
+characters, the runtime version and parts equal to the recorded closed-test
+build, and a check of what Expo hands out afterwards. A push without `--track`
+still goes to `test` only, and no command sends one export to both channels.
+A pushed version shows in Settings as for the owner's test build: the build
+number, then its date, time and note.
+
 ## Phase 0 status
 
 - `npm run test` currently runs one passing component test

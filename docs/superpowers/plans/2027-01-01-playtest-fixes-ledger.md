@@ -784,3 +784,89 @@ on a channel of its own, so nothing reaches its testers before it is reviewed.
   plugins); whether the bundle then builds and signs; whether Play accepts
   version 36 over 8; whether the `preview` environment at Expo holds nothing
   that overrides these values.
+
+## 4. Guarded build, record and push commands
+
+- **What.** In `scripts/test-updates.cjs` (the `test` behaviour kept; every
+  closed-track branch is behind an explicit track argument that defaults to
+  `test`):
+  - `closed-build [--run]`: refuses a tree with changes (the same local-only
+    list as the push), checks the closed track resolves to `play-36`, prints
+    the exact command with the `core.excludesFile` environment, and starts it
+    only with `--run`. Dry run at `d5cf3c9` printed:
+    `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.excludesFile
+GIT_CONFIG_VALUE_0=D:\blastdown\scripts\local-only-paths.gitignore npx
+--yes eas-cli@23.2.0 build --profile closed-test --platform android`, and
+    started nothing. It was not run with `--run`.
+  - `closed-record --version-code <n> --commit <sha>`: refuses a tree with
+    changes or a HEAD that is not that commit, checks the runtime version, and
+    writes `scripts/closed-test-build.json` (version code, runtime version,
+    commit, parts). The parts are Expo's fingerprint under the closed-test
+    environment only; `android/` is not hashed for this track.
+  - `push --track closed [--note ...]`: the push with the same guards, against
+    that record, to the `closed` channel only, checking afterwards what Expo
+    hands out for `play-36`. `push` without `--track` is the `test` push as
+    before; `--track test`, `--track=closed`, repeated or other options are
+    refused.
+- **Tests.** `__tests__/tooling/closedTrackUpdates.test.ts` (track parsing and
+  refusals, one channel per export, the closed environment only for the closed
+  track, the closed push guard passing and refusing other parts, another
+  runtime or no record, the served check for `play-36`, the build command and
+  `--run`, the record's arguments and its refusal of another commit or
+  runtime). Six failed before the script change. `testUpdatesPush.test.ts`
+  "takes a note and nothing else" now also expects `track: "test"`.
+
+## 5. Settings
+
+Settings reads the installed build number from the phone and shows "Build 36",
+then "As installed, no update yet" or, for a pushed version, "Updated <date,
+time>" and its note. No line says the build was installed by hand, so nothing
+changed.
+
+## 6. Docs
+
+`docs/TEST_PLAN.md` ("The Google Play closed-test build and its own update
+channel"), `docs/PLAYSTORE_RELEASE_CHECKLIST.md` (the test advertisements row is
+DONE, decided 2026-12-27; a new OPEN row for the closed-test build and channel),
+`BUILD_SPEC.md` (the build kinds line).
+
+## Commands for the planner (none of them run here)
+
+1. Set Expo's counter so the next build is 36:
+   `npx eas-cli@23.2.0 build:version:set --platform android --profile closed-test`
+   (enter 35).
+2. From a clean tree at the commit to build:
+   `node scripts/test-updates.cjs closed-build` (check the printed command),
+   then `node scripts/test-updates.cjs closed-build --run`.
+3. When Expo's build has finished, from the same commit:
+   `node scripts/test-updates.cjs closed-record --version-code 36 --commit <sha>`,
+   then commit `scripts/closed-test-build.json`.
+4. Upload the app bundle to the closed test by hand in Play Console.
+5. Later, reviewed fixes for the testers:
+   `node scripts/test-updates.cjs push --track closed --note "..."`.
+
+## Rulings
+
+- The closed values are read only on the closed track (not imported at the top
+  of `app.config.ts`), because Expo's fingerprint counts every file the
+  configuration loads. Cost if wrong: none known; a test that checks the test
+  track's config is unchanged, and the read-only push check, both pass.
+- The Gradle plugin is listed on the closed track only, for the same reason.
+- The icon pictures from the cloud prebuild are accepted as they are (same
+  pictures, resized by Expo's own tool). Cost if wrong: on some launchers the
+  icon edges may look a fraction softer or sharper than on build 35.
+- No `submit` profile: the owner uploads by hand, as asked.
+
+## Build 35
+
+After every commit above, the read-only push check (Expo's fingerprint under
+`scripts/test-build-env.json` plus the hand-kept `android/`, compared with
+`scripts/test-update-build.json`) accepts a `test` push for build 35: runtime
+`test-35`, 159 parts equal. `scripts/test-update-build.json` is unchanged.
+
+## Not verified without a real cloud build
+
+Expo's own prebuild and Gradle run; signing with the upload key at Expo; Play
+accepting version code 36 over 8; what Expo's `preview` environment holds; the
+first over-the-air push to `closed` and a phone taking it. Nothing in this
+section was independently reviewed.
