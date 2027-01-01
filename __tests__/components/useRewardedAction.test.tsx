@@ -232,6 +232,58 @@ describe("useRewardedAction", () => {
       expect(result.current.profile.profile.lastFullScreenAdAt).toBe(LATER);
     });
 
+    // Retest leftover R4 (2027-01-01): the app killed after "Reward granted"
+    // but before the close kept the reward and lost the gap, so an
+    // advertisement between runs came a minute later.
+    it("the gap starts at the earned event and is saved then; the close moves it later", async () => {
+      const storage = createMemoryStorageService();
+      storage.seed(STORAGE_KEYS.profile, JSON.stringify(defaultProfile(NOW)));
+      let earn: () => void = () => {};
+      let close: (result: "earned") => void = () => {};
+      const service: AdService = {
+        ...createMockAdService(),
+        showRewarded: (_placement, options = {}) =>
+          new Promise((resolve) => {
+            earn = () => options.onEarned?.();
+            close = resolve;
+          }),
+      };
+      function Wrapper({ children }: { children: ReactNode }) {
+        return (
+          <StorageServiceProvider service={storage}>
+            <ProfileProvider now={() => NOW}>
+              <AdServiceProvider service={service}>{children}</AdServiceProvider>
+            </ProfileProvider>
+          </StorageServiceProvider>
+        );
+      }
+      const { result } = await renderHook(
+        () => ({ reward: useRewardedAction(), profile: useProfile() }),
+        { wrapper: Wrapper },
+      );
+      let shown: Promise<unknown> = Promise.resolve();
+      await act(async () => {
+        shown = result.current.reward.run("rewarded_freeze", { apply: () => true });
+      });
+      await act(async () => {
+        earn();
+      });
+
+      // The app may die here: the gap's start is already saved.
+      expect(result.current.profile.profile.lastFullScreenAdAt).toBe(LATER);
+      const saved = JSON.parse((await storage.getItem(STORAGE_KEYS.profile)) ?? "{}") as {
+        lastFullScreenAdAt?: number;
+      };
+      expect(saved.lastFullScreenAdAt).toBe(LATER);
+
+      clock.mockReturnValue(LATER + 30_000);
+      await act(async () => {
+        close("earned");
+        await shown;
+      });
+      expect(result.current.profile.profile.lastFullScreenAdAt).toBe(LATER + 30_000);
+    });
+
     it.each(["unavailable", "error"] as const)(
       "a reward advertisement that was not shown leaves the gap alone (%s)",
       async (outcome) => {

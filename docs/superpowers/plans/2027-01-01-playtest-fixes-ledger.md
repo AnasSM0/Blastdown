@@ -1084,3 +1084,18 @@ as before: test first, one commit per item, no emulator, no build, no push.
 - Fix: both buttons always pass `busy` (`true` only while the continue's
   request is out, `false` otherwise).
 - Not checked with a screen reader or on a device.
+
+## R4. A watched reward advertisement cut off by a killed app did not start the gap
+
+- Cause: `useRewardedAction` applied the reward at Google's earned event
+  (D3) but started the two-minute gap only once the show answered, at the
+  close. A game killed in between kept the reward and lost the gap.
+- Test (failed first, the gap was 0): `useRewardedAction` "the gap starts at
+  the earned event and is saved then; the close moves it later". It checks
+  the saved profile too, not only the one in memory.
+- Fix: the earned event starts the gap (through the same profile update the
+  advertisement between runs uses at its opening, D4), once per show, then
+  applies the reward; the close stamps it again with the close time, as
+  before. A failure to save the gap is reported and never stops the reward.
+- Spec section 2 gained one sentence saying when the two minutes start. No
+  other wording changed.

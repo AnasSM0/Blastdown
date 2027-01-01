@@ -111,6 +111,27 @@ export function useRewardedAction(options: RewardedActionOptions = {}): Rewarded
           reportCaught("reward", error, { placement, phase: "apply" });
         }
       };
+      // Starts the two-minute gap before the advertisement between runs.
+      const startGap = () => {
+        if (!updateProfile) return;
+        const at = Date.now();
+        void updateProfile((current) => ({ ...current, ...afterRewardedAd(current, at) }));
+      };
+      // Google's earned event: the gap starts, and is saved, now, so a game
+      // that dies before the close still keeps it (retest leftover R4); then
+      // the reward. The close moves the gap's start to its end.
+      let gapStarted = false;
+      const onEarned = () => {
+        if (!gapStarted) {
+          gapStarted = true;
+          try {
+            startGap();
+          } catch (error) {
+            reportCaught("reward", error, { placement, phase: "gap" });
+          }
+        }
+        applyOnce();
+      };
       const restoreAfterShow = () => {
         if (restored) return;
         restored = true;
@@ -123,7 +144,7 @@ export function useRewardedAction(options: RewardedActionOptions = {}): Rewarded
       try {
         await beforeShow?.();
         result = await adService.showRewarded(placement, {
-          onEarned: applyOnce,
+          onEarned,
           stillWanted: handlers.stillWanted,
         });
         // Only a reward advertisement watched to the end (its reward earned)
@@ -131,10 +152,7 @@ export function useRewardedAction(options: RewardedActionOptions = {}): Rewarded
         // one closed early changes nothing (owner decision of 2027-01-01,
         // "Only watched ads count"). An earned reward whose show then ended
         // in error was still watched.
-        if ((result === "earned" || tried) && updateProfile) {
-          const shownAt = Date.now();
-          void updateProfile((current) => ({ ...current, ...afterRewardedAd(current, shownAt) }));
-        }
+        if (result === "earned" || tried) startGap();
         // A service that does not report the earned event: applied now.
         if (result === "earned") applyOnce();
         // The native overlay has closed. Restore feedback before presenting an
