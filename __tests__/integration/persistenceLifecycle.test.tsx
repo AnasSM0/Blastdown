@@ -76,8 +76,10 @@ function playingRun(): GameState {
 }
 
 function controllerStub(seed: string): GameController {
+  const state = createInitialGameState(seed, NOW);
   return {
-    state: createInitialGameState(seed, NOW),
+    state,
+    readState: () => state,
     sessionGeneration: 0,
     selectedHandId: null,
     lastEvents: [],

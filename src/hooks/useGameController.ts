@@ -39,6 +39,10 @@ export type PlacementIntent = Readonly<{
 
 export type GameController = {
   state: GameState;
+  /** The run as it is now, including changes not yet drawn. A choice that
+   *  depends on the run (is this power-up free?) reads this, not `state`,
+   *  so two presses before a redraw see each other (playtest finding F13). */
+  readState: () => GameState;
   /** Monotonic run identity used by presentation to invalidate stale motion. */
   sessionGeneration: number;
   selectedHandId: string | null;
@@ -262,6 +266,8 @@ export function useGameController(options: GameControllerOptions = {}): GameCont
 
   const undo = useCallback(() => applyTurn(undoLastMove), [applyTurn]);
 
+  const readState = useCallback(() => stateRef.current, []);
+
   const hydrate = useCallback((restored: GameState) => {
     stateRef.current = restored;
     stateRevisionRef.current += 1;
@@ -287,6 +293,7 @@ export function useGameController(options: GameControllerOptions = {}): GameCont
 
   return {
     state,
+    readState,
     sessionGeneration,
     selectedHandId,
     lastEvents,

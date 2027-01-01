@@ -22,6 +22,7 @@ const mockController: GameController = {
     ...createInitialGameState("completed-route-run", 1_752_800_000_000),
     status: "gameOver",
   },
+  readState: () => mockController.state,
   sessionGeneration: 0,
   selectedHandId: null,
   lastEvents: [],

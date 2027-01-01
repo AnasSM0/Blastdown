@@ -340,3 +340,22 @@ belonged to another tester), and no build or over-the-air push was made.
   kind. It ends in 2999 so that the days the game adds to a date keep four-digit
   years. If wrong: a player whose phone clock reads after 2999 loses the
   affected saved field; no phone clock does that.
+
+## F13. Two Defuse confirms before a redraw gave the second free
+
+- **Cause.** `handleDefuseConfirm` decided "free" from `state`, the last drawn
+  run. Two presses before a redraw both saw the first defuse as free, and the
+  rules allow two uses, so both were applied without an advertisement.
+- **Tests** (`__tests__/integration/doublePowerUpTaps.test.tsx`): Defuse's
+  confirm pressed twice in one tick gives one defuse and asks for no
+  advertisement (failed on the unfixed code with two defuses); Freeze and Undo
+  pressed twice give one free use and ask for no advertisement (passed before,
+  as the report says, and kept as guards).
+- **Fix.** The controller gains `readState()`, the run as it is now (its
+  synchronous copy). Defuse's confirm, Freeze and Undo decide both "may I" and
+  "is it free" from it. Defuse's confirm also acts once per opening of the
+  dialog. Using the live run for "free" alone would have sent the second press
+  into the advertisement path; the live "may I" check and the one-confirm latch
+  stop that, so the result is one use and no advertisement.
+- **Existing tests changed.** Two hand-written controller stubs
+  (`gameResultsNavigation`, `persistenceLifecycle`) gained `readState`.

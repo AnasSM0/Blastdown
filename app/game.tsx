@@ -359,6 +359,8 @@ export function GameView({
   const restartTransitionRef = useRef(false);
   const homeTransitionRef = useRef(false);
   const resultsTransitionRef = useRef(false);
+  // Set by Defuse's confirm until the dialog is opened again.
+  const defuseConfirmedRef = useRef(false);
   // Set by PLAY AGAIN until the ended run is left (its end key changes).
   const leavingRef = useRef(false);
   // Measured gameplay content box; drives a responsive square board that fits
@@ -595,11 +597,14 @@ export function GameView({
   const handleFreeze = useCallback(() => {
     // Guard against re-activation while active/exhausted or mid-reward — the
     // domain would reject anyway, but this avoids a needless ad request.
-    if (inputLocked || !canActivateFreeze(state)) {
+    // Read from the run as it is now, not as last drawn: a second press before
+    // the redraw sees the first (playtest finding F13).
+    const current = controller.readState();
+    if (inputLocked || !canActivateFreeze(current)) {
       return;
     }
     // A Daily's freeze, and the first of a normal run, are free: no ad.
-    if (free || nextFreezeIsFree(state)) {
+    if (free || nextFreezeIsFree(current)) {
       if (controller.activateFreeze()) {
         feedback.emit("freezeApplied");
       }
@@ -625,16 +630,18 @@ export function GameView({
         track({ name: "freeze_result", result: rewardOutcome(result) });
         freezeOutcome.settle(result, applied);
       });
-  }, [controller, feedback, free, freezeOutcome, inputLocked, reward, state, track]);
+  }, [controller, feedback, free, freezeOutcome, inputLocked, reward, track]);
 
   const handleUndo = useCallback(() => {
-    if (inputLocked || !canUndo(state)) {
+    // Read from the run as it is now, not as last drawn (playtest finding F13).
+    const current = controller.readState();
+    if (inputLocked || !canUndo(current)) {
       return;
     }
     clearSelection();
     setPreviewOrigin(null);
     // The first undo of a run is free: no ad, straight back.
-    if (nextUndoIsFree(state)) {
+    if (nextUndoIsFree(current)) {
       if (controller.undo()) {
         feedback.emit("undoApplied");
       }
@@ -658,7 +665,7 @@ export function GameView({
         track({ name: "undo_result", result: rewardOutcome(result) });
         undoOutcome.settle(result, applied);
       });
-  }, [clearSelection, controller, feedback, inputLocked, reward, state, track, undoOutcome]);
+  }, [clearSelection, controller, feedback, inputLocked, reward, track, undoOutcome]);
 
   const handleDefuseOpen = useCallback(() => {
     if (inputLocked || !canApplyRewardedDefuse(state)) {
@@ -666,6 +673,7 @@ export function GameView({
     }
     clearSelection();
     setPreviewOrigin(null);
+    defuseConfirmedRef.current = false;
     setDefuseConfirmOpen(true);
     feedback.emit("uiTap");
   }, [clearSelection, feedback, inputLocked, state]);
@@ -676,11 +684,15 @@ export function GameView({
   }, [feedback]);
 
   const handleDefuseConfirm = useCallback(() => {
-    if (reward.pending) {
+    // One confirm per opening of the dialog: a second press before the
+    // screen redraws does nothing (playtest finding F13).
+    if (reward.pending || defuseConfirmedRef.current) {
       return;
     }
-    // A Daily's defuse, and the first of a normal run, are free: no ad.
-    if (free || nextDefuseIsFree(state)) {
+    defuseConfirmedRef.current = true;
+    // A Daily's defuse, and the first of a normal run, are free: no ad. Read
+    // from the run as it is now, not as last drawn.
+    if (free || nextDefuseIsFree(controller.readState())) {
       const target = getRewardedDefuseTarget(state);
       const targetCells = target ? cellsOfPiece(state.grid, target.id) : [];
       if (controller.defuse()) {
