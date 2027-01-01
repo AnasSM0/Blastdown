@@ -236,3 +236,35 @@ belonged to another tester), and no build or over-the-air push was made.
   `runRefresh` catches the failed read, reports it and ends that refresh, and
   never works on a default record in its place. The session's
   `recordScoredTry(...)` chain also catches a rejection.
+
+## F10 and two deferred minors of stage 4a-1: leaving a finished run
+
+- **Causes.** `useLeaveFinishedRun` asked for the advertisement between runs
+  after the consent wait without checking that the player was still leaving
+  (report: requested at `playing/turn1` of the next run). The results screen had
+  no mounted guard, so closing it during the wait still started a new run and
+  opened the game (4a-1 ledger, deferred). Pause could open during the wait
+  after PLAY AGAIN, and Restart from there could start a second run (4a-1
+  ledger, deferred).
+- **Tests** (`__tests__/integration/leaveFinishedRunGuards.test.tsx`): the game
+  screen closed during the wait and a new run started asks for no
+  advertisement; waiting on the panel still gets it (a guard that passed
+  before); the results screen closed during the wait starts no run, does not
+  navigate and asks for nothing; Pause pressed during the wait does not open,
+  and opens again once the new run has begun. Three failed on the unfixed code.
+- **Fix.** `useLeaveFinishedRun` takes a `stillLeaving` check, asked just
+  before sound is suspended and the advertisement requested. The game screen
+  passes "mounted, the held run is still this ended run, still at game over"
+  (the held run read from a ref, not the press-time render). The results screen
+  has a mounted guard for the check and for its `next` steps. GameView sets a
+  leaving mark on PLAY AGAIN, cleared when the ended run's end key changes, and
+  `handlePause` refuses while it is set.
+- **Rulings.** (1) Pause is refused, not hidden: the button is still drawn
+  during the wait but does nothing. If wrong: a player may tap it once to no
+  effect while the consent form or advertisement is on the way. (2) Because
+  Pause is now refused during that wait, a consent form that never answers would
+  leave the player with no way out; this is why F5 gives the form a limit
+  (120 s). That reverses the stage 4a-1 ruling "the consent form ... is not
+  given a time limit". Cost if wrong: on a very slow connection the form's web
+  view could appear after the limit, over the new run; the player answers it
+  there. The planner may want to put this to the owner.

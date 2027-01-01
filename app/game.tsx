@@ -73,7 +73,7 @@ import { usePieceDrag } from "../src/hooks/usePieceDrag";
 import { useRewardOutcome } from "../src/hooks/useRewardOutcome";
 import { AudioServiceProvider } from "../src/services/audio";
 import type { AudioService } from "../src/services/audio";
-import { bestBeforeRun, bestScoreFor } from "../src/services/profile/settlement";
+import { bestBeforeRun, bestScoreFor, runId } from "../src/services/profile/settlement";
 import { StorageServiceProvider, createMemoryStorageService } from "../src/services/storage";
 import { SettingsProvider, useSettings } from "../src/state/SettingsProvider";
 import { AdServiceProvider, REWARD_PLACEMENTS, useAdService } from "../src/services/ads";
@@ -359,6 +359,8 @@ export function GameView({
   const restartTransitionRef = useRef(false);
   const homeTransitionRef = useRef(false);
   const resultsTransitionRef = useRef(false);
+  // Set by PLAY AGAIN until the ended run is left (its end key changes).
+  const leavingRef = useRef(false);
   // Measured gameplay content box; drives a responsive square board that fits
   // both the available width and a height budget. A caller-supplied `boardSize`
   // (test seam) overrides measurement, since onLayout doesn't fire under jest.
@@ -729,7 +731,9 @@ export function GameView({
 
   const handlePause = useCallback(() => {
     // Pausing mid-reward is disallowed so the confirm/overlay stack stays sane.
-    if (reward.pending) {
+    // So is pausing while PLAY AGAIN waits to leave the ended run: Restart
+    // from there could start a second run (stage 4a-1 deferred minor).
+    if (reward.pending || leavingRef.current) {
       return;
     }
     feedback.emit("uiTap");
@@ -863,11 +867,15 @@ export function GameView({
   // ended run, shows the advertisement between runs if one is due, then starts
   // the new run (`onPlayAgain`); elsewhere it falls back to Restart's path.
   const playAgainForRef = useRef<string | null>(null);
+  useEffect(() => {
+    leavingRef.current = false;
+  }, [endKey]);
   const handlePlayAgain = useCallback(() => {
     if (reward.pending || endKey === null || playAgainForRef.current === endKey) {
       return;
     }
     playAgainForRef.current = endKey;
+    leavingRef.current = true;
     feedback.emit("uiTap");
     clearPendingUi();
     (onPlayAgain ?? onRestart ?? controller.restart)();
@@ -1332,14 +1340,27 @@ export default function GameScreen() {
       mountedRef.current = false;
     };
   }, []);
+  // The run held now, readable after an await (playtest finding F10).
+  const heldRunRef = useRef(controller.state);
+  useEffect(() => {
+    heldRunRef.current = controller.state;
+  });
   const handlePlayAgain = useCallback(() => {
-    settleCurrentRun();
-    leaveFinishedRun(() => {
-      // Left for Home while the advertisement or the consent form was up:
-      // no new run starts behind the player's back.
-      if (mountedRef.current) startNewRun();
-    });
-  }, [leaveFinishedRun, settleCurrentRun, startNewRun]);
+    void settleCurrentRun();
+    const ended = runId(controller.state);
+    leaveFinishedRun(
+      () => {
+        // Left for Home while the advertisement or the consent form was up:
+        // no new run starts behind the player's back.
+        if (mountedRef.current) startNewRun();
+      },
+      // No advertisement once this screen is gone or another run is held.
+      () =>
+        mountedRef.current &&
+        heldRunRef.current.status === "gameOver" &&
+        runId(heldRunRef.current) === ended,
+    );
+  }, [controller, leaveFinishedRun, settleCurrentRun, startNewRun]);
 
   // A scored try closed by the Daily (its day ended while it sat here) no
   // longer counts, so the screen gives way to Home. A try that ends by being

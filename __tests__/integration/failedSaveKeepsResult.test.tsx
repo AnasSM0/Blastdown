@@ -1,3 +1,4 @@
+/* eslint-disable import/first */
 /**
  * Playtest findings F8 and F9 (2027-01-01). A failed write of the profile or
  * the Daily record must not lose the run's result: the saved run is cleared

@@ -22,6 +22,16 @@ export default function ResultsScreen() {
   const reducedMotion = useEffectiveReducedMotion();
   const state = controller.state;
   const routeTransitionRef = useRef(false);
+  // Closed while a leave waited (a reminder tap goes Home): nothing more is
+  // done from here (stage 4a-1 deferred minor, playtest finding F10).
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const stillHere = useCallback(() => mountedRef.current, []);
   // Both exits leave a finished, already counted run: the advertisement
   // between runs is shown on the way out if one is due (stage 4a).
   const leaveFinishedRun = useLeaveFinishedRun();
@@ -46,10 +56,11 @@ export default function ResultsScreen() {
     routeTransitionRef.current = true;
     recordPlaytestAction("play_again");
     leaveFinishedRun(() => {
+      if (!mountedRef.current) return;
       startNewRun();
       router.replace("/game");
-    });
-  }, [leaveFinishedRun, router, startNewRun]);
+    }, stillHere);
+  }, [leaveFinishedRun, router, startNewRun, stillHere]);
 
   const handleHome = useCallback(() => {
     if (routeTransitionRef.current) {
@@ -57,8 +68,10 @@ export default function ResultsScreen() {
     }
     routeTransitionRef.current = true;
     recordPlaytestAction("results_home");
-    leaveFinishedRun(() => router.replace("/"));
-  }, [leaveFinishedRun, router]);
+    leaveFinishedRun(() => {
+      if (mountedRef.current) router.replace("/");
+    }, stillHere);
+  }, [leaveFinishedRun, router, stillHere]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {

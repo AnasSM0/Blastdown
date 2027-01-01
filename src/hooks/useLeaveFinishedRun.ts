@@ -20,18 +20,22 @@ function safely(action: () => void): void {
  *  between runs if the pace says one is due and one is loaded. `next` runs
  *  exactly once, also when anything fails.
  *
+ *  `stillLeaving` is asked just before the advertisement would be requested:
+ *  once the leaving screen is gone or the next run has begun, none is shown
+ *  (playtest finding F10).
+ *
  *  The caller makes sure the run has been counted first (`settleCurrentRun`),
  *  so the pace read here already includes it; it is read from the newest
  *  profile, not from the last render. Call sites: PLAY AGAIN on the run-end
  *  panel, PLAY AGAIN and HOME on the results screen. Never a Daily. */
-export function useLeaveFinishedRun(): (next: () => void) => void {
+export function useLeaveFinishedRun(): (next: () => void, stillLeaving?: () => boolean) => void {
   const ads = useAdService();
   const audio = useAudioService();
   const { readProfile, updateProfile } = useProfile();
   const { track } = useAnalytics();
 
   return useCallback(
-    (next: () => void) => {
+    (next: () => void, stillLeaving: () => boolean = () => true) => {
       let done = false;
       const goOn = () => {
         if (done) return;
@@ -43,6 +47,7 @@ export function useLeaveFinishedRun(): (next: () => void) => void {
         void ads.preloadInterstitial().catch(() => {});
         const profile = readProfile();
         if (!profile || !isBetweenRunsAdDue(profile, Date.now())) return;
+        if (!stillLeaving()) return;
         safely(() => audio.suspend());
         let shown = false;
         try {
