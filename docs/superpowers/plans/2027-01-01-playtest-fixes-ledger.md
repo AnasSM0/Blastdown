@@ -559,3 +559,23 @@ planner. Not recorded in `docs/DECISIONS.md`, which this task may not touch.
   player would make the card shrink instead for most of them. If wrong: a
   player with a restore offer on a very slow start can still see the card grow
   by the offer row. Not checked on a phone.
+
+## D8. Links to nowhere and to the developer screen (device finding 11)
+
+- **Cause.** The app had no not-found route of its own, so expo-router drew its
+  "Unmatched Route" page with a link to its built-in sitemap, which lists every
+  route. `app/dev-effects.tsx` drew an empty screen outside a development
+  build; only the Settings row to it was gated.
+- **Tests** (`__tests__/integration/unknownLinks.test.tsx`): an unknown path,
+  the sitemap and the developer screen with `__DEV__` false each go Home and
+  draw nothing. They failed on the unfixed code (no such routes).
+  `effectHarness.test.tsx` "renders nothing from the route when the build is
+  not a development one" now also expects the route to go Home.
+- **Fix.** A small `GoHome` component (goes Home, draws nothing) behind new
+  `app/+not-found.tsx` and `app/_sitemap.tsx` (expo-router uses a project's own
+  files in place of its built-in ones, checked in
+  `node_modules/expo-router/build/getRoutesCore.js`), and behind
+  `app/dev-effects.tsx` when the harness resolves to nothing. Nothing in
+  `app.config.ts` changed (turning the sitemap off there would change the
+  fingerprinted configuration and stop pushes to build 35).
+- **Not verified.** Opening these links on a phone.

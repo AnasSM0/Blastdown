@@ -360,14 +360,23 @@ describe("the harness is absent outside development", () => {
     // way the renderer flag does — evaluating it fresh is the only way to see
     // the production branch.
     let DevEffectsRoute: ComponentType = () => null;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const react = require("react");
+    const replace = jest.fn();
     jest.isolateModules(() => {
+      // Sharing this test's React; the route sends the player Home (device
+      // playtest finding 11), so the router is stood in for.
+      jest.doMock("react", () => react);
+      jest.doMock("expo-router", () => ({ useRouter: () => ({ replace }) }));
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       DevEffectsRoute = require("../../app/dev-effects").default;
     });
     const view = await render(<DevEffectsRoute />);
 
     expect(view.toJSON()).toBeNull();
+    expect(replace).toHaveBeenCalledWith("/");
     await view.unmount();
+    jest.dontMock("expo-router");
   });
 
   it("offers no settings entry to the harness outside a development build", async () => {
