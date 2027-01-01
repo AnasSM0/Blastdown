@@ -16,8 +16,7 @@ import { useGameSession } from "../src/state/GameSessionProvider";
  *  resumable snapshot, and exposes only canonical Play Again and Home exits. */
 export default function ResultsScreen() {
   const router = useRouter();
-  const { controller, startNewRun, clearActiveRun, settleCurrentRun, bestAtSettlement } =
-    useGameSession();
+  const { controller, startNewRun, settleAndClearRun, bestAtSettlement } = useGameSession();
   const { profile } = useProfile();
   const { track } = useAnalytics();
   const reducedMotion = useEffectiveReducedMotion();
@@ -34,12 +33,11 @@ export default function ResultsScreen() {
   useEffect(() => {
     if (!settledRef.current) {
       settledRef.current = true;
-      // Counted first, so the best score is written before the save is cleared.
-      settleCurrentRun();
-      clearActiveRun();
+      // Counted first; the save is cleared only once the best score is written.
+      settleAndClearRun();
       track({ name: "results_view" });
     }
-  }, [clearActiveRun, settleCurrentRun, track]);
+  }, [settleAndClearRun, track]);
 
   const handlePlayAgain = useCallback(() => {
     if (routeTransitionRef.current) {

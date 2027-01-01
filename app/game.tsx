@@ -1267,11 +1267,11 @@ export default function GameScreen() {
     controller,
     loaded: loadedRun,
     startNewRun,
-    clearActiveRun,
     flushActiveRun,
     openPractice,
     bestAtSettlement,
     settleCurrentRun,
+    settleAndClearRun,
   } = useGameSession();
   const daily = useOptionalDaily();
   // Single profile read path for the HUD best score; before load this is the
@@ -1307,12 +1307,11 @@ export default function GameScreen() {
       router.replace("/daily-results");
       return;
     }
-    // A run that could still have continued is counted now, before its save
-    // is cleared, so its best score is written first.
-    settleCurrentRun();
-    clearActiveRun();
+    // A run that could still have continued is counted now, and its save is
+    // cleared only once its best score is written.
+    settleAndClearRun();
     router.replace("/results");
-  }, [clearActiveRun, held, router, settleCurrentRun]);
+  }, [held, router, settleAndClearRun]);
   // A practice try starts over as a fresh practice try, never a normal run.
   const handleRestart = useCallback(() => {
     if (held?.practice) {

@@ -15,6 +15,7 @@ const mockBack = jest.fn();
 const mockClearActiveRun = jest.fn();
 const mockStartNewRun = jest.fn();
 const mockSettleCurrentRun = jest.fn();
+const mockSettleAndClearRun = jest.fn();
 
 const mockController: GameController = {
   state: {
@@ -54,6 +55,7 @@ jest.mock("../../src/state/GameSessionProvider", () => ({
     startNewRun: mockStartNewRun,
     clearActiveRun: mockClearActiveRun,
     settleCurrentRun: mockSettleCurrentRun,
+    settleAndClearRun: mockSettleAndClearRun,
     flushActiveRun: () => Promise.resolve(),
   }),
 }));
@@ -65,6 +67,7 @@ describe("game-over route finalization", () => {
     mockBack.mockClear();
     mockClearActiveRun.mockClear();
     mockSettleCurrentRun.mockClear();
+    mockSettleAndClearRun.mockClear();
   });
 
   async function renderCompletedGame() {
@@ -88,12 +91,9 @@ describe("game-over route finalization", () => {
 
     await fireEvent.press(await result.findByTestId("run-end-results", {}, { timeout: 3000 }));
 
-    expect(mockClearActiveRun).toHaveBeenCalledTimes(1);
-    // A run that could still have continued is counted before its save goes.
-    expect(mockSettleCurrentRun).toHaveBeenCalledTimes(1);
-    expect(mockSettleCurrentRun.mock.invocationCallOrder[0]).toBeLessThan(
-      mockClearActiveRun.mock.invocationCallOrder[0],
-    );
+    // A run that could still have continued is counted, and its save goes only
+    // once the count is saved (the session's settleAndClearRun, F8).
+    expect(mockSettleAndClearRun).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith("/results");
     expect(mockPush).not.toHaveBeenCalled();
     expect(mockBack).not.toHaveBeenCalled();
@@ -106,7 +106,7 @@ describe("game-over route finalization", () => {
     await fireEvent.press(endRun);
     await fireEvent.press(endRun);
 
-    expect(mockClearActiveRun).toHaveBeenCalledTimes(1);
+    expect(mockSettleAndClearRun).toHaveBeenCalledTimes(1);
     expect(mockReplace.mock.calls.filter(([route]) => route === "/results")).toHaveLength(1);
   });
 });

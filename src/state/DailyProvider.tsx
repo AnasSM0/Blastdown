@@ -67,8 +67,10 @@ export type DailyContextValue = {
    *  when the advertisement started. */
   restoreStreak: (honour?: StreakOffer) => Promise<void>;
   setReminder: (choice: "on" | "off") => Promise<void>;
-  /** Record a scored try that has ended. Once per date, whoever calls it. */
-  recordScoredTry: (state: GameState) => Promise<void>;
+  /** Record a scored try that has ended. Once per date, whoever calls it.
+   *  Resolves to whether the record holding it is saved, so its slot is
+   *  cleared only then (playtest finding F8). */
+  recordScoredTry: (state: GameState) => Promise<boolean>;
   /** The game session opened a new scored try for `date`. */
   noteTryStarted: (date: DailyDate) => void;
 };
@@ -109,6 +111,8 @@ export function DailyProvider({
   const recordRef = useRef<PersistedDaily | null>(null);
   const loadedRef = useRef<Promise<PersistedDaily> | null>(null);
   const writeChainRef = useRef<Promise<void>>(Promise.resolve());
+  // Whether the record held here has changes the last write failed to save.
+  const unsavedRef = useRef(false);
   const refreshChainRef = useRef<Promise<void>>(Promise.resolve());
 
   const [checked, setChecked] = useState(false);
@@ -132,25 +136,45 @@ export function DailyProvider({
 
   const loadRecord = useCallback((): Promise<PersistedDaily> => {
     if (!loadedRef.current) {
-      loadedRef.current = loadDaily(storage).then((loaded) => {
-        recordRef.current = loaded;
-        if (mountedRef.current) setRecord(loaded);
-        return loaded;
-      });
+      const read: Promise<PersistedDaily> = loadDaily(storage).then(
+        (loaded) => {
+          recordRef.current = loaded;
+          if (mountedRef.current) setRecord(loaded);
+          return loaded;
+        },
+        (error: unknown) => {
+          // A failed read is forgotten, so the next one reads again (playtest
+          // finding F9).
+          if (loadedRef.current === read) loadedRef.current = null;
+          throw error;
+        },
+      );
+      loadedRef.current = read;
     }
     return loadedRef.current;
   }, [storage]);
 
-  /** Replace the record and queue its write; writes land in order. */
+  /** Replace the record and queue its write; writes land in order. Resolves
+   *  to whether this write was saved. Each write holds the whole record, so a
+   *  later one that succeeds also saves what an earlier failed one held. */
   const commit = useCallback(
-    (next: PersistedDaily): Promise<void> => {
+    (next: PersistedDaily): Promise<boolean> => {
       recordRef.current = next;
       if (mountedRef.current) setRecord(next);
       const write = writeChainRef.current.then(() => saveDaily(storage, next));
-      writeChainRef.current = write.catch((error: unknown) => {
-        reportCaught("persistence", error, { operation: "save_daily" });
-      });
-      return writeChainRef.current;
+      const saved = write.then(
+        () => {
+          if (recordRef.current === next) unsavedRef.current = false;
+          return true;
+        },
+        (error: unknown) => {
+          unsavedRef.current = true;
+          reportCaught("persistence", error, { operation: "save_daily" });
+          return false;
+        },
+      );
+      writeChainRef.current = saved.then(() => undefined);
+      return saved;
     },
     [storage],
   );
@@ -183,13 +207,15 @@ export function DailyProvider({
   }, [reminders]);
 
   const recordScoredTry = useCallback(
-    async (state: GameState): Promise<void> => {
+    async (state: GameState): Promise<boolean> => {
       const run = state.daily;
-      if (!run || run.practice) return;
+      if (!run || run.practice) return true;
       const current = recordRef.current ?? (await loadRecord());
       if (notedTryRef.current === run.date) notedTryRef.current = null;
       if (mountedRef.current) setOpenTry((open) => (open === run.date ? null : open));
-      if (current.results[run.date]) return;
+      // Already recorded: saved, unless the write that held it failed, in
+      // which case the whole record is written again.
+      if (current.results[run.date]) return unsavedRef.current ? commit(current) : true;
       // The try's own version decides its stars, never the date it ends on.
       const version = dailyVersionById(run.versionId);
       const pieceCount = version ? version.handCount * version.handSize : 0;
@@ -197,7 +223,7 @@ export function DailyProvider({
       const stars = version ? dailyStars(state.score, allPlaced, version) : 0;
       const finish = streakAfterFinish(current.streak, run.date);
       const result: DailyResult = { score: state.score, stars, finished: true, allPlaced };
-      await commit({
+      const saved = await commit({
         ...current,
         results: { ...current.results, [run.date]: result },
         streak: finish.streak,
@@ -222,6 +248,7 @@ export function DailyProvider({
         });
       }
       void syncReminders();
+      return saved;
     },
     [commit, loadRecord, syncReminders, track],
   );
@@ -229,13 +256,14 @@ export function DailyProvider({
   /** Close a try whose grace has passed: its score as it stood, not finished,
    *  and no streak. */
   const closeExpiredTry = useCallback(
-    async (state: GameState): Promise<void> => {
+    async (state: GameState): Promise<boolean> => {
       const run = state.daily;
-      if (!run || run.practice) return;
+      if (!run || run.practice) return true;
       const current = recordRef.current ?? (await loadRecord());
+      let saved = !unsavedRef.current || (await commit(current));
       if (!current.results[run.date]) {
         const version = dailyVersionById(run.versionId);
-        await commit({
+        saved = await commit({
           ...current,
           results: {
             ...current.results,
@@ -250,12 +278,19 @@ export function DailyProvider({
         track({ name: "daily_try_expired" });
       }
       if (notedTryRef.current === run.date) notedTryRef.current = null;
+      return saved;
     },
     [commit, loadRecord, track],
   );
 
   const runRefresh = useCallback(async (): Promise<void> => {
-    await (recordRef.current ? Promise.resolve() : loadRecord());
+    try {
+      await (recordRef.current ? Promise.resolve() : loadRecord());
+    } catch (error) {
+      // Read again at the next refresh (playtest finding F9).
+      reportCaught("persistence", error, { operation: "load_daily" });
+      return;
+    }
     let reading: ClockReading;
     try {
       reading = await clock.read();
@@ -266,7 +301,8 @@ export function DailyProvider({
     // Read the record only now: the clock may have waited seconds for internet
     // time, and a restore, a reminder choice or a result saved meanwhile must
     // not be written over by an older copy.
-    const current = recordRef.current ?? (await loadRecord());
+    const current = recordRef.current;
+    if (!current) return;
     const guarded = resolveDailyDate(current.guard, reading);
     let next: PersistedDaily = { ...current, guard: guarded.guard };
     const ceiling = guarded.removeResultsAfter;
@@ -302,12 +338,12 @@ export function DailyProvider({
       const saved = await loadActiveRun(storage, "daily");
       const run = saved?.state.daily;
       if (saved && run) {
+        // A try leaves its slot only once the record holding it is saved
+        // (playtest finding F8); otherwise it is settled again next time.
         if (saved.state.status === "gameOver") {
-          await recordScoredTry(saved.state);
-          await clearActiveRun(storage, "daily");
+          if (await recordScoredTry(saved.state)) await clearActiveRun(storage, "daily");
         } else if (isTryPastGrace(run.date, guarded, reading.utcOffsetMinutes)) {
-          await closeExpiredTry(saved.state);
-          await clearActiveRun(storage, "daily");
+          if (await closeExpiredTry(saved.state)) await clearActiveRun(storage, "daily");
         } else {
           slotTry = run.date;
           slotPiecesLeft = dailyPiecesLeft(saved.state);

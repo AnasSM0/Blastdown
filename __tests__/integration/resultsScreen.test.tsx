@@ -21,6 +21,7 @@ const mockReplace = jest.fn();
 const mockStartNewRun = jest.fn();
 const mockSettle = jest.fn();
 const mockClearActiveRun = jest.fn();
+const mockSettleAndClearRun = jest.fn();
 const mockBack = jest.fn();
 let mockProfileBest = 20000;
 let mockBestAtSettlement: { runId: string; best: number } | null = null;
@@ -49,6 +50,7 @@ jest.mock("../../src/state/GameSessionProvider", () => ({
     startNewRun: mockStartNewRun,
     clearActiveRun: mockClearActiveRun,
     settleCurrentRun: mockSettle,
+    settleAndClearRun: mockSettleAndClearRun,
     bestAtSettlement: mockBestAtSettlement,
   }),
 }));
@@ -72,6 +74,7 @@ describe("results route", () => {
     mockStartNewRun.mockClear();
     mockSettle.mockClear();
     mockClearActiveRun.mockClear();
+    mockSettleAndClearRun.mockClear();
     mockBack.mockClear();
     mockProfileBest = 20000;
     mockBestAtSettlement = null;
@@ -138,8 +141,9 @@ describe("results route", () => {
 
   it("settles the finished run exactly once on mount", async () => {
     await renderResults();
-    expect(mockSettle).toHaveBeenCalledTimes(1);
-    expect(mockClearActiveRun).toHaveBeenCalledTimes(1);
+    // Counted, and cleared once the count is saved (the session's
+    // settleAndClearRun, playtest finding F8).
+    expect(mockSettleAndClearRun).toHaveBeenCalledTimes(1);
   });
 
   it("Play Again starts a fresh run and navigates to the game", async () => {

@@ -185,3 +185,54 @@ belonged to another tester), and no build or over-the-air push was made.
   is the design's existing honest limit for rule 3.
 - **Side effects on out-of-scope notes.** F7 (a missed day played late) is not
   changed: it is about which date is today, not about expiry.
+
+## F8. A failed save lost the result
+
+- **Cause.** "See results" (`handleResults` in `app/game.tsx`) and the results
+  screen's mount called `settleCurrentRun()` and then `clearActiveRun()` at
+  once, without waiting for the profile write. `DailyProvider`'s `commit`
+  swallowed a failed write, so the session cleared the Daily slot after
+  `recordScoredTry` whatever happened, and the refresh path did the same.
+- **Tests** (`__tests__/integration/failedSaveKeepsResult.test.tsx`, with a new
+  real-provider screen harness `__tests__/fixtures/screenHarness.tsx`): see
+  results with the profile write failing keeps the run, and the next launch
+  saves best 8,888 and counts it once (`totalRuns` 3 to 4); the results screen
+  keeps the run the same way; see results still clears the run when the write
+  works; a Daily try whose record write fails stays in its slot and the next
+  launch records it once (one result, finished, streak 1, slot cleared). The
+  three failure cases failed on the unfixed code.
+- **Fix.** `settleCurrentRun` now resolves to whether the profile was saved,
+  and a repeat call for the same run returns the same answer. A new session
+  call `settleAndClearRun` clears the normal slot only after that answer is
+  yes, and only if no new run has started since (session generation) and the
+  normal run is still held, so a slow write can never clear a new run's save.
+  Both the game screen and the results screen use it. In `DailyProvider`,
+  `commit` resolves to whether its write saved and remembers a failed one;
+  `recordScoredTry` and `closeExpiredTry` resolve to whether the record holding
+  the result is saved, and rewrite the whole record when the result is already
+  held but its write had failed. The session and the refresh clear the Daily
+  slot only on yes.
+- **Existing tests changed.** `resultsScreen.test.tsx` and
+  `gameResultsNavigation.test.tsx` mock the session; they now expect
+  `settleAndClearRun` once instead of `settleCurrentRun` then `clearActiveRun`.
+- **Rulings.** (1) Statistics are unchanged: `run_end` and `daily_finish` are
+  still sent when the run is counted, so after a failed write and a relaunch
+  the same run can be sent twice. If wrong: a rare double count in the
+  statistics, never in the player's totals. (2) In the same session a failed
+  profile write is kept in memory and saved by the next profile write that
+  works (the profile is written whole), so a new run started after a failure
+  does not lose the earlier best; the slot is then the new run's.
+- **Side effects on out-of-scope notes.** None.
+
+## F9. One failed read kept the Daily on "loading"
+
+- **Cause.** `loadRecord` kept its promise even when the read failed, so every
+  later call got the same rejection without reading.
+- **Test.** `failedSaveKeepsResult.test.tsx` "is read again at the next
+  refresh": the first read of the record fails; after one more refresh the
+  record has been read twice, the status is no longer `loading`, and no
+  rejection went unhandled. It failed on the unfixed code (`reads: 1`).
+- **Fix.** A failed read is forgotten, so the next call reads again.
+  `runRefresh` catches the failed read, reports it and ends that refresh, and
+  never works on a default record in its place. The session's
+  `recordScoredTry(...)` chain also catches a rejection.
