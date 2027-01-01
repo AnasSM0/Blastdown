@@ -693,3 +693,43 @@ Recorded, not changed:
   still wait up to 120 s (the form may be up), and later reward taps answer
   "no ad" at once until the privacy choices are reopened or the app restarts.
   This is the I4 trade-off as designed.
+
+# Play closed-test build setup (planner add-on, 2027-01-01)
+
+Set up after the fixes above and their reviews. Configuration and scripts only:
+no build, no upload, no push, nothing changed at Expo or Google, the hand-kept
+`android/` folder and `src/config/testUpdates.json` untouched. The owner chose
+"Yes, own channel" (2027-01-01): the Play test build takes over-the-air fixes
+on a channel of its own, so nothing reaches its testers before it is reviewed.
+
+## 1. The closed update track
+
+- **What.** `BLASTDOWN_UPDATE_TRACK=closed`, with `EXPO_PUBLIC_APP_ENV=preview`,
+  gives channel `closed`, runtime version `play-36` and the test track's launch
+  wait; everything else is a preview build (Google's sample advertisements,
+  statistics kind "test"). The values are in `src/config/closedTestUpdates.json`
+  beside `testUpdates.json`. Any other value of the variable, the empty string,
+  or the variable with `production` or `development`, stops the config.
+- **Tests** (`testUpdatesConfig.test.ts` "the closed test's update track"): the
+  closed channel and runtime; otherwise equal to a preview config; the four
+  refusals; unset leaves the test track as it was. The first and the refusals
+  failed before the change.
+- **Build 35 is not affected.** With the variable unset the resolved
+  configuration is unchanged. A first version imported the new JSON file at
+  the top of `app.config.ts`; the read-only push check then refused build 35,
+  because Expo's fingerprint counts every file the configuration loads
+  ("Phone-level parts differ ... src/config/closedTestUpdates.json"). The file
+  is now read only on the closed track, and the same check accepts a `test`
+  push for build 35 again (159 parts equal).
+
+## 2. The `closed-test` build profile
+
+- `eas.json` `build.closed-test`: app bundle, `autoIncrement`, EAS environment
+  `preview`, channel `closed`, and the env `EXPO_PUBLIC_APP_ENV=preview`,
+  `EXPO_PUBLIC_CINEMATIC_BOARD=0`, `BLASTDOWN_BUILD_PLATFORM=android`,
+  `BLASTDOWN_UPDATE_TRACK=closed`, `NPM_CONFIG_OMIT=optional`. No `submit`
+  entry. Test: `__tests__/tooling/closedTestProfile.test.ts`. `eas.json` is not
+  one of the phone-level parts the push guard compares.
+- **Ruling.** `channel: "closed"` is set in the profile as well as in the
+  configuration's request header, so Expo's build service and dashboard agree
+  with what the app asks for. If wrong: none known; both name the same channel.

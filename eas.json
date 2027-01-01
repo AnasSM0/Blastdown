@@ -52,6 +52,21 @@
         "EXPO_PUBLIC_APP_ENV": "preview"
       }
     },
+    "closed-test": {
+      "autoIncrement": true,
+      "environment": "preview",
+      "channel": "closed",
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "preview",
+        "EXPO_PUBLIC_CINEMATIC_BOARD": "0",
+        "BLASTDOWN_BUILD_PLATFORM": "android",
+        "BLASTDOWN_UPDATE_TRACK": "closed",
+        "NPM_CONFIG_OMIT": "optional"
+      }
+    },
     "production": {
       "autoIncrement": true,
       "environment": "production",

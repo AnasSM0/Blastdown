@@ -17,6 +17,24 @@ const IS_PRODUCTION = APP_ENV === "production";
 /** The builds installed by hand for testing. Only they take updates over the
  *  air; see docs/superpowers/specs/2026-12-23-test-updates-design.md. */
 const IS_TEST_BUILD = APP_ENV === "preview";
+/** Which update track a test build follows. Unset: the owner's phone's track
+ *  (channel `test`). `closed`: the Google Play closed test's own track, so a
+ *  pushed version reaches its testers only when pushed there (the owner's
+ *  choice of 2027-01-01, "Yes, own channel"). Anything else stops the config,
+ *  as does the track on a build that is not a test build. */
+const UPDATE_TRACK = process.env.BLASTDOWN_UPDATE_TRACK;
+if (UPDATE_TRACK !== undefined && (UPDATE_TRACK !== "closed" || !IS_TEST_BUILD)) {
+  throw new Error(
+    `BLASTDOWN_UPDATE_TRACK may only be "closed", and only with EXPO_PUBLIC_APP_ENV=preview; got ${JSON.stringify(UPDATE_TRACK)} with ${JSON.stringify(APP_ENV)}.`,
+  );
+}
+const IS_CLOSED_TRACK = UPDATE_TRACK === "closed";
+// Read only for the closed track: Expo's fingerprint counts every file the
+// configuration loads, so a test-track configuration that loaded this file
+// would no longer match the phone-level parts of build 35.
+const updateTrack: typeof testUpdates = IS_CLOSED_TRACK
+  ? (require("./src/config/closedTestUpdates.json") as typeof testUpdates)
+  : testUpdates;
 const BUILD_PLATFORM = process.env.BLASTDOWN_BUILD_PLATFORM;
 
 if (BUILD_PLATFORM !== undefined && BUILD_PLATFORM !== "android" && BUILD_PLATFORM !== "ios") {
@@ -113,13 +131,13 @@ const EAS_PROJECT_ID = "12dff6d2-1121-40b4-bc34-e0b481285266";
  *  noticed. `scripts/test-updates.cjs` compares the phone-level parts instead. */
 const updatesConfig: Pick<ExpoConfig, "updates" | "runtimeVersion"> = IS_TEST_BUILD
   ? {
-      runtimeVersion: testUpdates.runtimeVersion,
+      runtimeVersion: updateTrack.runtimeVersion,
       updates: {
         enabled: true,
         url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
         checkAutomatically: "ON_LOAD",
-        fallbackToCacheTimeout: testUpdates.launchWaitMs,
-        requestHeaders: { "expo-channel-name": testUpdates.channel },
+        fallbackToCacheTimeout: updateTrack.launchWaitMs,
+        requestHeaders: { "expo-channel-name": updateTrack.channel },
       },
     }
   : { updates: { enabled: false } };
