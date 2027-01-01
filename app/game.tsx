@@ -23,6 +23,8 @@ import { dailyVersionById } from "../src/config/daily";
 import { BOARD_SIZE } from "../src/domain/board";
 import { dailyStars } from "../src/domain/daily/dailyPuzzle";
 import type { GameEvent } from "../src/domain/events";
+import { applyRevive, undoLastMove } from "../src/domain/game";
+import type { GameState } from "../src/domain/gameTypes";
 import type { CellPosition } from "../src/domain/placement";
 import {
   canActivateFreeze,
@@ -118,6 +120,9 @@ type GameViewProps = {
   /** Persistence boundary supplied by the real session. Isolated component
    * tests default to an already-resolved no-op. */
   flushActiveRun?: () => Promise<void>;
+  /** Save a later version of the run now, before it is shown (a reward earned
+   *  under its advertisement). */
+  saveRunCopy?: (state: GameState) => Promise<void>;
   /** First-use hints: which have been seen (from the profile) and where to
    *  record a new one. Left out, no hint shows. */
   hints?: PowerUpHints;
@@ -207,6 +212,7 @@ export function GameView({
   onRestart,
   onPlayAgain,
   flushActiveRun = resolvedFlush,
+  saveRunCopy,
   hints,
 }: GameViewProps) {
   const { state } = controller;
@@ -672,33 +678,41 @@ export function GameView({
     // accepts it, and a rejected one is never reported as a success.
     let applied = false;
     const asked = runId(current);
+    let earnedCopy: GameState | null = null;
     void reward
       .run(REWARD_PLACEMENTS.undo, {
         // Applied and saved at the earned event, on this run only (device
         // playtest items D2 and D3): the use is spent exactly once.
+        // The undone run is saved at the event; the board goes back after the
+        // advertisement, where the player sees it (second review, I1).
         apply: () => {
-          if (runId(controller.readState()) !== asked || !controller.undo()) return false;
-          applied = true;
-          void flushActiveRun();
+          const live = controller.readState();
+          if (runId(live) !== asked) return false;
+          const undone = undoLastMove(live, Date.now());
+          if (!undone.ok) return false;
+          earnedCopy = undone.state;
+          void saveRunCopy?.(undone.state);
           return true;
         },
-        present: () => feedback.emit("undoApplied"),
         stillWanted: () => runId(controller.readState()) === asked,
       })
       .then((result) => {
+        // Taken back on screen now, whether or not this screen is still up;
+        // the save above already holds it. Spent once: a second undo of the
+        // same run is refused by the domain's count.
+        if (
+          result === "earned" &&
+          earnedCopy &&
+          runId(controller.readState()) === asked &&
+          controller.undo()
+        ) {
+          applied = true;
+          if (mountedRef.current) feedback.emit("undoApplied");
+        }
         track({ name: "undo_result", result: rewardOutcome(result) });
         undoOutcome.settle(result, applied);
       });
-  }, [
-    clearSelection,
-    controller,
-    feedback,
-    flushActiveRun,
-    inputLocked,
-    reward,
-    track,
-    undoOutcome,
-  ]);
+  }, [clearSelection, controller, feedback, inputLocked, reward, saveRunCopy, track, undoOutcome]);
 
   const handleDefuseOpen = useCallback(() => {
     if (inputLocked || !canApplyRewardedDefuse(state)) {
@@ -884,14 +898,20 @@ export function GameView({
       const live = controller.readState();
       return runId(live) === asked && live.status === "gameOver";
     };
+    let earnedCopy: GameState | null = null;
     void reward
       .run(REWARD_PLACEMENTS.continue, {
-        // The blast is applied and saved at the earned event, on this run only,
-        // so a game that dies before the advertisement closes keeps it (device
-        // playtest item D3). One continue per run stays the domain's rule.
+        // The blasted run is saved at the earned event, on this run only, so a
+        // game that dies before the advertisement closes keeps it (device
+        // playtest item D3); the blast itself, its sound and its effect happen
+        // after the close, where the player sees them (second review, I1). One
+        // continue per run stays the domain's rule.
         apply: () => {
-          if (!sameEndedRun() || !controller.revive()) return false;
-          void flushActiveRun();
+          if (!sameEndedRun()) return false;
+          const blasted = applyRevive(controller.readState(), Date.now());
+          if (!blasted.ok) return false;
+          earnedCopy = blasted.state;
+          void saveRunCopy?.(blasted.state);
           return true;
         },
         // Not shown once the player has left this ended run (device playtest
@@ -899,6 +919,9 @@ export function GameView({
         stillWanted: () => mountedRef.current && !leavingRef.current && sameEndedRun(),
       })
       .then((result) => {
+        // Shown now, whether or not this screen is still up; the save above
+        // already holds it.
+        if (result === "earned" && earnedCopy && sameEndedRun()) controller.revive();
         track({ name: "continue_result", result: rewardOutcome(result) });
         if (result === "unavailable" || result === "error") {
           setNoAdFor(endKey);
@@ -907,7 +930,7 @@ export function GameView({
       .finally(() => {
         continueInFlightRef.current = false;
       });
-  }, [controller, endKey, feedback, flushActiveRun, reward, state, track]);
+  }, [controller, endKey, feedback, reward, saveRunCopy, state, track]);
   // One continue_offer each time a panel appears with CONTINUE on it; a panel
   // left open after a closed advertisement is the same offer.
   const offeredForRef = useRef<string | null>(null);
@@ -985,7 +1008,8 @@ export function GameView({
       // Back cancels the Defuse card, as its CANCEL does (device playtest
       // finding 8).
       if (defuseConfirmOpen) {
-        handleDefuseCancel();
+        // Not while its advertisement is out: CANCEL is off then too.
+        if (!reward.pending) handleDefuseCancel();
         return true;
       }
       if (paused) {
@@ -1001,6 +1025,7 @@ export function GameView({
   }, [
     defuseConfirmOpen,
     handleDefuseCancel,
+    reward.pending,
     handlePause,
     handleResume,
     paused,
@@ -1360,6 +1385,7 @@ export default function GameScreen() {
     loaded: loadedRun,
     startNewRun,
     flushActiveRun,
+    saveRunCopy,
     openPractice,
     bestAtSettlement,
     settleCurrentRun,
@@ -1499,6 +1525,7 @@ export default function GameScreen() {
       best={bestScoreFor(profile, controller.state)}
       previousBest={bestBeforeRun(bestAtSettlement, profile, controller.state)}
       flushActiveRun={flushActiveRun}
+      saveRunCopy={saveRunCopy}
       onRestart={handleRestart}
       onPlayAgain={handlePlayAgain}
       onExit={handleExit}

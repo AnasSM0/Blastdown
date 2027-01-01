@@ -29,6 +29,7 @@ import { AppState } from "react-native";
 import { AdEventType, InterstitialAd, RewardedAdEventType } from "react-native-google-mobile-ads";
 
 import {
+  CONSENT_FORM_LIMIT_MS,
   CONSENT_INFO_WAIT_MS,
   FULL_SCREEN_AD_OPEN_LIMIT_MS,
   INTERSTITIAL_RETURN_GRACE_MS,
@@ -934,5 +935,106 @@ describe("GoogleMobileAdsService device playtest items (2027-01-01)", () => {
       await flush();
       expect(result).toBe("error");
     });
+  });
+});
+
+describe("GoogleMobileAdsService second review fixes (2027-01-01)", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  // I2: a tap that gave up must not start a second load nor hand its ad on twice.
+  it("a tap that gave up starts no second load and never asks the form later", async () => {
+    jest.useFakeTimers();
+    const { ads, sdk, service } = harness();
+    const info = deferred<ConsentInfo>();
+    jest.mocked(sdk.requestConsentInfo).mockReturnValue(info.promise);
+    void service.preloadRewarded("rewarded_continue");
+    await flush();
+    let result: string | null = null;
+    void service.showRewarded("rewarded_continue").then((value) => {
+      result = value;
+    });
+    await flush();
+    jest.advanceTimersByTime(REWARDED_TAP_WAIT_MS);
+    await flush();
+    expect(result).toBe("error");
+    // The consent information arrives after the tap gave up: the form is needed.
+    info.resolve(FORM_NEEDED);
+    await flush(100);
+    expect(sdk.showConsentForm).not.toHaveBeenCalled();
+    expect(ads).toHaveLength(0);
+  });
+
+  it("two taps waiting on one load: the one still wanted shows it, once", async () => {
+    jest.useFakeTimers();
+    const { ads, sdk, service } = harness();
+    void service.showRewarded("rewarded_continue");
+    await flush(100);
+    expect(ads).toHaveLength(1);
+    jest.advanceTimersByTime(REWARDED_TAP_WAIT_MS);
+    await flush();
+    // TRY AGAIN while the first load is still on its way: it joins it.
+    const second = service.showRewarded("rewarded_continue");
+    await flush(50);
+    ads[0].emit(RewardedAdEventType.LOADED);
+    await flush(50);
+    expect(sdk.createRewarded).toHaveBeenCalledTimes(1);
+    expect(ads[0].show).toHaveBeenCalledTimes(1);
+    ads[0].emit(AdEventType.CLOSED);
+    await expect(second).resolves.toBe("closed");
+    // The next tap loads a new one: the shown one is never handed out again.
+    void service.showRewarded("rewarded_continue");
+    await flush(100);
+    expect(sdk.createRewarded).toHaveBeenCalledTimes(2);
+  });
+
+  // I3: a load that is only slow is joined, not thrown away.
+  it("TRY AGAIN during a slow load joins it instead of starting again", async () => {
+    jest.useFakeTimers();
+    const { ads, sdk, service } = harness();
+    void service.showRewarded("rewarded_continue");
+    await flush(100);
+    jest.advanceTimersByTime(REWARDED_TAP_WAIT_MS + 500);
+    await flush();
+    void service.showRewarded("rewarded_continue");
+    await flush(100);
+    expect(sdk.createRewarded).toHaveBeenCalledTimes(1);
+    ads[0].emit(RewardedAdEventType.LOADED);
+    await flush(50);
+    expect(ads[0].show).toHaveBeenCalledTimes(1);
+  });
+
+  // I4: a consent form call that never settles holds later requests once only.
+  it("after a form that never answers, later requests do not wait for it again", async () => {
+    jest.useFakeTimers();
+    const { sdk, service } = harness();
+    jest.mocked(sdk.requestConsentInfo).mockResolvedValue(FORM_NEEDED);
+    jest.mocked(sdk.showConsentForm).mockReturnValue(new Promise(() => {}));
+    let first = false;
+    void service.requestConsent().then(() => {
+      first = true;
+    });
+    await flush(50);
+    jest.advanceTimersByTime(CONSENT_FORM_LIMIT_MS);
+    await flush(50);
+    expect(first).toBe(true);
+
+    let second = false;
+    void service.requestConsent().then(() => {
+      second = true;
+    });
+    await flush(50);
+    expect(second).toBe(true);
+    let tap: string | null = null;
+    void service.showRewarded("rewarded_freeze").then((value) => {
+      tap = value;
+    });
+    await flush(50);
+    jest.advanceTimersByTime(REWARDED_TAP_WAIT_MS);
+    await flush(50);
+    expect(tap).toBe("error");
+    expect(sdk.showConsentForm).toHaveBeenCalledTimes(1);
   });
 });

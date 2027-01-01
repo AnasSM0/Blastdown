@@ -134,12 +134,13 @@ function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
 type LoadedAd = Readonly<{ ad: NativeRewardedAd; loadedAt: number }>;
 
 /** One reward advertisement loading, or loaded and kept for the next tap.
- *  `askForm` tells a tap's load from a preload's. */
+ *  `askForm` tells a tap's load from a preload's. The advertisement it brings
+ *  is claimed by one tap only, one still waiting for it; a tap that gave up
+ *  leaves it for the next (second review of the device playtest items). */
 type LoadEntry = {
   promise: Promise<LoadedAd | null>;
   askForm: boolean;
-  startedAt: number;
-  settled: boolean;
+  claimed: boolean;
 };
 
 /** Whether a loaded advertisement is too old to show (playtest finding F14). A
@@ -205,6 +206,9 @@ export function createGoogleMobileAdsService(
   // Whether the form is up, and who wants to know (a tap's wait stops while it
   // is: the player is answering it).
   let formUp = false;
+  // Set once a wait for a form call ran out while the call is still open:
+  // later requests do not wait for it again (second review, I4).
+  let formTimedOut = false;
   const formWatchers = new Set<(up: boolean) => void>();
   const setFormUp = (up: boolean) => {
     formUp = up;
@@ -259,6 +263,7 @@ export function createGoogleMobileAdsService(
    *  it fails. The native call is remembered until it settles: a failure is
    *  then forgotten, so the next request asks again, and an answer is kept. */
   function consentForm(): Promise<boolean | null> {
+    if (formCall && formTimedOut) return Promise.resolve(null);
     if (!formCall) {
       const asked = generation;
       let call: Promise<boolean>;
@@ -279,13 +284,21 @@ export function createGoogleMobileAdsService(
         .then((canRequestAds) => {
           if (formCall === request) {
             if (canRequestAds === null) formCall = null;
+            formTimedOut = false;
             setFormUp(false);
           }
           return canRequestAds;
         });
       formCall = request;
     }
-    return within(formCall, CONSENT_FORM_LIMIT_MS);
+    const call = formCall;
+    return within(call, CONSENT_FORM_LIMIT_MS).then((answer) => {
+      if (answer === null && formCall === call && formUp) {
+        formTimedOut = true;
+        setFormUp(false);
+      }
+      return answer;
+    });
   }
 
   /** The consent answer, asking the form if needed. Null: not known yet. */
@@ -337,16 +350,12 @@ export function createGoogleMobileAdsService(
    *  that follows asks for consent and loads again. */
   function beginLoad(placement: RewardedPlacement, askForm = true): LoadEntry {
     const existing = pendingLoads.get(placement);
-    // A load still hanging from before a tap's wait is not joined again: a
-    // fresh one starts (device playtest item D1).
-    const hung =
-      existing !== undefined &&
-      askForm &&
-      !existing.settled &&
-      Date.now() - existing.startedAt >= REWARDED_TAP_WAIT_MS;
-    if (existing && !hung) return existing;
+    // A load on its way is joined, however slow: a slow one is not thrown away
+    // (second review, I3). One that never ends is bounded by the load, consent
+    // and start limits.
+    if (existing) return existing;
     const unitId = unitIds.rewarded[placement];
-    if (!unitId) return { promise: Promise.resolve(null), askForm, startedAt: 0, settled: true };
+    if (!unitId) return { promise: Promise.resolve(null), askForm, claimed: false };
 
     const consent = askForm ? gatherConsent() : knownConsent();
     const promise: Promise<LoadedAd | null> = prepareForAds(consent)
@@ -355,59 +364,61 @@ export function createGoogleMobileAdsService(
       )
       .catch(() => null)
       .then((loaded) => {
-        entry.settled = true;
         if (pendingLoads.get(placement) !== entry) {
-          // Replaced while it hung: nothing waits for it any more.
+          // Dropped meanwhile (the privacy choices changed): nobody may use it.
           loaded?.ad.removeAllListeners();
           return null;
         }
         if (!loaded && !askForm) pendingLoads.delete(placement);
         return loaded;
       });
-    const entry: LoadEntry = { promise, askForm, startedAt: Date.now(), settled: false };
+    const entry: LoadEntry = { promise, askForm, claimed: false };
     pendingLoads.set(placement, entry);
     return entry;
   }
 
-  /** Keep a loaded advertisement for the next tap. */
-  function keepForLater(placement: RewardedPlacement, loaded: LoadedAd): void {
-    const current = pendingLoads.get(placement);
-    if (current && !current.settled) {
-      loaded.ad.removeAllListeners();
-      return;
-    }
-    pendingLoads.set(placement, {
-      promise: Promise.resolve(loaded),
-      askForm: true,
-      startedAt: loaded.loadedAt,
-      settled: true,
-    });
-  }
-
-  /** Forget `entry` if it is still the placement's load. */
   function forgetLoad(placement: RewardedPlacement, entry: LoadEntry): void {
     if (pendingLoads.get(placement) === entry) pendingLoads.delete(placement);
   }
 
-  /** The advertisement a tap shows: the one loading or loaded, or a fresh load.
-   *  A preload that ended with nothing (it may not ask the consent form) and
-   *  an advertisement too old to show are each followed by one fresh load that
-   *  may ask the form (playtest findings F4 and F14). */
-  async function adForTap(placement: RewardedPlacement): Promise<LoadedAd | null> {
-    let entry = beginLoad(placement);
-    let loaded = await entry.promise;
-    forgetLoad(placement, entry);
-    const joinedPreload = !entry.askForm;
-    if (loaded && isStale(loaded)) {
-      loaded.ad.removeAllListeners();
-      loaded = null;
-    } else if (loaded || !joinedPreload) {
-      return loaded;
+  /** Takes the advertisement `entry` brought, for this tap alone, or null if
+   *  it brought none, another tap took it, or it is too old to show. */
+  function claim(placement: RewardedPlacement, entry: LoadEntry, loaded: LoadedAd | null) {
+    if (!loaded || entry.claimed) {
+      if (!loaded) forgetLoad(placement, entry);
+      return null;
     }
-    entry = beginLoad(placement);
-    loaded = await entry.promise;
+    entry.claimed = true;
     forgetLoad(placement, entry);
+    if (isStale(loaded)) {
+      loaded.ad.removeAllListeners();
+      return null;
+    }
     return loaded;
+  }
+
+  /** The advertisement a tap shows: the one loading or loaded, or a fresh load.
+   *  A preload that ended with nothing (it may not ask the consent form), an
+   *  advertisement too old to show and one another tap took are each followed
+   *  by one fresh load that may ask the form (playtest findings F4 and F14).
+   *  Once the tap is no longer wanted it takes nothing and starts nothing: an
+   *  advertisement that arrives is left for the next tap, and no consent form
+   *  opens over whatever the player went on to (second review, I2). */
+  async function adForTap(
+    placement: RewardedPlacement,
+    wanted: () => boolean,
+  ): Promise<LoadedAd | null> {
+    const first = beginLoad(placement);
+    const firstLoaded = await first.promise;
+    if (!wanted()) return null;
+    const taken = claim(placement, first, firstLoaded);
+    if (taken) return taken;
+    const tryAgain = !first.askForm || firstLoaded !== null;
+    if (!tryAgain) return null;
+    const second = beginLoad(placement);
+    const secondLoaded = await second.promise;
+    if (!wanted()) return null;
+    return claim(placement, second, secondLoaded);
   }
 
   /** Shows a loaded reward advertisement and answers when it is over. */
@@ -514,8 +525,8 @@ export function createGoogleMobileAdsService(
       if (!unitIds.rewarded[placement]) return;
       const entry = beginLoad(placement, false);
       const loaded = await entry.promise;
-      // An old one is replaced now, so the tap finds a fresh one.
-      if (loaded && isStale(loaded)) {
+      // An old one nobody has taken is replaced now, so the tap finds a fresh one.
+      if (loaded && !entry.claimed && pendingLoads.get(placement) === entry && isStale(loaded)) {
         forgetLoad(placement, entry);
         loaded.ad.removeAllListeners();
         await beginLoad(placement, false).promise;
@@ -560,16 +571,12 @@ export function createGoogleMobileAdsService(
         formWatchers.add(watchForm);
         if (!formUp) startWaiting();
 
-        void adForTap(placement).then(
+        const wanted = () => !waitOver && !answered && (options.stillWanted?.() ?? true);
+        void adForTap(placement, wanted).then(
           (loaded) => {
             if (!loaded) {
-              answer("error");
-              return;
-            }
-            const wanted = !waitOver && !answered && (options.stillWanted?.() ?? true);
-            if (!wanted) {
-              keepForLater(placement, loaded);
-              answer("unavailable");
+              // Not wanted any more: whatever loaded stays for the next tap.
+              answer(!waitOver && options.stillWanted?.() === false ? "unavailable" : "error");
               return;
             }
             stopWaiting();
@@ -588,6 +595,8 @@ export function createGoogleMobileAdsService(
       consentAnswer = null;
       infoRequest = null;
       formCall = null;
+      formTimedOut = false;
+      setFormUp(false);
       initialization = null;
       pendingLoads.clear();
       interstitialLoad = null;

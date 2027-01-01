@@ -63,6 +63,10 @@ export type GamePersistence = {
   /** Hold the normal run again without loading it, before a fresh normal run
    *  replaces whatever the normal slot held. */
   holdNormalSlot: () => void;
+  /** Save `state`, a later version of the held run, to its slot now, before
+   *  the game shows it (a reward earned under an advertisement, device
+   *  playtest item D3). */
+  saveRunCopy: (state: GameState) => Promise<void>;
 };
 
 /** Wires a game controller to persistent active-run storage: restores a valid
@@ -82,7 +86,7 @@ export function useGamePersistence(
   } = {},
 ): GamePersistence {
   const storage = useStorageService();
-  const { state, hydrate, restart } = controller;
+  const { state, hydrate, restart, readState } = controller;
 
   const [hydrationState, setHydrationState] = useState<HydrationState>("pending");
   const [hasActiveRun, setHasActiveRun] = useState(false);
@@ -317,7 +321,7 @@ export function useGamePersistence(
   const flushActiveRun = useCallback(async (): Promise<void> => {
     // The run as it is now, not as last drawn: a reward applied at Google's
     // earned event is saved before the next render (device playtest item D3).
-    const live = controller.readState();
+    const live = readState();
     try {
       if (loadedRef.current === "daily") {
         await saveDailyTry(live);
@@ -335,7 +339,23 @@ export function useGamePersistence(
       // The persister reports each failed operation exactly once. Lifecycle
       // callers must remain usable after the attempted durability boundary.
     }
-  }, [controller, dailyPersister, hasActiveRun, persister, saveDailyTry]);
+  }, [dailyPersister, hasActiveRun, persister, readState, saveDailyTry]);
+
+  const saveRunCopy = useCallback(
+    async (copy: GameState): Promise<void> => {
+      try {
+        if (loadedRef.current === "daily") {
+          await saveDailyTry(copy);
+          await dailyPersister.flush();
+        } else if (loadedRef.current === "normal" && (activeRef.current || hasActiveRun)) {
+          await persister.save(copy);
+        }
+      } catch {
+        // Already reported by the persister.
+      }
+    },
+    [dailyPersister, hasActiveRun, persister, saveDailyTry],
+  );
 
   // Continue always means the normal run, whichever run is held.
   const canContinue =
@@ -355,5 +375,6 @@ export function useGamePersistence(
     readDailySlot,
     clearDailySlot,
     holdNormalSlot,
+    saveRunCopy,
   };
 }

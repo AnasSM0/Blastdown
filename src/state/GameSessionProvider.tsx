@@ -64,6 +64,8 @@ export type GameSession = {
   /** Await the newest authoritative active-run snapshot before a critical
    * lifecycle transition such as opening rewarded native UI. */
   flushActiveRun: () => Promise<void>;
+  /** Save a later version of the held run now, before the game shows it. */
+  saveRunCopy: (state: GameState) => Promise<void>;
   /** Settle the current run into the profile exactly once (best score and
    *  cumulative V1 stats). Runs by itself when the run ends. Idempotent across remount/Back/repeat calls.
    *  A Daily try is never settled: it touches no profile. Resolves to whether
@@ -158,6 +160,7 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
     readDailySlot,
     clearDailySlot,
     holdNormalSlot,
+    saveRunCopy,
   } = useGamePersistence(controller, { onFinishedRunFound: settleFoundRun });
 
   const sessionGenerationRef = useRef(0);
@@ -375,6 +378,7 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
       startNewRun,
       clearActiveRun,
       flushActiveRun,
+      saveRunCopy,
       settleCurrentRun,
       settleAndClearRun,
       isRunCounted,
@@ -394,6 +398,7 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
       startNewRun,
       clearActiveRun,
       flushActiveRun,
+      saveRunCopy,
       settleCurrentRun,
       settleAndClearRun,
       isRunCounted,

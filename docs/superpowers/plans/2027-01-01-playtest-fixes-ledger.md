@@ -605,3 +605,56 @@ planner. Not recorded in `docs/DECISIONS.md`, which this task may not touch.
 update as the game screen opens it" starts the run and puts the game screen up
 in one update, as the buttons do; the game opens. A guard test (it passed);
 the on-phone pass the reviewer asked for is still not done.
+
+## Second review (fresh reviewer, Fable 5.2, read-only, over `84c16e8..9f2788f`)
+
+Verdict "ready with fixes": no Critical, five Important, seven Minor. Fixed:
+
+- **I1.** CONTINUE's blast (and a paid Undo's board) happened under the
+  advertisement, at the earned event, so the player came back to a board
+  already blasted, in silence. Now only the save happens at the event: the
+  blasted (or undone) run is computed with the pure domain call and written to
+  the slot (`saveRunCopy`, new on the session); the controller applies it after
+  the close, whether or not the screen is still up, and its sound and effect
+  play then. A game that dies before the close reopens with the saved run.
+  Freeze and Defuse have no event-driven cue and are unchanged.
+  `rewardsKeptAndLocked.test.tsx` "I1" (both failed before: the run was already
+  playing under the advertisement, the undo already on screen).
+- **I2.** A tap that gave up still ran the F4 second load, could open the
+  consent form over the next screen, and could hand on an advertisement that
+  another tap then also showed. Loads are now claimed once: a tap that is no
+  longer wanted takes nothing and starts nothing, and what arrives is left for
+  the next tap. `keepForLater` is gone (also answers M7).
+- **I3.** A load still running after the tap wait was replaced, so TRY AGAIN on
+  a slow connection could restart it for ever. Loads are now always joined;
+  one that never ends is bounded by the load (30 s), consent and start limits.
+- **I4.** A consent form call that never settles held every later request 120 s.
+  After one wait for it runs out, later requests do not wait for that call again
+  (until it settles or the privacy choices are reopened), and the tap wait is
+  switched back on. `showPrivacyOptions` resets the form state too.
+- **I5.** Tests added: `googleMobileAdsService.test.ts` "second review fixes":
+  a tap that gave up starts no second load and never asks the form; two taps on
+  one load (the wanted one shows it once, and it is never handed out again);
+  TRY AGAIN during a slow load joins it; a form that never answers is waited for
+  once. All four failed before.
+- **M1.** Back closed the Defuse card while its advertisement was out; it is now
+  ignored then, as CANCEL is. `backOnQuestions.test.tsx` "D5 follow-up" (failed
+  before).
+- **M3.** `flushActiveRun` now depends on the stable `readState`, not the
+  controller object.
+- **M5.** The Daily recorders now wait until the write chain stops growing, not
+  only for the tail seen when they started waiting.
+
+Recorded, not changed:
+
+- **M2.** An advertisement that opens after the 8 s watchdog answered `error`
+  plays with no listener: a reward one gives nothing; one between runs is not
+  counted for the pace, so another can be due at the next leave. Rare (Google
+  would have to open it more than 8 s after being asked); left as a known cost
+  of the watchdog.
+- **M4.** If Android's permission question never answers, later reminder
+  answers in that session are ignored (D10's single flight). Not seen; the
+  question is Android's own dialog.
+- **M6.** The Daily card can still change height on a first-ever load (no week
+  row until a date is known) and when the "done" or "locked" line arrives. D7
+  held the button only, as asked ("no look change beyond holding the space").

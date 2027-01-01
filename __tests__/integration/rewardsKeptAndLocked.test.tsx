@@ -342,3 +342,64 @@ describe("D4: the advertisement between runs is counted when it opens", () => {
     await app.view.unmount();
   });
 });
+
+// Second review, I1: the blast of CONTINUE and the board of a paid Undo are
+// shown after the advertisement, not under it; only the save is at the event.
+describe("I1: the saved reward at the event, the shown one after the close", () => {
+  it("CONTINUE: the board stays ended under the advertisement and blasts after it", async () => {
+    const manual = manualAds();
+    const app = await mountApp({ ads: manual.ads });
+    await act(async () => {
+      app.p().session.startNewRun();
+    });
+    await act(async () => {
+      app.p().session.controller.hydrate(endedRunWithFuses());
+    });
+    await app.show(<GameScreen />);
+    await fireEvent.press(await app.view.findByTestId("run-end-continue", {}, { timeout: 3000 }));
+    await act(async () => {});
+    await act(async () => {
+      manual.earn();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(app.p().session.controller.state.status).toBe("gameOver");
+    expect(savedRun(app.storage, "activeRun")?.reviveUsed).toBe(true);
+    await act(async () => {
+      manual.close("earned");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(app.p().session.controller.state.status).toBe("playing");
+    expect(app.p().session.controller.state.reviveUsed).toBe(true);
+    expect(app.p().session.controller.lastEvents.map((event) => event.type)).toContain(
+      "reviveApplied",
+    );
+    await app.view.unmount();
+  });
+
+  it("paid Undo: the move is taken back on screen after the close", async () => {
+    const manual = manualAds();
+    const app = await mountApp({ ads: manual.ads });
+    await act(async () => {
+      app.p().session.startNewRun();
+    });
+    await act(async () => {
+      app.p().session.controller.hydrate(withUndo({ undoUses: 1 }));
+    });
+    await app.show(<GameScreen />);
+    await fireEvent.press(app.view.getByTestId("undo-button"));
+    await act(async () => {});
+    await act(async () => {
+      manual.earn();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(app.p().session.controller.state.turn).toBe(2);
+    expect(savedRun(app.storage, "activeRun")?.turn).toBe(1);
+    await act(async () => {
+      manual.close("earned");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(app.p().session.controller.state.turn).toBe(1);
+    expect(app.p().session.controller.state.undoUses).toBe(2);
+    await app.view.unmount();
+  });
+});

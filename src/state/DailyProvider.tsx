@@ -179,6 +179,16 @@ export function DailyProvider({
     [storage],
   );
 
+  /** Waits until every write queued so far, and any queued meanwhile, has
+   *  finished (second review of the device items, M5). */
+  const settledWrites = useCallback(async (): Promise<void> => {
+    let tail: Promise<void>;
+    do {
+      tail = writeChainRef.current;
+      await tail;
+    } while (tail !== writeChainRef.current);
+  }, []);
+
   /** Bring the scheduled reminders in line with the choice and today's
    *  result. Runs one at a time, so a cancel never lands inside a reschedule. */
   const syncReminders = useCallback((): Promise<void> => {
@@ -217,7 +227,7 @@ export function DailyProvider({
       // which case the whole record is written again. A write still on its way
       // is waited for first, so it is never taken as saved before it is.
       if (current.results[run.date]) {
-        await writeChainRef.current;
+        await settledWrites();
         return unsavedRef.current ? commit(recordRef.current ?? current) : true;
       }
       // The try's own version decides its stars, never the date it ends on.
@@ -254,7 +264,7 @@ export function DailyProvider({
       void syncReminders();
       return saved;
     },
-    [commit, loadRecord, syncReminders, track],
+    [commit, loadRecord, settledWrites, syncReminders, track],
   );
 
   /** Close a try whose grace has passed: its score as it stood, not finished,
@@ -266,7 +276,7 @@ export function DailyProvider({
       const loaded = recordRef.current ?? (await loadRecord());
       // A write still on its way is waited for, so it is never taken as saved
       // before it is; the newest record is used after it.
-      await writeChainRef.current;
+      await settledWrites();
       const current = recordRef.current ?? loaded;
       if (current.results[run.date]) {
         if (notedTryRef.current === run.date) notedTryRef.current = null;
@@ -289,7 +299,7 @@ export function DailyProvider({
       if (notedTryRef.current === run.date) notedTryRef.current = null;
       return saved;
     },
-    [commit, loadRecord, track],
+    [commit, loadRecord, settledWrites, track],
   );
 
   const runRefresh = useCallback(async (): Promise<void> => {

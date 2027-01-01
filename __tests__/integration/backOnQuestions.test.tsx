@@ -23,6 +23,8 @@ import GameScreen from "../../app/game";
 import HomeScreen from "../../app/index";
 import { createInitialGameState } from "../../src/domain/game";
 import type { GameState } from "../../src/domain/gameTypes";
+import { createMockAdService } from "../../src/services/ads/MockAdService";
+import type { AdService, RewardedResult } from "../../src/services/ads/types";
 import { SCREEN_NOW, mountApp } from "../fixtures/screenHarness";
 
 type Handler = () => boolean | null | undefined;
@@ -114,6 +116,35 @@ describe("D6: Back on Home's new-game question", () => {
     expect(kept).toBe(true);
     expect(app.view.queryByTestId("new-game-confirm")).toBeNull();
     expect(app.p().session.canContinue).toBe(true);
+    await app.view.unmount();
+  });
+});
+
+// Second review of the device items, M1: while Defuse's advertisement is being
+// asked for, Back does not close the card (its CANCEL is off then too).
+describe("D5 follow-up: Back while Defuse's advertisement is out", () => {
+  it("keeps the card", async () => {
+    const ads: AdService = {
+      ...createMockAdService(),
+      showRewarded: () => new Promise<RewardedResult>(() => {}),
+    };
+    const app = await mountApp({ ads });
+    await act(async () => {
+      app.p().session.startNewRun();
+    });
+    await act(async () => {
+      app.p().session.controller.hydrate({ ...withFuse(), rewardedDefuseUses: 1 });
+    });
+    await app.show(<GameScreen />);
+    await fireEvent.press(app.view.getByTestId("defuse-button"));
+    await fireEvent.press(await app.view.findByTestId("defuse-confirm-button"));
+    await act(async () => {});
+    let kept = false;
+    await act(async () => {
+      kept = pressBack();
+    });
+    expect(kept).toBe(true);
+    expect(app.view.queryByTestId("defuse-confirm")).not.toBeNull();
     await app.view.unmount();
   });
 });
