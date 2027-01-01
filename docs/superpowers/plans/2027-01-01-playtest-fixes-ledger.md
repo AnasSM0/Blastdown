@@ -989,3 +989,17 @@ before the next run starts, never during play; the pace stays Standard.
   or NEW GAME on a run played a minute. `docs/PLAYSTORE_LISTING.md` says
   "only after a run has ended", which a given-up run arguably meets.
   `app/privacy.tsx` says "the ads shown between some runs", still accurate. `BUILD_SPEC.md` 11.3 is historical and was left.
+
+## P2 privacy sentence (owner-approved)
+
+On 2027-01-01 the owner approved one changed sentence in
+`docs/PRIVACY_POLICY.md`, section "Advertising", for P2; the planner relayed
+the exact wording. The old sentence ("After some finished runs, when you leave
+the run's end screen, ...") is replaced word for word by the approved one,
+which names runs that have ended or been given up and an advertisement before
+the next run or when leaving the run's end screen, never while a run is being
+played. `docs/privacy-policy.html` was rebuilt with
+`node scripts/build-privacy-page.cjs`, and `--check` reports it matches. The
+effective date stays January 1, 2027. No test pinned the old sentence; the
+tooling tests (202) pass. `app/privacy.tsx`, `docs/PLAYSTORE_LISTING.md` and
+the gh-pages branch are untouched; the planner publishes the public page.
