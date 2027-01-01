@@ -3508,3 +3508,103 @@ Not brought in line: older design documents in `docs/` that still say
 interstitials are excluded from version 1 (`APP_FLOW.md`, `ARCHITECTURE.md`,
 `BACKEND_DESIGN.md`, `ENGINEERING_PLAN.md`, `TECHNICAL_DESIGN.md`,
 `UI_UX_BRIEF.md`), and `AGENTS.md`, whose edit still waits for the owner.
+
+## 2027-01-01 — Playtest fixes reviewed; loophole decisions; Google Play test build set up
+
+**The two testers.** The code tester (automated play and attacks in the test
+harness, not phone play) and the phone tester (build 35 on the emulator, 26
+normal runs and 6 scored Daily tries) both found no way to get a reward without
+the advertisement's earned answer, and no crash. Between them they found 21
+faults; reports are under `qa-evidence/V2-PLAYTEST/` (git-ignored).
+
+**Fixed by the builder session** (Opus 5.5, commits `06f327d` to `e9e9492` on
+`feat/v2-stage-4a-money-features`, each with a test that failed first; ledger
+`docs/superpowers/plans/2027-01-01-playtest-fixes-ledger.md`):
+
+- A phone clock set back no longer deletes a run or reopens the Daily's scored
+  try; old saves with that fault are repaired when loaded.
+- A misspelt build environment stops the build instead of shipping stand-in
+  advertisements that grant every reward; paid Undo and streak restore read
+  their production units.
+- CONTINUE with no advertisement arriving: a loading line, at most 6 seconds,
+  then "No ad is ready." with TRY AGAIN; the exits work.
+- An earned reward is applied once at Google's earned event, also when the
+  asking screen has gone or the game dies before the advertisement is closed;
+  while a reward request is out, the asking screen does not navigate away.
+- The advertisement between runs counts for the pace when it opens, and is
+  never shown over another screen or in the next run.
+- Daily expiry from the trusted time; a finished run or Daily try is cleared
+  only after its result is saved; a failed Daily read is retried; impossible
+  saved dates are refused.
+- Links without a matching run, unknown links, the sitemap and the developer
+  effects screen go Home.
+- Back closes the Defuse card and the new-game question; the Daily card keeps
+  its height while loading; the reminder permission is asked once; two quick
+  Defuse confirms no longer give a free one.
+- Not reproduced: switches not following very fast taps on Pause (likely the
+  slow emulator); settings writes are now kept in order anyway.
+
+**Owner's decisions, 2027-01-01 (chosen labels verbatim).**
+
+- "Yes, own channel": the Google Play test build takes over-the-air fixes on a
+  channel of its own (`closed`), apart from the owner's phone (`test`).
+- "Count restarted runs (Recommended)": a normal run given up after at least
+  one minute of play (Pause then Restart, or NEW GAME over a saved run) counts
+  as a finished run for the pace; an advertisement that is due shows after the
+  confirm and before the new run, never during play.
+- "Only watched ads count (Recommended)": only a reward advertisement watched
+  to the end starts the two-minute wait. This replaces the 2026-12-27 record
+  that any reward advertisement starts the two minutes.
+- "Leave for now (Recommended)": a missed Daily day played late through a far
+  time zone or offline clock changes stays as it is; to be looked at again
+  after launch if the statistics show abuse.
+- "Approve sentence": the privacy policy's sentence on advertisements between
+  runs now names runs that were given up and an advertisement before the next
+  run. Store text unchanged.
+
+**Google Play test build, set up, not built.** Build profile `closed-test`
+(app bundle, Google's sample advertisements, statistics kind "test"), channel
+`closed`, runtime `play-36`; guarded commands `closed-build`, `closed-record`
+and `push --track closed` in `scripts/test-updates.cjs`. A fresh prebuild in a
+scratch copy differed from the hand-kept `android/` in one way that matters
+(Gradle's memory setting), now carried by a local config plugin on the closed
+track only.
+
+**Claude's calls, told to the owner.**
+
+- A push to the `closed` channel reaches other people's phones; the standing
+  permission covers the `test` channel only, so each such push is asked for.
+- The Play test build is numbered 36 (Expo's counter is at 8, the owner's
+  phone has 35).
+- "One minute of play" is measured from the run's start to its last move,
+  from the times saved with the run. A short run left overnight and then
+  given up counts; a clock set back gives no time.
+- The launcher and reminder icons of the cloud build are Expo's own resizing
+  of the same pictures; accepted.
+
+**Checked by Claude.** At `e9e9492`: 253 test suites with 2,366 tests pass, 1
+skipped; the type check and the lint are clean (logs
+`.local/logs/review-playtest-*`). Read by eye: the clock fix, the reward hook,
+the given-up run counting and its screens, the shared leave path, the closed
+track in `app.config.ts`, and the ledger's setup, rulings and review sections.
+Expo's build list shows version 8, the one in Play's internal testing, was an
+Expo cloud store build of 2026-10-15, so the cloud holds the signing key Play
+knows; the builder's reviewer had left that open.
+
+**Not checked.** Anything on a real phone or the emulator after the fixes;
+real Google advertisements and the consent form; sound returning after an
+advertisement; Expo's cloud build, its signing, Play accepting version 36; the
+first push to `closed`.
+
+**Left as they are (recorded in the ledger).** An earned reward lost on iOS if
+the app is killed right after the earn; an advertisement that opens later than
+8 seconds grants nothing and is not counted; an advertisement between runs
+that opens and never closes while the game stays behind it is not bounded; a
+background save in the instant after a given-up run is cleared could bring
+that run back under CONTINUE (never counted twice); the restore-offer row on
+Home can still appear late; a Jest worker that does not exit cleanly.
+
+**Statistics.** The phone tester played on 2026-12-31 23:53 UTC to 2027-01-01
+02:17 UTC (build 35, kind `test`) with statistics switched off; for the last
+twenty minutes "off" was assumed, not read back. Any events in that window are
+test data, not a player.
