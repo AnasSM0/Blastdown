@@ -119,7 +119,11 @@ describe("RunEndPanel", () => {
         reducedMotion: true,
       };
       const result = await render(
-        <RunEndPanel {...props} disabled continueOffer={{ noAd: false, pending: true, onContinue }} />,
+        <RunEndPanel
+          {...props}
+          disabled
+          continueOffer={{ noAd: false, pending: true, onContinue }}
+        />,
       );
       expect(result.getByTestId("run-end-continue").props.accessibilityState.busy).toBe(true);
 

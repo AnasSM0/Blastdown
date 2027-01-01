@@ -846,11 +846,9 @@ describe("GoogleMobileAdsService device playtest items (2027-01-01)", () => {
       expect(ads).toHaveLength(1);
       jest.advanceTimersByTime(3_000);
       let result: string | null = null;
-      void service
-        .showRewarded("rewarded_streak_restore", { onEarned: () => {} })
-        .then((value) => {
-          result = value;
-        });
+      void service.showRewarded("rewarded_streak_restore", { onEarned: () => {} }).then((value) => {
+        result = value;
+      });
       await flush();
       // Seven seconds after the preload began, four after the tap.
       jest.advanceTimersByTime(4_000);

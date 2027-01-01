@@ -3,11 +3,7 @@ import type { ReactNode } from "react";
 
 import { AdServiceProvider } from "../../src/services/ads/AdServiceProvider";
 import { createMockAdService } from "../../src/services/ads/MockAdService";
-import type {
-  AdService,
-  RewardedResult,
-  RewardedShowOptions,
-} from "../../src/services/ads/types";
+import type { AdService, RewardedResult, RewardedShowOptions } from "../../src/services/ads/types";
 import { useRewardedAction } from "../../src/hooks/useRewardedAction";
 import { STORAGE_KEYS } from "../../src/services/storage";
 import { defaultProfile } from "../../src/services/storage/schemas";
