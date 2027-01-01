@@ -1280,7 +1280,24 @@ export default function GameScreen() {
     bestAtSettlement,
     settleCurrentRun,
     settleAndClearRun,
+    hydrated,
+    hasActiveRun,
+    isRunCounted,
   } = useGameSession();
+  // Decided once, when the saved run is known: the game opens only on a run
+  // the session holds for it (a started normal run not yet counted, or a Daily
+  // try). Opened any other way (a `blastdown://game` link at a fresh launch, or
+  // over an ended run already counted at Home) it goes Home, so no run is
+  // played unsaved or continued uncounted (playtest finding F11).
+  const runMatches =
+    loadedRun !== "normal" ||
+    (hasActiveRun && !(controller.state.status === "gameOver" && isRunCounted(controller.state)));
+  const [opened, setOpened] = useState<boolean | null>(() => (hydrated ? runMatches : null));
+  // Known only once the saved run is read: decided then, during that render.
+  if (opened === null && hydrated) setOpened(runMatches);
+  useEffect(() => {
+    if (opened === false) router.replace("/");
+  }, [opened, router]);
   const daily = useOptionalDaily();
   // Single profile read path for the HUD best score; before load this is the
   // default profile (bestScore 0), which is a safe value to display.
@@ -1386,6 +1403,10 @@ export default function GameScreen() {
   // A Daily try gets its own screen state: nothing transient from another run
   // or an earlier try carries over. A normal run keeps one key, as before.
   const viewKey = held ? `${loadedRun}:${held.date}:${controller.state.startedAt}` : "normal";
+
+  if (opened !== true) {
+    return null;
+  }
 
   return (
     <GameView

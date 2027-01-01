@@ -74,6 +74,8 @@ export type GameSession = {
    *  write leaves the run saved, to be settled at the next launch (playtest
    *  finding F8). */
   settleAndClearRun: () => void;
+  /** Whether `state`'s run has already been counted in this session. */
+  isRunCounted: (state: GameState) => boolean;
   /** The best the last run settled here was measured against, read just
    *  before its score was saved. See `bestBeforeRun`. */
   bestAtSettlement: BestAtSettlement | null;
@@ -353,6 +355,11 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
     });
   }, [clearActiveRun, controller, settleCurrentRun]);
 
+  const isRunCounted = useCallback(
+    (state: GameState): boolean => settledRunIdRef.current === runId(state),
+    [],
+  );
+
   const value = useMemo<GameSession>(
     () => ({
       controller,
@@ -370,6 +377,7 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
       flushActiveRun,
       settleCurrentRun,
       settleAndClearRun,
+      isRunCounted,
       bestAtSettlement,
     }),
     [
@@ -388,6 +396,7 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
       flushActiveRun,
       settleCurrentRun,
       settleAndClearRun,
+      isRunCounted,
       bestAtSettlement,
     ],
   );

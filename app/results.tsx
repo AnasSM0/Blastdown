@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import { useRouter } from "expo-router";
 import { BackHandler } from "react-native";
@@ -16,7 +16,13 @@ import { useGameSession } from "../src/state/GameSessionProvider";
  *  resumable snapshot, and exposes only canonical Play Again and Home exits. */
 export default function ResultsScreen() {
   const router = useRouter();
-  const { controller, startNewRun, settleAndClearRun, bestAtSettlement } = useGameSession();
+  const {
+    controller,
+    loaded: loadedRun,
+    startNewRun,
+    settleAndClearRun,
+    bestAtSettlement,
+  } = useGameSession();
   const { profile } = useProfile();
   const { track } = useAnalytics();
   const reducedMotion = useEffectiveReducedMotion();
@@ -32,6 +38,13 @@ export default function ResultsScreen() {
     };
   }, []);
   const stillHere = useCallback(() => mountedRef.current, []);
+  // Decided once, when the screen opens: only an ended normal run has results
+  // here. Opened any other way (a `blastdown://results` link over a live run,
+  // or at a fresh launch) it goes Home and touches nothing (playtest finding
+  // F11).
+  const [matchingRun] = useState(
+    () => loadedRun === "normal" && !state.daily && state.status === "gameOver",
+  );
   // Both exits leave a finished, already counted run: the advertisement
   // between runs is shown on the way out if one is due (stage 4a).
   const leaveFinishedRun = useLeaveFinishedRun();
@@ -41,13 +54,17 @@ export default function ResultsScreen() {
   // here too (guarded by the same ref) so a remount can't re-log it.
   const settledRef = useRef(false);
   useEffect(() => {
+    if (!matchingRun) {
+      router.replace("/");
+      return;
+    }
     if (!settledRef.current) {
       settledRef.current = true;
       // Counted first; the save is cleared only once the best score is written.
       settleAndClearRun();
       track({ name: "results_view" });
     }
-  }, [settleAndClearRun, track]);
+  }, [matchingRun, router, settleAndClearRun, track]);
 
   const handlePlayAgain = useCallback(() => {
     if (routeTransitionRef.current) {
@@ -80,6 +97,10 @@ export default function ResultsScreen() {
     });
     return () => subscription.remove();
   }, [handleHome]);
+
+  if (!matchingRun) {
+    return null;
+  }
 
   return (
     <>

@@ -51,6 +51,7 @@ jest.mock("../../src/state/GameSessionProvider", () => ({
     clearActiveRun: mockClearActiveRun,
     settleCurrentRun: mockSettle,
     settleAndClearRun: mockSettleAndClearRun,
+    loaded: "normal",
     bestAtSettlement: mockBestAtSettlement,
   }),
 }));

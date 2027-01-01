@@ -20,6 +20,7 @@ import { defaultProfile } from "../../src/services/storage/schemas";
 import { GameSessionProvider, useGameSession } from "../../src/state/GameSessionProvider";
 import { ProfileProvider } from "../../src/state/ProfileProvider";
 import { SettingsProvider } from "../../src/state/SettingsProvider";
+import { OnceRunHeld } from "../fixtures/screenHarness";
 
 const NOW = 1_752_800_000_000;
 
@@ -222,7 +223,9 @@ describe("PLAY AGAIN on the real game screen", () => {
     const result = await render(
       <Providers>
         <Probe />
-        <GameScreen />
+        <OnceRunHeld>
+          <GameScreen />
+        </OnceRunHeld>
       </Providers>,
     );
     await waitFor(() => expect(probe.session?.hydrated).toBe(true));
@@ -273,7 +276,9 @@ describe("leaving an ended run from the pause menu", () => {
               <ProfileProvider>
                 <GameSessionProvider>
                   <Probe />
-                  <GameScreen />
+                  <OnceRunHeld>
+                    <GameScreen />
+                  </OnceRunHeld>
                 </GameSessionProvider>
               </ProfileProvider>
             </AdServiceProvider>

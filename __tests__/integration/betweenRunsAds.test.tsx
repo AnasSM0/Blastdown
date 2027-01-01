@@ -20,6 +20,7 @@ import { StorageServiceProvider } from "../../src/services/storage/StorageServic
 import { GameSessionProvider, useGameSession } from "../../src/state/GameSessionProvider";
 import { ProfileProvider } from "../../src/state/ProfileProvider";
 import { SettingsProvider } from "../../src/state/SettingsProvider";
+import { OnceRunHeld } from "../fixtures/screenHarness";
 
 const NOW = 1_752_800_000_000;
 
@@ -91,7 +92,9 @@ async function launch(pace: Partial<AdPace>) {
   const result = await render(
     <Providers>
       <Probe />
-      <GameScreen />
+      <OnceRunHeld>
+        <GameScreen />
+      </OnceRunHeld>
     </Providers>,
   );
   await waitFor(() => expect(probe.session?.hydrated).toBe(true));

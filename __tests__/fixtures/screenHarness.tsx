@@ -128,3 +128,21 @@ export function failWrites(storage: MemoryStorageService, key: string): () => vo
     storage.setItem = real;
   };
 }
+
+/** Shows the game route only once the session holds a run for it, as the
+ *  buttons that open it do. Since playtest finding F11 the route goes Home when
+ *  opened without one, so tests that start the run after mounting wrap it. */
+export function OnceRunHeld({ children }: { children: ReactNode }) {
+  const { hydrated, hasActiveRun, loaded } = useGameSession();
+  return hydrated && (hasActiveRun || loaded !== "normal") ? <>{children}</> : null;
+}
+
+/** Starts a fresh run once the saved run is known, as Home's PLAY does, then
+ *  shows `children`. A saved unfinished run is opened instead. */
+export function PlayFromHome({ children }: { children: ReactNode }) {
+  const { hydrated, hasActiveRun, startNewRun } = useGameSession();
+  useEffect(() => {
+    if (hydrated && !hasActiveRun) startNewRun();
+  }, [hasActiveRun, hydrated, startNewRun]);
+  return hydrated && hasActiveRun ? <>{children}</> : null;
+}

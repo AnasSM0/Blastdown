@@ -268,3 +268,43 @@ belonged to another tester), and no build or over-the-air push was made.
   given a time limit". Cost if wrong: on a very slow connection the form's web
   view could appear after the limit, over the new run; the player answers it
   there. The planner may want to put this to the owner.
+
+## F11. Links into the game and results routes
+
+- **Cause.** The Android manifest accepts `blastdown://` links. `app/results.tsx`
+  settled and cleared whatever run the session held on mount, and `app/game.tsx`
+  played whatever the controller held, saved or not.
+- **Tests** (`__tests__/integration/routeLinks.test.tsx`, the report's four
+  cases plus a control): `/results` over a live run goes Home, keeps the save,
+  `canContinue` stays true, nothing is counted and no `run_end` is sent;
+  `/results` at a fresh launch goes Home and counts nothing; `/game` at a fresh
+  launch goes Home and saves nothing; `/game` for an ended run already counted
+  at Home during its ending beat goes Home, so it cannot be continued and
+  played on uncounted; the normal ways in (a started run, an ended normal run)
+  still open both screens. The four cases failed on the unfixed code.
+- **Fix.** Each screen decides once whether the session holds a run for it:
+  `/results` when it opens (the held run is a normal run at game over;
+  `hasActiveRun` is deliberately not required, since see results may already
+  have cleared it), `/game` when the saved run is known (a Daily or practice try,
+  or a started normal run not already counted at game over; new session query
+  `isRunCounted`). Otherwise the screen draws nothing, does nothing and goes
+  Home. Deciding once keeps the guard from fighting normal play (a run that
+  ends on the game screen is counted there, and PLAY AGAIN starts the next run
+  while the results screen is still up).
+- **Existing tests changed.** `gameNavigation`, `betweenRunsAds` and
+  `runEnding` mounted the game screen before any run existed and started one
+  afterwards, which is now the link case. They now open it as the buttons do:
+  `PlayFromHome` (starts a run, like Home's PLAY) or `OnceRunHeld` (shows the
+  screen once the test has started its run), both in
+  `__tests__/fixtures/screenHarness.tsx`. The session generation test in
+  `gameNavigation` now counts from 1 (PLAY's run) instead of 0. The mocked
+  sessions of `gameResultsNavigation` and `resultsScreen` gained the fields the
+  guards read.
+- **Rulings.** (1) A link to `/results` over the ended normal run that see
+  results already opened shows those results again; it is not live, and
+  settling it again does nothing. (2) The game route decides from
+  `hasActiveRun` when the saved run is known; every button that opens it starts
+  or holds a run first, in the same update as the navigation. If wrong (a
+  button path that navigates before its run is held): that path would land on
+  Home instead of the game. Not checked on a phone.
+- **Not verified.** That a link actually opens these routes on a phone.

@@ -14,6 +14,7 @@ import {
 import { GameSessionProvider, useGameSession } from "../../src/state/GameSessionProvider";
 import { ProfileProvider } from "../../src/state/ProfileProvider";
 import { SettingsProvider } from "../../src/state/SettingsProvider";
+import { PlayFromHome } from "../fixtures/screenHarness";
 
 const mockReplace = jest.fn();
 
@@ -26,11 +27,11 @@ jest.mock("expo-router", () => ({
   }),
 }));
 
-function renderGame(storage: MemoryStorageService = createMemoryStorageService()) {
+async function renderGame(storage: MemoryStorageService = createMemoryStorageService()) {
   // Loaded after jest.mock so the expo-router stub is in place.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const GameScreen = require("../../app/game").default;
-  return render(
+  const result = await render(
     <StorageServiceProvider service={storage}>
       <SettingsProvider>
         <ProfileProvider>
@@ -39,7 +40,9 @@ function renderGame(storage: MemoryStorageService = createMemoryStorageService()
               <GameSessionProvider>
                 <>
                   <SessionGenerationProbe />
-                  <GameScreen />
+                  <PlayFromHome>
+                    <GameScreen />
+                  </PlayFromHome>
                 </>
               </GameSessionProvider>
             </AdServiceProvider>
@@ -48,6 +51,8 @@ function renderGame(storage: MemoryStorageService = createMemoryStorageService()
       </SettingsProvider>
     </StorageServiceProvider>,
   );
+  await result.findByTestId("pause-button");
+  return result;
 }
 
 function SessionGenerationProbe() {
@@ -100,13 +105,14 @@ describe("game navigation", () => {
   it("Restart confirmation creates a fresh session generation through GameSession", async () => {
     const storage = createMemoryStorageService();
     const result = await renderGame(storage);
-    expect(result.getByTestId("session-generation").props.children).toBe(0);
+    // PLAY started the first run (generation 1); Restart makes the next.
+    expect(result.getByTestId("session-generation").props.children).toBe(1);
     await fireEvent.press(result.getByTestId("pause-button"));
     await fireEvent.press(result.getByTestId("pause-restart-button"));
 
     await fireEvent.press(result.getByTestId("restart-confirm-button"));
 
-    expect(result.getByTestId("session-generation").props.children).toBe(1);
+    expect(result.getByTestId("session-generation").props.children).toBe(2);
     await waitFor(() => expect(storage.store.has(STORAGE_KEYS.activeRun)).toBe(true));
     expect(result.queryByTestId("pause-overlay")).toBeNull();
   });
