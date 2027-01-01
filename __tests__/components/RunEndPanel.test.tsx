@@ -106,6 +106,32 @@ describe("RunEndPanel", () => {
       expect(button).toHaveStyle({ opacity: 0.6 });
     });
 
+    // Retest leftover R5 (2027-01-01): Android recomputes the spoken state only
+    // when the new state names `busy`, so a state that leaves it out kept
+    // "busy" on CONTINUE, and on TRY AGAIN, which reuses the same native view.
+    it("CONTINUE and TRY AGAIN say not busy, in so many words, once the wait is over", async () => {
+      const onContinue = jest.fn();
+      const props = {
+        score: 4_120,
+        previousBest: 3_000,
+        onPlayAgain: jest.fn(),
+        onResults: jest.fn(),
+        reducedMotion: true,
+      };
+      const result = await render(
+        <RunEndPanel {...props} disabled continueOffer={{ noAd: false, pending: true, onContinue }} />,
+      );
+      expect(result.getByTestId("run-end-continue").props.accessibilityState.busy).toBe(true);
+
+      // The advertisement was closed early: CONTINUE again, no longer busy.
+      await result.rerender(<RunEndPanel {...props} continueOffer={{ noAd: false, onContinue }} />);
+      expect(result.getByTestId("run-end-continue").props.accessibilityState.busy).toBe(false);
+
+      // None came in time: TRY AGAIN, not busy.
+      await result.rerender(<RunEndPanel {...props} continueOffer={{ noAd: true, onContinue }} />);
+      expect(result.getByTestId("run-end-try-again").props.accessibilityState.busy).toBe(false);
+    });
+
     it("shows no CONTINUE without an offer", async () => {
       const result = await panel().view;
 

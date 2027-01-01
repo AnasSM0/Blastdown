@@ -1063,3 +1063,24 @@ locks and their release on the new run, and `totalRuns` unchanged in meaning.
 - Test gaps it named and left: a failed profile write during a give-up; a
   double tap on the Restart confirm (latched by `restartTransitionRef`); the
   screen unmounting mid-wait.
+
+# Retest leftovers (2027-01-01)
+
+From the emulator retest of build 35 (`qa-evidence/V2-PLAYTEST/retest/REPORT.md`,
+"New, looks wrong" and checks 1, 7 and 9). Built on top of `a93918b`. Same rules
+as before: test first, one commit per item, no emulator, no build, no push.
+
+## R5. TRY AGAIN and CONTINUE stayed "busy" for screen readers
+
+- Cause, from React Native's Android code
+  (`ReactAndroid/.../uimanager/BaseViewManager.java`, `setViewState`): the
+  spoken state (the content description, where "busy" lives) is recomputed
+  only when the new `accessibilityState` names `busy` (or `expanded`). CONTINUE
+  passed `{ disabled, busy: true }` while waiting and `{ disabled }` after, so
+  "busy" stayed. TRY AGAIN sits in the same place in the panel as CONTINUE, so
+  React reuses the same native view and it kept "busy" too.
+- Test (failed first, `busy` was `undefined`): `RunEndPanel` "CONTINUE and TRY
+  AGAIN say not busy, in so many words, once the wait is over".
+- Fix: both buttons always pass `busy` (`true` only while the continue's
+  request is out, `false` otherwise).
+- Not checked with a screen reader or on a device.

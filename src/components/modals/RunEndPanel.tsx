@@ -130,7 +130,10 @@ export function RunEndPanel({
             style={styles.continue}
             accessibilityRole="button"
             accessibilityLabel={`Try again. ${CONTINUE_NO_AD_LINE}`}
-            accessibilityState={{ disabled }}
+            // `busy` is always named: Android keeps a spoken "busy" that a
+            // later state leaves out, and this button reuses CONTINUE's view
+            // (retest leftover R5).
+            accessibilityState={{ disabled, busy: false }}
             testID="run-end-try-again"
           >
             <Text style={styles.continueText}>TRY AGAIN</Text>
@@ -149,7 +152,7 @@ export function RunEndPanel({
                 ? `Continue. ${CONTINUE_LOADING_LINE}`
                 : `Continue. ${CONTINUE_LINE}`
             }
-            accessibilityState={continueOffer.pending ? { disabled, busy: true } : { disabled }}
+            accessibilityState={{ disabled, busy: continueOffer.pending === true }}
             testID="run-end-continue"
           >
             <Text style={styles.continueText}>CONTINUE</Text>
