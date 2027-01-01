@@ -2,7 +2,17 @@ import type { ExpoConfig } from "expo/config";
 
 import testUpdates from "./src/config/testUpdates.json";
 
+/** The three build kinds. Any other name is refused: a misspelt one used to
+ *  make a development config, whose stand-in advertisements grant every
+ *  reward with nothing shown (playtest finding F2, 2027-01-01). Unset is a
+ *  local development build. */
+const APP_ENVS = ["development", "preview", "production"] as const;
 const APP_ENV = process.env.EXPO_PUBLIC_APP_ENV ?? "development";
+if (!(APP_ENVS as readonly string[]).includes(APP_ENV)) {
+  throw new Error(
+    `EXPO_PUBLIC_APP_ENV must be one of ${APP_ENVS.join(", ")} (or unset for development), not ${JSON.stringify(APP_ENV)}.`,
+  );
+}
 const IS_PRODUCTION = APP_ENV === "production";
 /** The builds installed by hand for testing. Only they take updates over the
  *  air; see docs/superpowers/specs/2026-12-23-test-updates-design.md. */
@@ -43,44 +53,42 @@ let iosAppId: string | undefined;
 let rewardedFreezeUnitId: string | null = null;
 let rewardedDefuseUnitId: string | null = null;
 let rewardedContinueUnitId: string | null = null;
+let rewardedUndoUnitId: string | null = null;
+let rewardedStreakRestoreUnitId: string | null = null;
 let interstitialUnitId: string | null = null;
+/** Unit variables a production build was made without: each such
+ *  advertisement is unavailable in that build. */
+const missingUnitIds: string[] = [];
+function productionUnitId(name: string): string | null {
+  const unitId = optionalProductionUnitId(name, process.env[name]);
+  if (unitId === null) missingUnitIds.push(name);
+  return unitId;
+}
 if (IS_PRODUCTION) {
   if (BUILD_PLATFORM !== "ios") {
     androidAppId = requireProductionAppId("ADMOB_ANDROID_APP_ID", process.env.ADMOB_ANDROID_APP_ID);
-    rewardedFreezeUnitId = optionalProductionUnitId(
-      "ADMOB_ANDROID_REWARDED_FREEZE_UNIT_ID",
-      process.env.ADMOB_ANDROID_REWARDED_FREEZE_UNIT_ID,
-    );
-    rewardedDefuseUnitId = optionalProductionUnitId(
-      "ADMOB_ANDROID_REWARDED_DEFUSE_UNIT_ID",
-      process.env.ADMOB_ANDROID_REWARDED_DEFUSE_UNIT_ID,
-    );
-    rewardedContinueUnitId = optionalProductionUnitId(
-      "ADMOB_ANDROID_REWARDED_CONTINUE_UNIT_ID",
-      process.env.ADMOB_ANDROID_REWARDED_CONTINUE_UNIT_ID,
-    );
-    interstitialUnitId = optionalProductionUnitId(
-      "ADMOB_ANDROID_INTERSTITIAL_UNIT_ID",
-      process.env.ADMOB_ANDROID_INTERSTITIAL_UNIT_ID,
-    );
+    rewardedFreezeUnitId = productionUnitId("ADMOB_ANDROID_REWARDED_FREEZE_UNIT_ID");
+    rewardedDefuseUnitId = productionUnitId("ADMOB_ANDROID_REWARDED_DEFUSE_UNIT_ID");
+    rewardedContinueUnitId = productionUnitId("ADMOB_ANDROID_REWARDED_CONTINUE_UNIT_ID");
+    rewardedUndoUnitId = productionUnitId("ADMOB_ANDROID_REWARDED_UNDO_UNIT_ID");
+    rewardedStreakRestoreUnitId = productionUnitId("ADMOB_ANDROID_REWARDED_STREAK_RESTORE_UNIT_ID");
+    interstitialUnitId = productionUnitId("ADMOB_ANDROID_INTERSTITIAL_UNIT_ID");
   }
   if (BUILD_PLATFORM !== "android") {
     iosAppId = requireProductionAppId("ADMOB_IOS_APP_ID", process.env.ADMOB_IOS_APP_ID);
-    rewardedFreezeUnitId = optionalProductionUnitId(
-      "ADMOB_IOS_REWARDED_FREEZE_UNIT_ID",
-      process.env.ADMOB_IOS_REWARDED_FREEZE_UNIT_ID,
-    );
-    rewardedDefuseUnitId = optionalProductionUnitId(
-      "ADMOB_IOS_REWARDED_DEFUSE_UNIT_ID",
-      process.env.ADMOB_IOS_REWARDED_DEFUSE_UNIT_ID,
-    );
-    rewardedContinueUnitId = optionalProductionUnitId(
-      "ADMOB_IOS_REWARDED_CONTINUE_UNIT_ID",
-      process.env.ADMOB_IOS_REWARDED_CONTINUE_UNIT_ID,
-    );
-    interstitialUnitId = optionalProductionUnitId(
-      "ADMOB_IOS_INTERSTITIAL_UNIT_ID",
-      process.env.ADMOB_IOS_INTERSTITIAL_UNIT_ID,
+    rewardedFreezeUnitId = productionUnitId("ADMOB_IOS_REWARDED_FREEZE_UNIT_ID");
+    rewardedDefuseUnitId = productionUnitId("ADMOB_IOS_REWARDED_DEFUSE_UNIT_ID");
+    rewardedContinueUnitId = productionUnitId("ADMOB_IOS_REWARDED_CONTINUE_UNIT_ID");
+    rewardedUndoUnitId = productionUnitId("ADMOB_IOS_REWARDED_UNDO_UNIT_ID");
+    rewardedStreakRestoreUnitId = productionUnitId("ADMOB_IOS_REWARDED_STREAK_RESTORE_UNIT_ID");
+    interstitialUnitId = productionUnitId("ADMOB_IOS_INTERSTITIAL_UNIT_ID");
+  }
+  // Each stays optional (a missing one is unavailable, never a test unit), but
+  // the build says which are missing (playtest finding F3, 2027-01-01). To
+  // stderr, so tools that read the config from stdout are not disturbed.
+  if (missingUnitIds.length > 0) {
+    console.warn(
+      `Production ${BUILD_PLATFORM ?? "multi-platform"} config has no AdMob unit for: ${missingUnitIds.join(", ")}. Those advertisements will be unavailable in this build.`,
     );
   }
 } else {
@@ -222,6 +230,8 @@ const config: ExpoConfig = {
       rewarded_freeze: rewardedFreezeUnitId,
       rewarded_defuse: rewardedDefuseUnitId,
       rewarded_continue: rewardedContinueUnitId,
+      rewarded_undo: rewardedUndoUnitId,
+      rewarded_streak_restore: rewardedStreakRestoreUnitId,
     },
     // The advertisement between runs (stage 4a). Test builds use Google's
     // sample unit instead (src/services/ads/defaultAdService.ts).

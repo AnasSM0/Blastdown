@@ -14,6 +14,10 @@ const ENV_NAMES = [
   "ADMOB_ANDROID_INTERSTITIAL_UNIT_ID",
   "ADMOB_IOS_REWARDED_CONTINUE_UNIT_ID",
   "ADMOB_IOS_INTERSTITIAL_UNIT_ID",
+  "ADMOB_ANDROID_REWARDED_UNDO_UNIT_ID",
+  "ADMOB_ANDROID_REWARDED_STREAK_RESTORE_UNIT_ID",
+  "ADMOB_IOS_REWARDED_UNDO_UNIT_ID",
+  "ADMOB_IOS_REWARDED_STREAK_RESTORE_UNIT_ID",
 ] as const;
 
 const ANDROID_APP_ID = "ca-app-pub-1111111111111111~2222222222";
@@ -22,6 +26,8 @@ const FREEZE_UNIT_ID = "ca-app-pub-1111111111111111/5555555555";
 const DEFUSE_UNIT_ID = "ca-app-pub-1111111111111111/6666666666";
 const CONTINUE_UNIT_ID = "ca-app-pub-1111111111111111/7777777777";
 const INTERSTITIAL_UNIT_ID = "ca-app-pub-1111111111111111/8888888888";
+const UNDO_UNIT_ID = "ca-app-pub-1111111111111111/9999999999";
+const STREAK_UNIT_ID = "ca-app-pub-1111111111111111/1212121212";
 
 function loadConfig(environment: Partial<Record<(typeof ENV_NAMES)[number], string>>): ExpoConfig {
   for (const name of ENV_NAMES) delete process.env[name];
@@ -65,8 +71,35 @@ const REMINDER_LIBRARY_EXTRAS = [
   "me.everything.badger.permission.BADGE_COUNT_WRITE",
 ];
 
-describe("platform-scoped production AdMob config", () => {
+// Playtest finding F2 (2027-01-01): a misspelt environment name used to
+// build a development config, whose stand-in advertisements grant every reward.
+describe("the environment name", () => {
   afterEach(() => {
+    for (const name of ENV_NAMES) delete process.env[name];
+    jest.resetModules();
+  });
+
+  it.each(["", "prod", "Production", "production ", "staging", "dev"])("%p is refused", (name) => {
+    expect(() => loadConfig({ EXPO_PUBLIC_APP_ENV: name })).toThrow(/EXPO_PUBLIC_APP_ENV/);
+  });
+
+  it.each(["development", "preview"])("%p is accepted", (name) => {
+    expect(loadConfig({ EXPO_PUBLIC_APP_ENV: name }).extra?.appEnv).toBe(name);
+  });
+
+  it("unset means development", () => {
+    expect(loadConfig({}).extra?.appEnv).toBe("development");
+  });
+});
+
+describe("platform-scoped production AdMob config", () => {
+  let warn: jest.SpyInstance;
+  beforeEach(() => {
+    // A production config names its missing units on stderr (F3).
+    warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    warn.mockRestore();
     for (const name of ENV_NAMES) delete process.env[name];
     jest.resetModules();
   });
@@ -85,6 +118,8 @@ describe("platform-scoped production AdMob config", () => {
       rewarded_freeze: FREEZE_UNIT_ID,
       rewarded_defuse: DEFUSE_UNIT_ID,
       rewarded_continue: null,
+      rewarded_undo: null,
+      rewarded_streak_restore: null,
     });
     expect(config.android?.blockedPermissions).toEqual(
       expect.arrayContaining([
@@ -172,6 +207,8 @@ describe("platform-scoped production AdMob config", () => {
       rewarded_freeze: null,
       rewarded_defuse: null,
       rewarded_continue: null,
+      rewarded_undo: null,
+      rewarded_streak_restore: null,
     });
     expect(config.extra?.adMobInterstitialUnitId).toBeNull();
   });
@@ -188,6 +225,8 @@ describe("platform-scoped production AdMob config", () => {
       rewarded_freeze: null,
       rewarded_defuse: null,
       rewarded_continue: CONTINUE_UNIT_ID,
+      rewarded_undo: null,
+      rewarded_streak_restore: null,
     });
     expect(android.extra?.adMobInterstitialUnitId).toBe(INTERSTITIAL_UNIT_ID);
 
@@ -202,6 +241,8 @@ describe("platform-scoped production AdMob config", () => {
       rewarded_freeze: null,
       rewarded_defuse: null,
       rewarded_continue: CONTINUE_UNIT_ID,
+      rewarded_undo: null,
+      rewarded_streak_restore: null,
     });
     expect(ios.extra?.adMobInterstitialUnitId).toBe(INTERSTITIAL_UNIT_ID);
   });
@@ -233,6 +274,81 @@ describe("platform-scoped production AdMob config", () => {
         ADMOB_IOS_INTERSTITIAL_UNIT_ID: "ca-app-pub-3940256099942544/4411468910",
       }),
     ).toThrow("ADMOB_IOS_INTERSTITIAL_UNIT_ID");
+  });
+
+  // Playtest finding F3 (2027-01-01): paid Undo and the streak restore had no
+  // unit a production build could read.
+  it("reads the Undo and streak restore units when they are set", () => {
+    const android = loadConfig({
+      EXPO_PUBLIC_APP_ENV: "production",
+      BLASTDOWN_BUILD_PLATFORM: "android",
+      ADMOB_ANDROID_APP_ID: ANDROID_APP_ID,
+      ADMOB_ANDROID_REWARDED_UNDO_UNIT_ID: UNDO_UNIT_ID,
+      ADMOB_ANDROID_REWARDED_STREAK_RESTORE_UNIT_ID: STREAK_UNIT_ID,
+    });
+    expect(android.extra?.adMobRewardedUnitIds).toMatchObject({
+      rewarded_undo: UNDO_UNIT_ID,
+      rewarded_streak_restore: STREAK_UNIT_ID,
+    });
+
+    const ios = loadConfig({
+      EXPO_PUBLIC_APP_ENV: "production",
+      BLASTDOWN_BUILD_PLATFORM: "ios",
+      ADMOB_IOS_APP_ID: IOS_APP_ID,
+      ADMOB_IOS_REWARDED_UNDO_UNIT_ID: UNDO_UNIT_ID,
+      ADMOB_IOS_REWARDED_STREAK_RESTORE_UNIT_ID: STREAK_UNIT_ID,
+    });
+    expect(ios.extra?.adMobRewardedUnitIds).toMatchObject({
+      rewarded_undo: UNDO_UNIT_ID,
+      rewarded_streak_restore: STREAK_UNIT_ID,
+    });
+
+    expect(() =>
+      loadConfig({
+        EXPO_PUBLIC_APP_ENV: "production",
+        BLASTDOWN_BUILD_PLATFORM: "android",
+        ADMOB_ANDROID_APP_ID: ANDROID_APP_ID,
+        ADMOB_ANDROID_REWARDED_UNDO_UNIT_ID: "ca-app-pub-3940256099942544/5224354917",
+      }),
+    ).toThrow("ADMOB_ANDROID_REWARDED_UNDO_UNIT_ID");
+  });
+
+  it("warns once, naming every advertisement without a production unit", () => {
+    loadConfig({
+      EXPO_PUBLIC_APP_ENV: "production",
+      BLASTDOWN_BUILD_PLATFORM: "android",
+      ADMOB_ANDROID_APP_ID: ANDROID_APP_ID,
+      ADMOB_ANDROID_REWARDED_FREEZE_UNIT_ID: FREEZE_UNIT_ID,
+      ADMOB_ANDROID_REWARDED_CONTINUE_UNIT_ID: CONTINUE_UNIT_ID,
+    });
+    expect(warn).toHaveBeenCalledTimes(1);
+    const message = String(warn.mock.calls[0][0]);
+    for (const missing of [
+      "ADMOB_ANDROID_REWARDED_DEFUSE_UNIT_ID",
+      "ADMOB_ANDROID_REWARDED_UNDO_UNIT_ID",
+      "ADMOB_ANDROID_REWARDED_STREAK_RESTORE_UNIT_ID",
+      "ADMOB_ANDROID_INTERSTITIAL_UNIT_ID",
+    ]) {
+      expect(message).toContain(missing);
+    }
+    expect(message).not.toContain("FREEZE");
+    expect(message).not.toContain("CONTINUE");
+
+    warn.mockClear();
+    loadConfig({
+      EXPO_PUBLIC_APP_ENV: "production",
+      BLASTDOWN_BUILD_PLATFORM: "android",
+      ADMOB_ANDROID_APP_ID: ANDROID_APP_ID,
+      ADMOB_ANDROID_REWARDED_FREEZE_UNIT_ID: FREEZE_UNIT_ID,
+      ADMOB_ANDROID_REWARDED_DEFUSE_UNIT_ID: DEFUSE_UNIT_ID,
+      ADMOB_ANDROID_REWARDED_CONTINUE_UNIT_ID: CONTINUE_UNIT_ID,
+      ADMOB_ANDROID_REWARDED_UNDO_UNIT_ID: UNDO_UNIT_ID,
+      ADMOB_ANDROID_REWARDED_STREAK_RESTORE_UNIT_ID: STREAK_UNIT_ID,
+      ADMOB_ANDROID_INTERSTITIAL_UNIT_ID: INTERSTITIAL_UNIT_ID,
+    });
+    expect(warn).not.toHaveBeenCalled();
+    loadConfig({ EXPO_PUBLIC_APP_ENV: "preview" });
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it("a test build carries no production unit", () => {

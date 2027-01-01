@@ -80,17 +80,31 @@ Configure these Android values in the EAS `production` environment with
 server credentials; EAS must be able to resolve them while evaluating the
 dynamic app config locally.
 
-| Variable                                  | Requirement                            | Missing behavior                                         |
-| ----------------------------------------- | -------------------------------------- | -------------------------------------------------------- |
-| `ADMOB_ANDROID_APP_ID`                    | Mandatory for Android production build | Config fails before upload; Google test IDs are rejected |
-| `ADMOB_ANDROID_REWARDED_FREEZE_UNIT_ID`   | Required to serve Freeze ads           | Freeze ad request returns `unavailable`; no reward       |
-| `ADMOB_ANDROID_REWARDED_DEFUSE_UNIT_ID`   | Required to serve Defuse ads           | Defuse ad request returns `unavailable`; no reward       |
-| `ADMOB_ANDROID_REWARDED_CONTINUE_UNIT_ID` | Required to serve Continue ads         | CONTINUE shows "no ad"; the run ends as before           |
-| `ADMOB_ANDROID_INTERSTITIAL_UNIT_ID`      | Required to serve ads between runs     | No advertisement between runs; play goes on              |
+| Variable                                        | Requirement                            | Missing behavior                                           |
+| ----------------------------------------------- | -------------------------------------- | ---------------------------------------------------------- |
+| `ADMOB_ANDROID_APP_ID`                          | Mandatory for Android production build | Config fails before upload; Google test IDs are rejected   |
+| `ADMOB_ANDROID_REWARDED_FREEZE_UNIT_ID`         | Required to serve Freeze ads           | Freeze ad request returns `unavailable`; no reward         |
+| `ADMOB_ANDROID_REWARDED_DEFUSE_UNIT_ID`         | Required to serve Defuse ads           | Defuse ad request returns `unavailable`; no reward         |
+| `ADMOB_ANDROID_REWARDED_CONTINUE_UNIT_ID`       | Required to serve Continue ads         | CONTINUE shows "no ad"; the run ends as before             |
+| `ADMOB_ANDROID_REWARDED_UNDO_UNIT_ID`           | Required to serve paid Undo ads        | The paid Undo returns `unavailable`; the free one works    |
+| `ADMOB_ANDROID_REWARDED_STREAK_RESTORE_UNIT_ID` | Required to serve streak restore ads   | The restore returns `unavailable`; the streak stays broken |
+| `ADMOB_ANDROID_INTERSTITIAL_UNIT_ID`            | Required to serve ads between runs     | No advertisement between runs; play goes on                |
+
+Every unit is optional for the build itself, but a production config names
+every missing unit in one warning on stderr when it is evaluated (playtest
+finding F3, 2027-01-01). The code reads all six; the units themselves still
+have to be created in AdMob and set in the EAS `production` environment.
+
+`EXPO_PUBLIC_APP_ENV` must be `development`, `preview` or `production` (unset
+means `development`); any other value stops the config (playtest finding F2).
+A release bundle for Android or iOS that is neither `production` nor `preview`
+gets no advertisements at all; the stand-in service that grants every reward is
+used only in development bundles (`__DEV__`) and on other platforms (tests).
 
 Future iOS production uses the equivalent `ADMOB_IOS_APP_ID`,
 `ADMOB_IOS_REWARDED_FREEZE_UNIT_ID`, `ADMOB_IOS_REWARDED_DEFUSE_UNIT_ID`,
-`ADMOB_IOS_REWARDED_CONTINUE_UNIT_ID` and `ADMOB_IOS_INTERSTITIAL_UNIT_ID`.
+`ADMOB_IOS_REWARDED_CONTINUE_UNIT_ID`, `ADMOB_IOS_REWARDED_UNDO_UNIT_ID`,
+`ADMOB_IOS_REWARDED_STREAK_RESTORE_UNIT_ID` and `ADMOB_IOS_INTERSTITIAL_UNIT_ID`.
 Android generation does not read or require those iOS values. Production never
 falls back to Google's sample App IDs or unit IDs.
 

@@ -13,9 +13,8 @@ const PLACEMENTS: readonly RewardedPlacement[] = [
   "rewarded_continue",
 ];
 
-/** The production units from `app.config.ts` `extra`. No production unit is
- *  configured for Undo or the streak restore yet, so a production build
- *  reports those as unavailable (the free undo still works). */
+/** The production units from `app.config.ts` `extra`. A placement whose unit
+ *  was not set for the build is unavailable (the free undo still works). */
 function readUnitIds(extra: Record<string, unknown>): AdUnitIds {
   const value = extra.adMobRewardedUnitIds;
   const candidate =
@@ -73,8 +72,11 @@ function createGoogleService(unitIds: AdUnitIds): AdService {
 
 /** Production uses the real native adapter with the configured units; test
  * builds (`preview`) use it with Google's sample units, so they show real
- * sample advertisements and Google's consent form. Development and tests keep
- * their deterministic mock; unsupported production platforms fail closed. */
+ * sample advertisements and Google's consent form. The deterministic mock,
+ * which grants every reward, is kept for development bundles (`__DEV__`) and
+ * other platforms (tests, tools). A release bundle for Android or iOS with any
+ * other environment name, or none, gets no advertisements at all (playtest
+ * finding F2); unsupported production platforms fail closed. */
 export function createDefaultAdService(): AdService {
   const extra = (Constants.expoConfig?.extra ?? {}) as Record<string, unknown>;
   const nativePlatform = Platform.OS === "android" || Platform.OS === "ios";
@@ -85,5 +87,8 @@ export function createDefaultAdService(): AdService {
   if (extra.appEnv === "preview" && nativePlatform) {
     return createGoogleService(sampleUnitIds());
   }
-  return createMockAdService();
+  if (__DEV__ || !nativePlatform) {
+    return createMockAdService();
+  }
+  return createUnavailableAdService();
 }

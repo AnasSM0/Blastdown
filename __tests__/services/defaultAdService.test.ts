@@ -138,6 +138,49 @@ describe("default ad service", () => {
     await expect(service.showRewarded("rewarded_freeze")).resolves.toBe("earned");
   });
 
+  // Playtest finding F2 (2027-01-01): a release bundle whose environment name
+  // is anything but production or preview must never get the stand-in service,
+  // which answers "earned" with nothing shown.
+  describe("a release bundle", () => {
+    const globals = globalThis as { __DEV__?: boolean };
+    let wasDev: boolean | undefined;
+    beforeEach(() => {
+      wasDev = globals.__DEV__;
+      globals.__DEV__ = false;
+    });
+    afterEach(() => {
+      globals.__DEV__ = wasDev;
+    });
+
+    it.each([undefined, "", "development", "prod", "Production", "production ", "staging"])(
+      "with the environment name %p shows nothing and grants nothing",
+      async (appEnv) => {
+        mockExtra.current = appEnv === undefined ? {} : { appEnv };
+        const service = createDefaultAdService();
+
+        expect(mockCreateGoogleMobileAdsService).not.toHaveBeenCalled();
+        for (const placement of [
+          "rewarded_freeze",
+          "rewarded_defuse",
+          "rewarded_undo",
+          "rewarded_streak_restore",
+          "rewarded_continue",
+        ] as const) {
+          await expect(service.showRewarded(placement)).resolves.toBe("unavailable");
+        }
+        await expect(service.showInterstitial()).resolves.toBe("unavailable");
+      },
+    );
+
+    it("still uses Google for production and preview", () => {
+      mockExtra.current = { appEnv: "production" };
+      createDefaultAdService();
+      mockExtra.current = { appEnv: "preview" };
+      createDefaultAdService();
+      expect(mockCreateGoogleMobileAdsService).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it("a production build on another platform shows no advertisement", async () => {
     mockExtra.current = { appEnv: "production" };
     mockPlatform.OS = "web";

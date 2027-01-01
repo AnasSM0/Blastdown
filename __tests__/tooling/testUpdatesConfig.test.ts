@@ -55,7 +55,8 @@ describe("updates over the air", () => {
     ["production", PRODUCTION],
     ["development", { EXPO_PUBLIC_APP_ENV: "development" }],
     ["unset", {}],
-    ["unknown", { EXPO_PUBLIC_APP_ENV: "staging" }],
+    // An unknown name is refused outright since playtest finding F2
+    // (adMobProductionConfig.test.ts), so it has no config to check here.
   ])("the %s environment has updates off and names no server or channel", (_name, environment) => {
     const config = loadConfig(environment);
     expect(config.updates).toEqual({ enabled: false });

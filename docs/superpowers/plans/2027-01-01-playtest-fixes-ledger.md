@@ -51,3 +51,61 @@ belonged to another tester), and no build or over-the-air push was made.
   which is what they read before. (2) The repair is in the loader, not the
   guard, so `isValidGameState` stays strict for every other caller.
 - **Side effects on out-of-scope notes.** None.
+
+## F2. A wrong environment name shipped free rewards
+
+- **Cause.** `app.config.ts` turned a missing `EXPO_PUBLIC_APP_ENV` into
+  `development` and accepted any other value; `createDefaultAdService` gave
+  every name except `production` and `preview` the stand-in service, which
+  answers `earned` with nothing shown.
+- **Tests.** `adMobProductionConfig.test.ts` "the environment name": `""`,
+  `prod`, `Production`, `production ` (trailing space), `staging`, `dev` are
+  refused; `development`, `preview` and unset are accepted.
+  `defaultAdService.test.ts` "a release bundle": with `__DEV__` false on
+  Android, an empty `extra`, `""`, `development`, `prod`, `Production`,
+  `production ` and `staging` all answer `unavailable` for all five rewards and
+  the advertisement between runs, and Google is not started. 18 tests failed on
+  the unfixed code (F2 and F3 together).
+- **Fix.** `app.config.ts` throws on any value other than the three (unset is
+  still `development`). `createDefaultAdService`: production and preview as
+  before; then the stand-in only when `__DEV__` is true or the platform is not
+  Android/iOS; otherwise the unavailable service.
+- **Existing test changed.** `testUpdatesConfig.test.ts` listed `staging` as an
+  environment with updates off; a `staging` config now cannot be made at all, so
+  that row was removed (the refusal is tested in `adMobProductionConfig`).
+- **Rulings.** (1) An empty `EXPO_PUBLIC_APP_ENV=""` is refused, not read as
+  unset. If wrong: a build environment that exports the variable empty stops at
+  config instead of building a development app; the fix is to unset it.
+  (2) A production bundle on a platform other than Android/iOS keeps the
+  unavailable service (stricter than "mock when not native"), as before.
+  (3) A development _release_ bundle on a phone (`__DEV__` false, env
+  `development`) now shows no advertisements and grants nothing; nothing in
+  the project makes one today (the local test build script uses `preview`).
+- **Not verified.** A real release bundle was not built; `__DEV__` is set to
+  false in the test instead.
+
+## F3. Paid Undo and streak restore had no production unit
+
+- **Cause.** `app.config.ts` never read a unit for `rewarded_undo` or
+  `rewarded_streak_restore`, so `extra.adMobRewardedUnitIds` never held one and
+  both were always `unavailable` in production.
+- **Tests.** `adMobProductionConfig.test.ts`: "reads the Undo and streak
+  restore units when they are set" (Android and iOS names; a Google sample unit
+  is refused) and "warns once, naming every advertisement without a production
+  unit" (one `console.warn` naming exactly the missing variables, none when all
+  six are set, none for a test build). Both failed before the fix.
+- **Fix.** `ADMOB_{ANDROID,IOS}_REWARDED_UNDO_UNIT_ID` and
+  `ADMOB_{ANDROID,IOS}_REWARDED_STREAK_RESTORE_UNIT_ID` are read like the
+  continue's, stay optional, and go into `extra`. `readUnitIds` in
+  `defaultAdService.ts` already read every placement from `extra`, so only its
+  comment changed. A production config prints one warning on stderr
+  (`console.warn`, so tools reading the config from stdout are not disturbed)
+  listing every missing unit variable, the advertisement between runs included.
+  `docs/MONETIZATION.md`, the checklist row and `.env.example` updated; the row
+  stays OPEN because the owner still has to create the units.
+- **Rulings.** A warning, not a failure, as the task asked (the report
+  suggested failing the build). If wrong: a production build without the new
+  units still ships, with those two advertisements unavailable, as today.
+- **Pre-existing, not changed.** With `BLASTDOWN_BUILD_PLATFORM` unset, the
+  production branch reads the Android units and then overwrites them with the
+  iOS ones. Builds set the platform, so this does not reach a build; noted only.
