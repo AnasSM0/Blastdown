@@ -1181,8 +1181,9 @@ ended. Had the information merely been slow (between 2 and 15 s), the load
 would have gone ahead when it arrived, and a request would show in the log
 at 12:02. So one of the three steps in point 4 failed; the log the tester kept
 (`.local/tmp/rt`) has no Google lines, so which one is not established. The
-profile had been cleared offline and the network turned back on shortly
-before; that may be why. Inferred, not proven.
+profile was cleared with the network off; the tester's script turned it back
+on and waited for it a few minutes before run 1 ended, so the network is not
+an obvious cause. Inferred, not proven.
 
 - Fault that can be fixed without asking for consent earlier: no retry
   between the failed attempt and the leave at which the advertisement is due.
