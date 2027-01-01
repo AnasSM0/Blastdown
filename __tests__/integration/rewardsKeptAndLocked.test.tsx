@@ -449,7 +449,7 @@ describe("R2: leaving while CONTINUE waits for its advertisement", () => {
     return { manual, app };
   }
 
-  it("PLAY AGAIN gives the request up and starts the next run, which takes a move", async () => {
+  it("PLAY AGAIN gives the request up and starts the next run, whose Pause opens at once", async () => {
     const { manual, app } = await waitingForContinue();
     expect(app.view.getByTestId("run-end-play-again").props.accessibilityState.disabled).toBe(
       false,
@@ -502,6 +502,36 @@ describe("R2: leaving while CONTINUE waits for its advertisement", () => {
     });
     await fireEvent.press(app.view.getByTestId("run-end-results"));
     expect(mockReplace).toHaveBeenCalledWith("/results");
+    await app.view.unmount();
+  });
+});
+
+// Review of the retest leftovers, minor 2: after PLAY AGAIN gave CONTINUE's
+// request up, CONTINUE must not start a new one while the panel is leaving,
+// or it would hold the next run for the tap's wait. The panel's one-way latch
+// already prevents it; this pins that.
+describe("R2 review: CONTINUE while the panel is leaving", () => {
+  it("is ignored once PLAY AGAIN has given its request up", async () => {
+    const manual = manualAds();
+    const ads: AdService = { ...manual.ads, requestConsent: () => new Promise(() => {}) };
+    const app = await mountApp({ ads });
+    await act(async () => {
+      app.p().session.startNewRun();
+    });
+    await act(async () => {
+      app.p().session.controller.hydrate(endedRunWithFuses());
+    });
+    await app.show(<GameScreen />);
+    await fireEvent.press(await app.view.findByTestId("run-end-continue", {}, { timeout: 3000 }));
+    await act(async () => {});
+    await fireEvent.press(app.view.getByTestId("run-end-play-again"));
+    await act(async () => {});
+    // Leaving waits here (the consent information has not come).
+    expect(app.view.getByTestId("run-end-panel")).toBeTruthy();
+
+    await fireEvent.press(app.view.getByTestId("run-end-continue"));
+    await act(async () => {});
+    expect(manual.shows).toHaveLength(1);
     await app.view.unmount();
   });
 });

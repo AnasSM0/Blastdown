@@ -280,10 +280,9 @@ describe("useRewardedAction", () => {
       const afterShow = () => {
         silenced = false;
       };
-      const { result } = await renderHook(
-        () => useRewardedAction({ beforeShow, afterShow }),
-        { wrapper: wrapperFor(service) },
-      );
+      const { result } = await renderHook(() => useRewardedAction({ beforeShow, afterShow }), {
+        wrapper: wrapperFor(service),
+      });
       await act(async () => {
         void result.current.run("rewarded_continue", { apply: () => true });
       });

@@ -1276,3 +1276,18 @@ Critical.
   during the save, what the save step silenced is restored after it". Fix: a
   request given up during the save restores the sound once more when the save
   ends, and asks for nothing.
+- Minor 2, not a fault as it stands: CONTINUE tapped again while PLAY AGAIN
+  is still leaving would take the gate again. The panel's one-way latch
+  (`chosenRef`) already ignores CONTINUE once an exit has been chosen, and
+  "see results" leaves the screen. Pinned by a test that passed before too:
+  `rewardsKeptAndLocked` "is ignored once PLAY AGAIN has given its request up".
+- Minor 3, recorded, left: on a profile that needs the consent form, the form
+  raised by CONTINUE's own tap can appear after "see results" has given the
+  request up, over the results screen. Nothing is shown or granted wrongly,
+  and the player has just left a finished run, the approved moment for the
+  form. With PLAY AGAIN the leave joins the same form over the ended board.
+- Minor 4, fixed: the R2 test name said the next run "takes a move"; it
+  checks that Pause opens at once. Renamed.
+- Minor 5, recorded: after a continue, the Freeze, Defuse, Undo and
+  between-runs preloads fire once more (their keys go null at the run's end
+  and come back); each joins the load already there or loaded. No loop.
