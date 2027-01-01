@@ -870,3 +870,37 @@ Expo's own prebuild and Gradle run; signing with the upload key at Expo; Play
 accepting version code 36 over 8; what Expo's `preview` environment holds; the
 first over-the-air push to `closed` and a phone taking it. Nothing in this
 section was independently reviewed.
+
+# Owner decisions of 2027-01-01
+
+The owner answered the open pace questions (chosen labels, verbatim): "Only
+watched ads count (Recommended)", "Count restarted runs (Recommended)", and
+for the late Daily by time zone (F7) "Leave for now (Recommended)". F7 stays
+as it is.
+
+## P1. Only watched advertisements count
+
+What the owner was shown: only a reward advertisement watched to the end starts
+the two-minute wait; one closed early changes nothing, so the advertisement
+between runs still shows when due.
+
+- Cause: `useRewardedAction` stamped `lastFullScreenAdAt` on an `earned` or a
+  `closed` result (stage 4a-1 Task 6 ruling).
+- Test first (`__tests__/components/useRewardedAction.test.tsx`, "the pace of
+  advertisements between runs"): "a reward advertisement closed before its
+  reward leaves the gap alone" failed (gap stamped), and "a reward earned
+  before the show then failed still starts the gap" failed (gap left at 0).
+- Fix: the gap is stamped when the reward was earned: an `earned` result, or
+  the earned event seen during the show (the third review's case of an earned
+  reward whose show then ends in error). Applies to every reward placement,
+  the streak restore included.
+- The advertisement between runs keeps device item D4: counted when it opens,
+  the gap moved to its close.
+- Docs: the stage 4a design spec (section 2) and `docs/MONETIZATION.md`;
+  comments in `src/config/ads.ts` and `src/domain/adPace.ts`.
+  `docs/DECISIONS.md` still records the 2026-12-27 reading ("a reward
+  advertisement also starts the two minutes"); it is not mine to change, so
+  the planner may want to add the owner's answer there.
+- Ruling: an earned reward whose advertisement then reports an error counts as
+  watched. Cost if wrong: an advertisement between runs is skipped for two
+  minutes after such a reward.

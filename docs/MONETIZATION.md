@@ -31,8 +31,9 @@ finished run. The pace ("Standard", `src/config/ads.ts`, kept in the profile by
   continued run counts once.
 - The first is due after the second finished run, then after every second
   finished run.
-- None within two minutes of the previous full-screen advertisement; a shown
-  reward advertisement (earned or closed) counts.
+- None within two minutes of the previous full-screen advertisement; a reward
+  advertisement counts only when it was watched to the end (its reward
+  earned). One closed early changes nothing (owner, 2027-01-01).
 - Shown only when the player leaves a finished run: PLAY AGAIN on the run-end
   panel, PLAY AGAIN or HOME on the results screen. Not when the results open,
   not from the pause menu, not from Home.

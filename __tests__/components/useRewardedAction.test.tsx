@@ -183,21 +183,54 @@ describe("useRewardedAction", () => {
       };
     }
 
-    it.each(["earned", "closed"] as const)(
-      "a shown reward advertisement starts the two-minute gap (%s)",
-      async (outcome) => {
-        const service = createMockAdService({ rewarded: { rewarded_freeze: outcome } });
-        const { result } = await renderHook(
-          () => ({ reward: useRewardedAction(), profile: useProfile() }),
-          { wrapper: withProfile(service) },
-        );
-        await act(async () => {
-          await result.current.reward.run("rewarded_freeze", jest.fn());
-        });
+    it("a reward advertisement watched to the end starts the two-minute gap", async () => {
+      const service = createMockAdService({ rewarded: { rewarded_freeze: "earned" } });
+      const { result } = await renderHook(
+        () => ({ reward: useRewardedAction(), profile: useProfile() }),
+        { wrapper: withProfile(service) },
+      );
+      await act(async () => {
+        await result.current.reward.run("rewarded_freeze", jest.fn());
+      });
 
-        expect(result.current.profile.profile.lastFullScreenAdAt).toBe(LATER);
-      },
-    );
+      expect(result.current.profile.profile.lastFullScreenAdAt).toBe(LATER);
+    });
+
+    // Owner decision of 2027-01-01, "Only watched ads count": one closed
+    // early changes nothing, so the advertisement between runs still shows
+    // when due.
+    it("a reward advertisement closed before its reward leaves the gap alone", async () => {
+      const service = createMockAdService({ rewarded: { rewarded_freeze: "closed" } });
+      const { result } = await renderHook(
+        () => ({ reward: useRewardedAction(), profile: useProfile() }),
+        { wrapper: withProfile(service) },
+      );
+      await act(async () => {
+        await result.current.reward.run("rewarded_freeze", jest.fn());
+      });
+
+      expect(result.current.profile.profile.lastFullScreenAdAt).toBe(0);
+    });
+
+    it("a reward earned before the show then failed still starts the gap", async () => {
+      const base = createMockAdService();
+      const service: AdService = {
+        ...base,
+        async showRewarded(_placement, options) {
+          options?.onEarned?.();
+          return "error";
+        },
+      };
+      const { result } = await renderHook(
+        () => ({ reward: useRewardedAction(), profile: useProfile() }),
+        { wrapper: withProfile(service) },
+      );
+      await act(async () => {
+        await result.current.reward.run("rewarded_freeze", jest.fn());
+      });
+
+      expect(result.current.profile.profile.lastFullScreenAdAt).toBe(LATER);
+    });
 
     it.each(["unavailable", "error"] as const)(
       "a reward advertisement that was not shown leaves the gap alone (%s)",

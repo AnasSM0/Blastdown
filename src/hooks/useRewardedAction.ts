@@ -126,9 +126,12 @@ export function useRewardedAction(options: RewardedActionOptions = {}): Rewarded
           onEarned: applyOnce,
           stillWanted: handlers.stillWanted,
         });
-        // A reward advertisement that was on screen counts as a full-screen
-        // advertisement for the pace of those between runs (stage 4a).
-        if ((result === "earned" || result === "closed") && updateProfile) {
+        // Only a reward advertisement watched to the end (its reward earned)
+        // starts the two-minute gap before the advertisement between runs;
+        // one closed early changes nothing (owner decision of 2027-01-01,
+        // "Only watched ads count"). An earned reward whose show then ended
+        // in error was still watched.
+        if ((result === "earned" || tried) && updateProfile) {
           const shownAt = Date.now();
           void updateProfile((current) => ({ ...current, ...afterRewardedAd(current, shownAt) }));
         }

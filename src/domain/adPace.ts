@@ -11,7 +11,8 @@ export type AdPace = {
   finishedRuns: number;
   /** The finished-run count at which the next advertisement between runs is due. */
   nextAdAtRun: number;
-  /** When the last full-screen advertisement (between runs or rewarded) was shown; 0 for never. */
+  /** When the last full-screen advertisement that counts for the gap was shown:
+   *  one between runs, or a reward advertisement watched to the end. 0 for never. */
   lastFullScreenAdAt: number;
 };
 
@@ -45,6 +46,8 @@ export function afterBetweenRunsAd(pace: AdPace, now: number): AdPace {
   };
 }
 
+/** A full-screen advertisement that counts for the gap has just closed: a
+ *  reward advertisement watched to the end, or one between runs. */
 export function afterRewardedAd(pace: AdPace, now: number): AdPace {
   return { ...pace, lastFullScreenAdAt: now };
 }

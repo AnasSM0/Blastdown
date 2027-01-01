@@ -130,7 +130,10 @@ between runs feels like, and only they exercise the consent form.
   the settings file): none after a player's very first finished run; then
   after the second, fourth, sixth finished run and so on; and never within two
   minutes of the previous full-screen advertisement. A reward advertisement,
-  the continue included, counts as that previous advertisement.
+  the continue included, counts as that previous advertisement only when it
+  was watched to the end and its reward earned; one closed early changes
+  nothing, so the advertisement between runs still shows when due (owner,
+  2027-01-01: "Only watched ads count").
 - A finished run is one that ended because no piece fitted. A continued run
   counts once. The count and the time of the last advertisement are kept on
   the device in their own saved fields, so restarting the game does not reset
