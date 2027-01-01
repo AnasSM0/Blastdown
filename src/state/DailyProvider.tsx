@@ -214,8 +214,12 @@ export function DailyProvider({
       if (notedTryRef.current === run.date) notedTryRef.current = null;
       if (mountedRef.current) setOpenTry((open) => (open === run.date ? null : open));
       // Already recorded: saved, unless the write that held it failed, in
-      // which case the whole record is written again.
-      if (current.results[run.date]) return unsavedRef.current ? commit(current) : true;
+      // which case the whole record is written again. A write still on its way
+      // is waited for first, so it is never taken as saved before it is.
+      if (current.results[run.date]) {
+        await writeChainRef.current;
+        return unsavedRef.current ? commit(recordRef.current ?? current) : true;
+      }
       // The try's own version decides its stars, never the date it ends on.
       const version = dailyVersionById(run.versionId);
       const pieceCount = version ? version.handCount * version.handSize : 0;
@@ -259,24 +263,29 @@ export function DailyProvider({
     async (state: GameState): Promise<boolean> => {
       const run = state.daily;
       if (!run || run.practice) return true;
-      const current = recordRef.current ?? (await loadRecord());
-      let saved = !unsavedRef.current || (await commit(current));
-      if (!current.results[run.date]) {
-        const version = dailyVersionById(run.versionId);
-        saved = await commit({
-          ...current,
-          results: {
-            ...current.results,
-            [run.date]: {
-              score: state.score,
-              stars: version ? dailyStars(state.score, false, version) : 0,
-              finished: false,
-              allPlaced: false,
-            },
-          },
-        });
-        track({ name: "daily_try_expired" });
+      const loaded = recordRef.current ?? (await loadRecord());
+      // A write still on its way is waited for, so it is never taken as saved
+      // before it is; the newest record is used after it.
+      await writeChainRef.current;
+      const current = recordRef.current ?? loaded;
+      if (current.results[run.date]) {
+        if (notedTryRef.current === run.date) notedTryRef.current = null;
+        return !unsavedRef.current || commit(current);
       }
+      const version = dailyVersionById(run.versionId);
+      const saved = await commit({
+        ...current,
+        results: {
+          ...current.results,
+          [run.date]: {
+            score: state.score,
+            stars: version ? dailyStars(state.score, false, version) : 0,
+            finished: false,
+            allPlaced: false,
+          },
+        },
+      });
+      track({ name: "daily_try_expired" });
       if (notedTryRef.current === run.date) notedTryRef.current = null;
       return saved;
     },

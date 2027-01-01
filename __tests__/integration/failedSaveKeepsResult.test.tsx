@@ -169,3 +169,47 @@ describe("F9: one failed read of the Daily record", () => {
     }
   });
 });
+
+describe("F8 review: a write still on its way is not taken as saved", () => {
+  it("a refresh that finds the ended try while its record write is pending keeps the slot when that write fails", async () => {
+    const h = makeHarness();
+    const first = await mountDaily(h);
+    await act(async () => {
+      await first.result.current.session.openDaily();
+    });
+    const realSet = h.storage.setItem.bind(h.storage);
+    const pendingWrites: (() => void)[] = [];
+    h.storage.setItem = (key: string, value: string) =>
+      key === STORAGE_KEYS.daily
+        ? new Promise<void>((_resolve, reject) => {
+            pendingWrites.push(() => reject(new Error("disk full")));
+          })
+        : realSet(key, value);
+    for (
+      let i = 0;
+      i < 80 && first.result.current.session.controller.state.status === "playing";
+      i++
+    ) {
+      await placeSome(first, 1);
+    }
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    // A refresh runs while the record write is still on its way.
+    let refreshed: Promise<void> = Promise.resolve();
+    await act(async () => {
+      refreshed = first.result.current.daily.refresh();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    await act(async () => {
+      pendingWrites.splice(0).forEach((fail) => fail());
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      pendingWrites.splice(0).forEach((fail) => fail());
+      await refreshed.catch(() => {});
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(h.storage.store.has(STORAGE_KEYS.dailyRun)).toBe(true);
+    h.storage.setItem = realSet;
+    await first.unmount();
+  });
+});

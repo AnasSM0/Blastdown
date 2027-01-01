@@ -394,3 +394,18 @@ findings 5 and 6 are F11. Same rules: test first, nothing checked on a phone.
 - **Fix.** The game screen's Back closes an open Defuse card first (as its
   CANCEL does). Home registers a Back handler while the new-game question is
   open, which closes it.
+
+## Review of the F fixes (fresh reviewer, Fable 5.2, read-only)
+
+Over `3f6d592..84c16e8` with the report, this ledger and `AGENTS.md`. Verdict
+"ready with fixes": no Critical, one Important, five Minor. It also computed
+Expo's fingerprint under the test-build environment read-only: 0 changed parts
+against build 35.
+
+- **Minor 2, fixed.** A Daily result could still be lost: "already recorded"
+  answered saved while the write holding it was still on its way, so a refresh
+  running at that moment cleared the slot and the write then failed.
+  `failedSaveKeepsResult.test.tsx` "a refresh that finds the ended try while its
+  record write is pending keeps the slot when that write fails" failed on that
+  code. `recordScoredTry` and `closeExpiredTry` now wait for the write chain
+  before reading whether the record is saved, and work on the newest record.
