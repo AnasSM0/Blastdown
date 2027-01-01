@@ -359,3 +359,24 @@ belonged to another tester), and no build or over-the-air push was made.
   stop that, so the result is one use and no advertisement.
 - **Existing tests changed.** Two hand-written controller stubs
   (`gameResultsNavigation`, `persistenceLifecycle`) gained `readState`.
+
+# Device playtest items (planner items D1 to D10)
+
+Faults from the emulator playtest of build 35
+(`qa-evidence/V2-PLAYTEST/device/REPORT.md`), sent by the planner after the
+code findings above. The device report's findings 3 and 4 are F1 above and its
+findings 5 and 6 are F11. Same rules: test first, nothing checked on a phone.
+
+## D10. The reminder answer asked twice (device finding 15)
+
+- **Cause.** `DailyProvider.setReminder("on")` asked Android's permission
+  question on every call, so a double tap on YES could ask it twice.
+- **Test.** `__tests__/state/reminderSingleFlight.test.tsx`: two quick YES
+  calls ask once, store `on` and log one `reminder_answer` (failed on the
+  unfixed code: asked twice); a later answer after the first finished is still
+  made.
+- **Fix.** The answer is single-flight: while one is being made, another call
+  returns the same promise and asks nothing.
+- **Ruling.** A second answer during the first (YES then NO quickly) is ignored,
+  not queued. If wrong: the player's second choice is lost; the card offers the
+  choice again only where it already did.

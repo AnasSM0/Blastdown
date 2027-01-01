@@ -408,7 +408,10 @@ export function DailyProvider({
     [commit, loadRecord],
   );
 
-  const setReminder = useCallback(
+  // The answer being made, if any: a second tap while Android's permission
+  // question is up asks nothing more (device playtest finding 15).
+  const reminderAnswerRef = useRef<Promise<void> | null>(null);
+  const answerReminder = useCallback(
     async (choice: "on" | "off"): Promise<void> => {
       await (recordRef.current ? Promise.resolve() : loadRecord());
       let stored: "on" | "off" = choice;
@@ -433,6 +436,17 @@ export function DailyProvider({
       await syncReminders();
     },
     [commit, loadRecord, reminders, syncReminders, track],
+  );
+  const setReminder = useCallback(
+    (choice: "on" | "off"): Promise<void> => {
+      if (reminderAnswerRef.current) return reminderAnswerRef.current;
+      const answering = answerReminder(choice).finally(() => {
+        reminderAnswerRef.current = null;
+      });
+      reminderAnswerRef.current = answering;
+      return answering;
+    },
+    [answerReminder],
   );
 
   const results = record?.results ?? EMPTY_RESULTS;
