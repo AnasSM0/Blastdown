@@ -17,6 +17,7 @@ jest.mock("expo-router", () => ({
 
 import { createMockAdService } from "../../src/services/ads/MockAdService";
 import { AdServiceProvider } from "../../src/services/ads/AdServiceProvider";
+import { AudioServiceProvider } from "../../src/services/audio";
 import { AnalyticsServiceProvider } from "../../src/services/analytics/AnalyticsServiceProvider";
 import { STORAGE_KEYS } from "../../src/services/storage/keys";
 import { StorageServiceProvider } from "../../src/services/storage/StorageServiceProvider";
@@ -61,9 +62,11 @@ async function renderHome(harness: Harness) {
         <SettingsProvider>
           <ProfileProvider now={() => harness.clock.reading.wallMs}>
             <AdServiceProvider service={harness.ads}>
-              <DailyProvider clock={harness.clock} reminders={harness.reminders}>
-                <GameSessionProvider>{children}</GameSessionProvider>
-              </DailyProvider>
+              <AudioServiceProvider>
+                <DailyProvider clock={harness.clock} reminders={harness.reminders}>
+                  <GameSessionProvider>{children}</GameSessionProvider>
+                </DailyProvider>
+              </AudioServiceProvider>
             </AdServiceProvider>
           </ProfileProvider>
         </SettingsProvider>

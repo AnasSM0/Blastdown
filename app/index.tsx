@@ -7,6 +7,7 @@ import { HomeDailyCard, dailyCardIsPrimary } from "../src/components/DailyCard";
 import { HomeScreenView } from "../src/components/HomeScreen";
 import { RunConfirmationCard } from "../src/components/modals/RunConfirmationCard";
 import { useEffectiveReducedMotion } from "../src/hooks/useEffectiveReducedMotion";
+import { useGiveUpRun } from "../src/hooks/useGiveUpRun";
 import { useOptionalDaily } from "../src/state/DailyProvider";
 import { useOptionalRewardGate } from "../src/services/ads/AdServiceProvider";
 import { useGameSession } from "../src/state/GameSessionProvider";
@@ -28,7 +29,11 @@ export default function HomeScreen() {
   // shown, Home is not left: an advertisement never opens over another screen
   // (device playtest item D2).
   const rewardPending = useOptionalRewardGate()?.pending ?? false;
-  const canAct = hydrated && !rewardPending;
+  // NEW GAME over a saved run played a minute waits, on Home, for whatever is
+  // owed for giving it up (owner decision of 2027-01-01): nothing here can be
+  // used meanwhile, so no advertisement opens over another screen.
+  const [startingOver, setStartingOver] = useState(false);
+  const canAct = hydrated && !rewardPending && !startingOver;
   const { profile, loaded } = useProfile();
   const reducedMotion = useEffectiveReducedMotion();
   const [newGameConfirmation, setNewGameConfirmation] = useState<"closed" | "open">("closed");
@@ -39,13 +44,34 @@ export default function HomeScreen() {
   // is back in the session, so the run it replaces is settled as before.
   const [newRunPending, setNewRunPending] = useState(false);
   const newRunStartedRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  // A new run replaces the saved one, which the player gives up: after a
+  // minute's play it counts for the pace, and any advertisement between runs
+  // that is due shows before the game opens.
+  const giveUpRun = useGiveUpRun();
+  const replaceRun = useCallback(() => {
+    const waits = giveUpRun(
+      () => {
+        if (!mountedRef.current) return;
+        startNewRun();
+        router.replace("/game");
+      },
+      () => mountedRef.current,
+    );
+    if (waits) setStartingOver(true);
+  }, [giveUpRun, router, startNewRun]);
   useEffect(() => {
     if (newRunPending && loadedRun === "normal" && !newRunStartedRef.current) {
       newRunStartedRef.current = true;
-      startNewRun();
-      router.replace("/game");
+      replaceRun();
     }
-  }, [loadedRun, newRunPending, router, startNewRun]);
+  }, [loadedRun, newRunPending, replaceRun]);
 
   // First run only: once the profile has loaded and shows the tutorial has
   // never been completed, send the player to it automatically. Guarded so it
@@ -66,9 +92,10 @@ export default function HomeScreen() {
       gameTransitionRef.current = true;
       if (loadedRun === "normal") {
         if (mode === "new") {
-          startNewRun();
+          replaceRun();
+        } else {
+          router.replace("/game");
         }
-        router.replace("/game");
         return;
       }
       void (async () => {
@@ -81,7 +108,7 @@ export default function HomeScreen() {
         }
       })();
     },
-    [canAct, canContinue, loadedRun, openNormal, router, startNewRun],
+    [canAct, canContinue, loadedRun, openNormal, replaceRun, router],
   );
 
   const openDailyGame = useCallback(
@@ -127,6 +154,13 @@ export default function HomeScreen() {
     });
     return () => subscription.remove();
   }, [newGameConfirmation]);
+
+  // Back is kept while NEW GAME waits to leave the given-up run.
+  useEffect(() => {
+    if (!startingOver) return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => true);
+    return () => subscription.remove();
+  }, [startingOver]);
 
   const handleConfirmNewGame = useCallback(() => {
     if (gameTransitionRef.current) {

@@ -1,5 +1,5 @@
 import { BOLTS_SCORE_DIVISOR } from "../../config/balance";
-import { afterFinishedRun } from "../../domain/adPace";
+import { afterFinishedRun, givenUpRunCounts } from "../../domain/adPace";
 import type { GameState } from "../../domain/gameTypes";
 import type { PersistedProfile } from "../storage/schemas";
 
@@ -44,6 +44,7 @@ export function settleRun(
   profile: PersistedProfile,
   state: GameState,
   now: number,
+  options: { givenUp?: boolean } = {},
 ): SettlementResult {
   const id = runId(state);
   const best = Math.max(bestScoreFor(profile, state), state.score);
@@ -66,10 +67,14 @@ export function settleRun(
     piecesDefused: profile.piecesDefused + state.piecesDefused,
     explosions: profile.explosions + state.explosions,
     rubbleCleared: profile.rubbleCleared + state.rubbleCleared,
-    // Only a run that ended because no piece fitted moves the pace of
-    // advertisements between runs; a replaced or abandoned run does not.
+    // A run that ended because no piece fitted moves the pace of
+    // advertisements between runs, and so does one the player gave up after
+    // a minute's play (owner decision of 2027-01-01). Any other replaced run
+    // does not.
     finishedRuns:
-      state.status === "gameOver" ? afterFinishedRun(profile).finishedRuns : profile.finishedRuns,
+      state.status === "gameOver" || (options.givenUp === true && givenUpRunCounts(state))
+        ? afterFinishedRun(profile).finishedRuns
+        : profile.finishedRuns,
     updatedAt: now,
   };
   return { profile: nextProfile };

@@ -67,6 +67,7 @@ import { useSettingToggle } from "../src/hooks/useSettingToggle";
 import { usePraiseCelebration } from "../src/hooks/usePraiseCelebration";
 import { useGameAnalytics } from "../src/hooks/useGameAnalytics";
 import { useGameFeedback } from "../src/hooks/useGameFeedback";
+import { useGiveUpRun } from "../src/hooks/useGiveUpRun";
 import { useLeaveFinishedRun } from "../src/hooks/useLeaveFinishedRun";
 import { usePowerUpHint } from "../src/hooks/usePowerUpHint";
 import { useRewardedAction } from "../src/hooks/useRewardedAction";
@@ -112,8 +113,11 @@ type GameViewProps = {
   /** Invoked to open the end-of-run results screen. */
   onResults?: () => void;
   /** Replaces the active session with a fresh generation. The real route uses
-   * GameSession; isolated tests fall back to the controller restart seam. */
-  onRestart?: () => void;
+   * GameSession; isolated tests fall back to the controller restart seam.
+   * Returns `true` when the new run waits for whatever is owed for giving the
+   * run up (owner decision of 2027-01-01); the screen stays still until the
+   * new run arrives. */
+  onRestart?: () => boolean | void;
   /** PLAY AGAIN on the run-end panel: leaves the finished run for a new one,
    *  with whatever is owed on the way (stage 4a). Defaults to `onRestart`. */
   onPlayAgain?: () => void;
@@ -377,6 +381,13 @@ export function GameView({
   }, []);
   // Set by PLAY AGAIN until the ended run is left (its end key changes).
   const leavingRef = useRef(false);
+  // Set by a confirmed Restart that waits to leave the given-up run (an
+  // advertisement between runs may be owed): holds the run it was given for,
+  // so the new run arriving ends it by itself. Nothing reaches the old run
+  // meanwhile (owner decision of 2027-01-01, "Count restarted runs").
+  const runKey = `${controller.sessionGeneration}:${state.seed}:${state.startedAt}`;
+  const [startingOverFrom, setStartingOverFrom] = useState<string | null>(null);
+  const startingOver = startingOverFrom === runKey;
   // Measured gameplay content box; drives a responsive square board that fits
   // both the available width and a height budget. A caller-supplied `boardSize`
   // (test seam) overrides measurement, since onLayout doesn't fire under jest.
@@ -412,6 +423,7 @@ export function GameView({
   // move/finalize callbacks.
   const otherwiseLocked =
     reward.pending ||
+    startingOver ||
     paused ||
     defuseConfirmOpen ||
     restartConfirmation === "open" ||
@@ -798,7 +810,8 @@ export function GameView({
     // Pausing mid-reward is disallowed so the confirm/overlay stack stays sane.
     // So is pausing while PLAY AGAIN waits to leave the ended run: Restart
     // from there could start a second run (stage 4a-1 deferred minor).
-    if (reward.pending || leavingRef.current) {
+    // Nor while a confirmed Restart waits to leave the given-up run.
+    if (reward.pending || leavingRef.current || startingOver) {
       return;
     }
     feedback.emit("uiTap");
@@ -807,7 +820,7 @@ export function GameView({
     clearDrag();
     setPaused(true);
     void flushActiveRun();
-  }, [clearDrag, clearSelection, feedback, flushActiveRun, reward.pending]);
+  }, [clearDrag, clearSelection, feedback, flushActiveRun, reward.pending, startingOver]);
 
   const handleResume = useCallback(() => {
     feedback.emit("uiTap");
@@ -855,8 +868,11 @@ export function GameView({
     restartTransitionRef.current = true;
     feedback.emit("uiTap");
     clearPendingUi();
-    (onRestart ?? controller.restart)();
-  }, [clearPendingUi, controller.restart, feedback, onRestart]);
+    let waits = false;
+    if (onRestart) waits = onRestart() === true;
+    else controller.restart();
+    if (waits) setStartingOverFrom(runKey);
+  }, [clearPendingUi, controller, feedback, onRestart, runKey]);
 
   // The end of a normal run. A Daily keeps its own ending. For a short beat the
   // lost board stays in full view with NO SPACE LEFT over the dimmed shelf;
@@ -1000,6 +1016,9 @@ export function GameView({
   // first cancels back to Pause, matching the explicit Cancel action.
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      // A confirmed Restart waiting to leave the given-up run: Back neither
+      // pauses nor leaves until the new run arrives.
+      if (startingOver) return true;
       if (restartConfirmation === "open") {
         setRestartConfirmation("closed");
         return true;
@@ -1029,6 +1048,7 @@ export function GameView({
     handleResume,
     paused,
     restartConfirmation,
+    startingOver,
     state.status,
   ]);
 
@@ -1446,18 +1466,11 @@ export default function GameScreen() {
     settleAndClearRun();
     router.replace("/results");
   }, [held, router, settleAndClearRun]);
-  // A practice try starts over as a fresh practice try, never a normal run.
-  const handleRestart = useCallback(() => {
-    if (held?.practice) {
-      void openPractice();
-      return;
-    }
-    startNewRun();
-  }, [held, openPractice, startNewRun]);
   // PLAY AGAIN on the panel of a finished normal run (stage 4a): the run is
   // counted first, so the pace of advertisements between runs includes it;
   // then any advertisement due is shown over the ended board, and only then
-  // does the new run start. Restart and Home from the pause menu show none.
+  // does the new run start. Home from the pause menu shows none; Restart
+  // gives the run up (`handleRestart`).
   const leaveFinishedRun = useLeaveFinishedRun();
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -1471,6 +1484,25 @@ export default function GameScreen() {
   useEffect(() => {
     heldRunRef.current = controller.state;
   });
+  const giveUpRun = useGiveUpRun();
+  // A practice try starts over as a fresh practice try, never a normal run.
+  // A normal run is given up: after a minute's play it counts for the pace,
+  // and any advertisement between runs that is due shows before the new run
+  // (owner decision of 2027-01-01). Returns whether the new run waits for it.
+  const handleRestart = useCallback((): boolean => {
+    if (held?.practice) {
+      void openPractice();
+      return false;
+    }
+    return giveUpRun(
+      () => {
+        // Closed while it waited: no new run starts behind the player's back;
+        // the given-up run's save is already gone.
+        if (mountedRef.current) startNewRun();
+      },
+      () => mountedRef.current,
+    );
+  }, [giveUpRun, held, openPractice, startNewRun]);
   const handlePlayAgain = useCallback(() => {
     void settleCurrentRun();
     const ended = runId(controller.state);

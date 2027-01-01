@@ -28,15 +28,22 @@ finished run. The pace ("Standard", `src/config/ads.ts`, kept in the profile by
 `src/domain/adPace.ts`):
 
 - A finished run is a normal run that ended because no piece fitted; a
-  continued run counts once.
+  continued run counts once. A normal run the player gives up (Pause then
+  Restart, or NEW GAME on Home over a saved run) after at least one minute of
+  play counts as one too (`GIVEN_UP_RUN_MIN_PLAY_MS`; owner, 2027-01-01);
+  under a minute it counts for nothing. Play runs from the run's start to its
+  last move.
 - The first is due after the second finished run, then after every second
   finished run.
 - None within two minutes of the previous full-screen advertisement; a reward
   advertisement counts only when it was watched to the end (its reward
   earned). One closed early changes nothing (owner, 2027-01-01).
 - Shown only when the player leaves a finished run: PLAY AGAIN on the run-end
-  panel, PLAY AGAIN or HOME on the results screen. Not when the results open,
-  not from the pause menu, not from Home.
+  panel, PLAY AGAIN or HOME on the results screen; or gives up a run that
+  counts: after confirming Restart (pause menu) or NEW GAME (Home), before the
+  new run starts. Not when the results open, not from Pause then Home (the run
+  is kept), never while a run is being played. A given-up run ended by game
+  over (Restart during its ending) is counted as before but shows none.
 - Google's consent form is asked the first time the player leaves a finished
   run, never at start and never during a run; once shown, it waits for the
   player's answer. Leaving waits at most two seconds for Google's consent

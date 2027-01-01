@@ -2,15 +2,20 @@ import {
   BETWEEN_RUNS_AD_EVERY_RUNS,
   FIRST_BETWEEN_RUNS_AD_AT_RUN,
   FULL_SCREEN_AD_MIN_GAP_MS,
+  GIVEN_UP_RUN_MIN_PLAY_MS,
 } from "../../src/config/ads";
 import {
   afterBetweenRunsAd,
   afterFinishedRun,
   afterRewardedAd,
+  givenUpRunCounts,
   INITIAL_AD_PACE,
   isBetweenRunsAdDue,
   type AdPace,
 } from "../../src/domain/adPace";
+import { dailyPuzzleFor } from "../../src/domain/daily/dailyPuzzle";
+import { createDailyGameState, createInitialGameState } from "../../src/domain/game";
+import type { GameState } from "../../src/domain/gameTypes";
 
 const T0 = 1_766_800_000_000;
 const LATER = T0 + 60 * 60 * 1000;
@@ -80,5 +85,45 @@ describe("the pace of advertisements between runs", () => {
     const pace = afterRuns(3);
 
     expect(afterRewardedAd(pace, LATER)).toEqual({ ...pace, lastFullScreenAdAt: LATER });
+  });
+});
+
+// Owner decision of 2027-01-01, "Count restarted runs": a normal run given up
+// after at least one minute of play counts as a finished run for the pace.
+describe("a run given up", () => {
+  const started = createInitialGameState("given-up", T0);
+  function played(ms: number, overrides: Partial<GameState> = {}): GameState {
+    return { ...started, piecesPlaced: 5, lastUpdatedAt: T0 + ms, ...overrides };
+  }
+
+  it("needs one minute of play", () => {
+    expect(GIVEN_UP_RUN_MIN_PLAY_MS).toBe(60_000);
+  });
+
+  it("counts after at least a minute from its start to its last move", () => {
+    expect(givenUpRunCounts(played(59_999))).toBe(false);
+    expect(givenUpRunCounts(played(60_000))).toBe(true);
+    expect(givenUpRunCounts(played(3_600_000))).toBe(true);
+  });
+
+  it("never counts with nothing placed", () => {
+    expect(givenUpRunCounts(played(120_000, { piecesPlaced: 0 }))).toBe(false);
+  });
+
+  it("never counts for a Daily try or a practice try", () => {
+    for (const practice of [false, true]) {
+      const daily = createDailyGameState(dailyPuzzleFor("2026-12-22"), practice, T0);
+      expect(givenUpRunCounts({ ...daily, piecesPlaced: 5, lastUpdatedAt: T0 + 120_000 })).toBe(
+        false,
+      );
+    }
+  });
+
+  it("is only a run still in progress: an ended run counts as finished instead", () => {
+    expect(givenUpRunCounts(played(120_000, { status: "gameOver" }))).toBe(false);
+  });
+
+  it("does not count a clock set back, which leaves no time played", () => {
+    expect(givenUpRunCounts(played(-120_000))).toBe(false);
   });
 });

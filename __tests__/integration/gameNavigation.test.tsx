@@ -91,9 +91,13 @@ describe("game navigation", () => {
       <StorageServiceProvider service={storage}>
         <SettingsProvider>
           <ProfileProvider>
-            <GameSessionProvider>
-              <HomeScreen />
-            </GameSessionProvider>
+            <AudioServiceProvider>
+              <AdServiceProvider>
+                <GameSessionProvider>
+                  <HomeScreen />
+                </GameSessionProvider>
+              </AdServiceProvider>
+            </AudioServiceProvider>
           </ProfileProvider>
         </SettingsProvider>
       </StorageServiceProvider>,

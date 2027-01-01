@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { render, userEvent, waitFor } from "@testing-library/react-native";
 
 import { TutorialView } from "../../src/components/Tutorial";
+import { AdServiceProvider } from "../../src/services/ads";
 import { AudioServiceProvider } from "../../src/services/audio";
 import { StorageServiceProvider, createMemoryStorageService } from "../../src/services/storage";
 import { STORAGE_KEYS } from "../../src/services/storage/keys";
@@ -29,7 +30,11 @@ function homeWrapper(storage: Storage) {
       <StorageServiceProvider service={storage}>
         <SettingsProvider>
           <ProfileProvider>
-            <GameSessionProvider>{children}</GameSessionProvider>
+            <AudioServiceProvider>
+              <AdServiceProvider>
+                <GameSessionProvider>{children}</GameSessionProvider>
+              </AdServiceProvider>
+            </AudioServiceProvider>
           </ProfileProvider>
         </SettingsProvider>
       </StorageServiceProvider>

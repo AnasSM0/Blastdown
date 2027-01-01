@@ -9,6 +9,8 @@ import {
   type StorageService,
   writeActiveRun,
 } from "../../src/services/storage";
+import { AdServiceProvider } from "../../src/services/ads";
+import { AudioServiceProvider } from "../../src/services/audio";
 import { GameSessionProvider } from "../../src/state/GameSessionProvider";
 import { ProfileProvider } from "../../src/state/ProfileProvider";
 import { SettingsProvider } from "../../src/state/SettingsProvider";
@@ -32,13 +34,18 @@ function renderHome(storage: StorageService = createMemoryStorageService()) {
   return render(
     // Mirrors the real provider stack (app/_layout): the Home route reads the
     // effective reduced-motion setting for its button press feedback, so it
-    // renders under SettingsProvider like it does in production.
+    // renders under SettingsProvider like it does in production, and the
+    // advertisement and audio services for a given-up run's leave path.
     <StorageServiceProvider service={storage}>
       <SettingsProvider>
         <ProfileProvider>
-          <GameSessionProvider>
-            <HomeScreen />
-          </GameSessionProvider>
+          <AudioServiceProvider>
+            <AdServiceProvider>
+              <GameSessionProvider>
+                <HomeScreen />
+              </GameSessionProvider>
+            </AdServiceProvider>
+          </AudioServiceProvider>
         </ProfileProvider>
       </SettingsProvider>
     </StorageServiceProvider>,

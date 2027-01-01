@@ -9,6 +9,12 @@ export const FIRST_BETWEEN_RUNS_AD_AT_RUN = 2;
 /** Finished runs from one advertisement between runs to the next. */
 export const BETWEEN_RUNS_AD_EVERY_RUNS = 2;
 
+/** A normal run the player gives up (Pause then Restart, or NEW GAME on Home
+ *  over a saved run) counts as a finished run for the pace once it has been
+ *  played this long, measured from its start to its last move (owner decision
+ *  of 2027-01-01, "Count restarted runs"). Shorter, it counts for nothing. */
+export const GIVEN_UP_RUN_MIN_PLAY_MS = 60_000;
+
 /** No advertisement between runs this soon after the previous full-screen
  *  advertisement: one between runs, or a reward advertisement watched to the
  *  end. A reward advertisement closed early does not count (owner decision of

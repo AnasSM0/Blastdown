@@ -69,13 +69,16 @@ export type GameSession = {
   /** Settle the current run into the profile exactly once (best score and
    *  cumulative V1 stats). Runs by itself when the run ends. Idempotent across remount/Back/repeat calls.
    *  A Daily try is never settled: it touches no profile. Resolves to whether
-   *  the profile holding it was saved; a repeat call gives the same answer. */
-  settleCurrentRun: () => Promise<boolean>;
-  /** Settle the ended normal run, then clear its save, but only once the
-   *  profile is saved and only while that run is still the one held. A failed
-   *  write leaves the run saved, to be settled at the next launch (playtest
-   *  finding F8). */
-  settleAndClearRun: () => void;
+   *  the profile holding it was saved; a repeat call gives the same answer.
+   *  `givenUp`: the player is throwing the run away, so after a minute's play
+   *  it counts for the pace of advertisements between runs (owner decision of
+   *  2027-01-01). Only the first call for a run decides. */
+  settleCurrentRun: (options?: SettleOptions) => Promise<boolean>;
+  /** Settle the normal run (ended, or given up), then clear its save, but
+   *  only once the profile is saved and only while that run is still the one
+   *  held. A failed write leaves the run saved, to be settled at the next
+   *  launch (playtest finding F8). */
+  settleAndClearRun: (options?: SettleOptions) => void;
   /** Whether `state`'s run has already been counted in this session. */
   isRunCounted: (state: GameState) => boolean;
   /** The best the last run settled here was measured against, read just
@@ -100,6 +103,9 @@ function runEndEvent(state: GameState): AnalyticsEvent {
     durationMs: Math.max(0, state.lastUpdatedAt - state.startedAt),
   };
 }
+
+/** How a run is being settled. */
+export type SettleOptions = { givenUp?: boolean };
 
 export function GameSessionProvider({ children }: { children: ReactNode }) {
   const { profile, loaded: profileLoaded, updateProfile } = useProfile();
@@ -171,27 +177,32 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
   }, [loaded]);
   const [bestAtSettlement, setBestAtSettlement] = useState<BestAtSettlement | null>(null);
 
-  const settleCurrentRun = useCallback((): Promise<boolean> => {
-    const state = controller.state;
-    if (state.daily) {
-      return Promise.resolve(false);
-    }
-    const id = runId(state);
-    if (settledRunIdRef.current === id) {
-      return settlementRef.current?.id === id ? settlementRef.current.saved : Promise.resolve(true);
-    }
-    settledRunIdRef.current = id;
-    const saved = updateProfile((profile) => {
-      // Kept aside for the ending and the results: only beating it is a new best.
-      setBestAtSettlement({ runId: id, best: bestScoreFor(profile, state) });
-      return settleRun(profile, state, Date.now()).profile;
-    }).catch(() => false);
-    settlementRef.current = { id, saved };
-    // run_end fires from the same once-per-run guard as settlement, so restart /
-    // Back / remount can never double-log the terminal event.
-    track(runEndEvent(state));
-    return saved;
-  }, [controller, track, updateProfile]);
+  const settleCurrentRun = useCallback(
+    (options: SettleOptions = {}): Promise<boolean> => {
+      const state = controller.state;
+      if (state.daily) {
+        return Promise.resolve(false);
+      }
+      const id = runId(state);
+      if (settledRunIdRef.current === id) {
+        return settlementRef.current?.id === id
+          ? settlementRef.current.saved
+          : Promise.resolve(true);
+      }
+      settledRunIdRef.current = id;
+      const saved = updateProfile((profile) => {
+        // Kept aside for the ending and the results: only beating it is a new best.
+        setBestAtSettlement({ runId: id, best: bestScoreFor(profile, state) });
+        return settleRun(profile, state, Date.now(), options).profile;
+      }).catch(() => false);
+      settlementRef.current = { id, saved };
+      // run_end fires from the same once-per-run guard as settlement, so restart /
+      // Back / remount can never double-log the terminal event.
+      track(runEndEvent(state));
+      return saved;
+    },
+    [controller, track, updateProfile],
+  );
 
   // Settle as soon as the run ends rather than when Results opens, so closing
   // the app on the game-over screen cannot lose a best score. A run that may
@@ -341,22 +352,25 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
       .catch(() => {});
   }, [clearDailySlot, controller.state, recordScoredTry, scoredTryEnded]);
 
-  const settleAndClearRun = useCallback((): void => {
-    if (controller.state.daily) {
-      return;
-    }
-    const generation = sessionGenerationRef.current;
-    void settleCurrentRun().then((saved) => {
-      // No new run has started and the normal run is still held.
-      if (
-        saved &&
-        sessionGenerationRef.current === generation &&
-        loadedNowRef.current === "normal"
-      ) {
-        clearActiveRun();
+  const settleAndClearRun = useCallback(
+    (options: SettleOptions = {}): void => {
+      if (controller.state.daily) {
+        return;
       }
-    });
-  }, [clearActiveRun, controller, settleCurrentRun]);
+      const generation = sessionGenerationRef.current;
+      void settleCurrentRun(options).then((saved) => {
+        // No new run has started and the normal run is still held.
+        if (
+          saved &&
+          sessionGenerationRef.current === generation &&
+          loadedNowRef.current === "normal"
+        ) {
+          clearActiveRun();
+        }
+      });
+    },
+    [clearActiveRun, controller, settleCurrentRun],
+  );
 
   const isRunCounted = useCallback(
     (state: GameState): boolean => settledRunIdRef.current === runId(state),

@@ -904,3 +904,88 @@ between runs still shows when due.
 - Ruling: an earned reward whose advertisement then reports an error counts as
   watched. Cost if wrong: an advertisement between runs is skipped for two
   minutes after such a reward.
+
+## P2. Restarted runs count
+
+What the owner was shown: a run given up after at least one minute of play
+counts as a finished run for the advertisement pace; when one is due it shows
+before the next run starts, never during play; the pace stays Standard.
+
+- Before: `settleRun` moved the pace only for a run ended by game over. A run
+  replaced by Restart or NEW GAME was settled inside `startNewRun` (Runs
+  played, statistics, `run_end`) and counted for nothing, and neither path
+  asked for the advertisement between runs.
+- Tests first:
+  - `__tests__/domain/adPace.test.ts`, "a run given up": 59,999 ms does not
+    count, 60,000 ms does; nothing placed, a Daily or practice try, an ended
+    run, and a clock set back never count. Failed (no such rule).
+  - `__tests__/domain/settlement.test.ts`: "a run given up after a minute's
+    play adds one finished run" failed; under a minute, a long run replaced
+    without being given up, and "counting a given-up run changes nothing else
+    in the profile" hold.
+  - `__tests__/integration/givenUpRuns.test.tsx` (real screens and
+    providers). Failed before the fix: Pause then Restart as the second
+    counted run shows the advertisement over the given-up run before the new
+    run (pace 2 and next at 4, Runs played +1, one `between_runs_ad`, one
+    `run_end`); the first counted run shows none; within two minutes of the
+    last advertisement none shows and one stays due; while it is up the pause
+    menu cannot open, Back is kept, and the new run then pauses normally; a
+    game dying during the advertisement leaves no run to continue, counted
+    once; NEW GAME on Home with a normal run held, and with a Daily try held
+    (the normal run is brought back first), shows it before the game opens,
+    and no Home link or Back works meanwhile. Held before and after: under a
+    minute counts for nothing and starts at once (Restart and NEW GAME); Pause
+    then Home keeps the run and counts nothing.
+- Fix:
+  - `GIVEN_UP_RUN_MIN_PLAY_MS = 60_000` in `src/config/ads.ts`;
+    `givenUpRunCounts(state)` in `src/domain/adPace.ts`; `settleRun(...,
+{ givenUp })` counts it.
+  - `settleCurrentRun` and `settleAndClearRun` take `{ givenUp }`; only the
+    first settlement of a run decides, as before.
+  - `src/hooks/useGiveUpRun.ts`: a run that counts is settled and its save
+    cleared (so a game killed during the advertisement does not bring it back
+    under CONTINUE), then left by `useLeaveFinishedRun`, PLAY AGAIN's path
+    (consent timing, waits, limits, D4 counting). It refuses the
+    advertisement once the given-up run is no longer held or no longer in
+    play, or the screen is gone. A run that does not count starts over at
+    once, exactly as before.
+  - Game screen: a confirmed Restart that waits keeps the board locked, the
+    pause menu closed and Back kept until the new run arrives (held per run,
+    so the new run is never locked). The new run does not start if the screen
+    closed meanwhile; the given-up run's save is already gone, so Home offers
+    PLAY.
+  - Home: NEW GAME's new run goes through the same hook, in both branches;
+    while it waits every Home action is off and Back is kept.
+- The counter: `finishedRuns` is read only by the pace (and by the start-up
+  preload of the advertisement between runs). My Progress shows `totalRuns`
+  ("Runs played"), which is unchanged in meaning: a given-up run with
+  something placed was already counted there. So the pace keeps its own
+  counter with no new field, and old saves load as before.
+- Measuring play (ruling): from the run's `startedAt` to its `lastUpdatedAt`
+  (its last move), both saved with the run. It is the least open to clock
+  changes the run data allows: since F1 the last move is never stamped before
+  the start, so a clock set back gives no time played, and time spent in the
+  pause menu or on the question after the last move never counts. What it
+  gets wrong: a run left open or closed and resumed later (the next day)
+  counts the whole span as play; a clock moved forward during a run counts
+  the jump as play. Cost if wrong: such a run counts for the pace after less
+  than a minute of real play, so an advertisement between runs can come one
+  run sooner.
+- Ruling: a run ended by game over and then restarted from the pause menu
+  (during its ending beat) is not "in progress": it counts as a finished run
+  as before and, as before, shows no advertisement. Cost if wrong: one
+  advertisement between runs comes a run later.
+- Ruling: the given-up run's `run_end` event, Runs played and statistics are
+  written at the confirm, not when the new run starts; nothing in them
+  changes. No new event or field.
+- Existing tests changed (intended): the Home harnesses of
+  `homeNavigation`, `gameNavigation` (its Home part), `tutorialFlow` and
+  `homeDaily` gained the advertisement and audio providers, which Home now
+  uses as it does under `app/_layout.tsx`.
+- Docs: stage 4a design spec section 2 and `docs/MONETIZATION.md`. Not
+  changed, for the planner (owner-approved wording): `docs/PRIVACY_POLICY.md`
+  says the advertisement between runs shows "After some finished runs, when
+  you leave the run's end screen"; it now also shows after confirming Restart
+  or NEW GAME on a run played a minute. `docs/PLAYSTORE_LISTING.md` says
+  "only after a run has ended", which a given-up run arguably meets.
+  `app/privacy.tsx` says "the ads shown between some runs", still accurate. `BUILD_SPEC.md` 11.3 is historical and was left.

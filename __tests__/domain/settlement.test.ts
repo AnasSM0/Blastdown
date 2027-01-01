@@ -83,6 +83,38 @@ describe("settleRun and the pace of advertisements between runs", () => {
     expect(profile.finishedRuns).toBe(0);
   });
 
+  // Owner decision of 2027-01-01, "Count restarted runs".
+  it("a run given up after a minute's play adds one finished run", () => {
+    const givenUp = finishedRun({ status: "playing", lastUpdatedAt: NOW + 60_000 });
+    const { profile } = settleRun(defaultProfile(NOW), givenUp, NOW + 61_000, { givenUp: true });
+
+    expect(profile.finishedRuns).toBe(1);
+    expect(profile.totalRuns).toBe(1);
+  });
+
+  it("a run given up under a minute's play adds none", () => {
+    const givenUp = finishedRun({ status: "playing", lastUpdatedAt: NOW + 59_999 });
+    const { profile } = settleRun(defaultProfile(NOW), givenUp, NOW + 61_000, { givenUp: true });
+
+    expect(profile.finishedRuns).toBe(0);
+    expect(profile.totalRuns).toBe(1);
+  });
+
+  it("a long run replaced without being given up adds none", () => {
+    const replaced = finishedRun({ status: "playing", lastUpdatedAt: NOW + 600_000 });
+    const { profile } = settleRun(defaultProfile(NOW), replaced, NOW + 601_000);
+
+    expect(profile.finishedRuns).toBe(0);
+  });
+
+  it("counting a given-up run changes nothing else in the profile", () => {
+    const givenUp = finishedRun({ status: "playing", lastUpdatedAt: NOW + 60_000 });
+    const counted = settleRun(defaultProfile(NOW), givenUp, NOW + 61_000, { givenUp: true });
+    const plain = settleRun(defaultProfile(NOW), givenUp, NOW + 61_000);
+
+    expect({ ...counted.profile, finishedRuns: 0 }).toEqual(plain.profile);
+  });
+
   it("settling the same run twice adds one", () => {
     const once = settleRun(defaultProfile(NOW), finishedRun(), NOW + 1).profile;
     const twice = settleRun(once, finishedRun(), NOW + 2).profile;

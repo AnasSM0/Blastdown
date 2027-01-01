@@ -125,7 +125,13 @@ between runs feels like, and only they exercise the consent form.
   PLAY AGAIN (before the new run starts) or on going Home, whether from the
   run-end panel or from the results screen. Opening the results screen is not
   leaving. Never during a run, never after a Daily Puzzle, never at game
-  start, and never when a run is abandoned from the pause menu.
+  start.
+- Also when the player gives up a normal run that counts (owner, 2027-01-01:
+  "Count restarted runs"): Pause then Restart, or NEW GAME on Home confirming
+  the loss of a saved run. It shows after the player has confirmed and before
+  the new run starts, by the same path as PLAY AGAIN, never while a run is
+  being played. Pause then Home keeps the run and is not giving up. A Daily
+  try, a practice try and the tutorial never count.
 - Pace "Standard" (Claude's reading of the owner's pick; the numbers live in
   the settings file): none after a player's very first finished run; then
   after the second, fourth, sixth finished run and so on; and never within two
@@ -135,7 +141,10 @@ between runs feels like, and only they exercise the consent form.
   nothing, so the advertisement between runs still shows when due (owner,
   2027-01-01: "Only watched ads count").
 - A finished run is one that ended because no piece fitted. A continued run
-  counts once. The count and the time of the last advertisement are kept on
+  counts once. A run given up after at least one minute of play counts as a
+  finished run, with the same first-run grace; one given up sooner counts for
+  nothing. Play is measured from the run's start to its last move, by the
+  run's own saved times. The count and the time of the last advertisement are kept on
   the device in their own saved fields, so restarting the game does not reset
   the pace. If the phone's clock has gone backwards, the two minutes count as
   passed.
