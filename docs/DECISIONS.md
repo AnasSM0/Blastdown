@@ -3624,3 +3624,54 @@ Keystore from configuration", the default one; none was generated). Recorded in
 Not checked: the bundle has not run on any phone or emulator, and Google Play
 has not seen it. Expo keeps the file until 2027-01-31. Nothing is uploaded;
 the upload waits for the owner's yes.
+
+## 2027-01-01 — Fixes retested on the emulator; five leftovers fixed and reviewed
+
+**Retest.** A fresh tester played build 35 with the pushed fixes on the
+emulator (2027-01-01 10:21 to 12:10 UTC; report
+`qa-evidence/V2-PLAYTEST/retest/REPORT.md`, git-ignored). All ten checks
+passed on the device: CONTINUE with no advertisement, RESTORE STREAK followed
+by another button, the app killed after "Reward granted", the clock set back,
+the links, Back on the two questions, given-up runs counting after a minute,
+a reward advertisement closed early, the app killed during an advertisement
+between runs, and ordinary play. It left five smaller faults.
+
+**Leftovers fixed by the builder session** (commits `23e7f3e` to `0646a1c`,
+each with a test that failed first; ledger section "Retest leftovers"):
+
+- Reward advertisements load as soon as the button that costs one can be
+  seen, so the first tap usually finds one ready (RESTORE STREAK had answered
+  "No ad is ready" on 5 of 7 first taps). No time limit was changed.
+- PLAY AGAIN and "see results" give up CONTINUE's waiting request and leave at
+  once; nothing is shown over the next screen and nothing granted.
+- The advertisement between runs loads again at each run's start and a minute
+  into play, after one due advertisement was missing on 1 of 3 fresh
+  profiles. The cause is inferred from the code and the device log, not
+  proven.
+- A watched reward advertisement starts the two-minute wait at the earned
+  event, so a game killed before the close keeps the wait.
+- CONTINUE and TRY AGAIN are marked busy for screen readers only while a
+  request is out.
+
+**Effect told to the owner.** During a run the game may now ask Google
+whether consent is needed (never the form) when a button that costs an
+advertisement appears; before, that happened at the tap. The consent form's
+moment is unchanged.
+
+**Checked by Claude.** At `0646a1c`: 255 test suites with 2,394 tests pass, 1
+skipped; the type check and the lint are clean (logs
+`.local/logs/review-leftovers-*`). Read by eye: the preload triggers, the
+give-up path in the reward hook, and the ledger's review section.
+
+**Not checked.** These five fixes on any device. Still untested anywhere:
+sound returning after an advertisement, the consent form, real
+advertisements, a real phone, a screen reader.
+
+**Left as they are (ledger).** A player who needs the consent form and whose
+consent answer is slow at the first finished run still misses the first due
+advertisement between runs; on such a profile the form raised by a CONTINUE
+tap can appear over the results screen after "see results".
+
+**Statistics.** The retest had the statistics switch on for two short moments
+(10:23:52 to 10:25:07 UTC, and about 40 seconds near 10:55 UTC); events of
+build 35, kind `test`, in the window 10:21 to 12:10 UTC are test data.
