@@ -658,3 +658,38 @@ Recorded, not changed:
 - **M6.** The Daily card can still change height on a first-ever load (no week
   row until a date is known) and when the "done" or "locked" line arrives. D7
   held the button only, as asked ("no look change beyond holding the space").
+
+## Third, focused review (Fable 5.2, read-only, over `9f2788f..85d543d`)
+
+Verdict "ready with fixes": no Critical, two Important, four Minor. Fixed, with
+tests that failed first:
+
+- **I-A.** A tap's load that ended with nothing after its tap gave up stayed in
+  the map, so the next tap got nothing at once and started no load. Every load
+  that ends with nothing is now forgotten. `googleMobileAdsService.test.ts`
+  "third review fixes": "a tap's load that fails after the tap gave up does not
+  stop the next tap loading".
+- **I-B.** The consent form could still open for a tap that gave up, on that
+  tap's own first load (consent information arriving after 6 s). Each load now
+  knows the taps waiting on it, and the form is asked only while one of them is
+  still wanted. "no consent form opens for a tap's own first load once the tap
+  gave up".
+- **M-b.** An earned reward whose show then ended in `error` was saved but not
+  applied on screen (for Undo, the next move would then overwrite it). The apply
+  after the close now follows the earned event, not the final result.
+  `rewardsKeptAndLocked.test.tsx` "third review, M-b".
+- **M-c.** `setFormUp` now does nothing when the value is unchanged, so a late
+  settle cannot give a waiting tap a second 6 s.
+
+Recorded, not changed:
+
+- **M-a.** On iOS, an "inactive" flush after the earned event could save the old
+  run over the saved copy, and a kill then would lose the reward. Not reachable
+  on Android (the advertisement's activity sends "background" before the earn
+  and nothing after). iOS release is out of scope (`AGENTS.md`); to fix before
+  any iOS build: make the background flush prefer a copy saved after the last
+  controller change.
+- **M-d.** After a consent form call that never settles, the first request can
+  still wait up to 120 s (the form may be up), and later reward taps answer
+  "no ad" at once until the privacy choices are reopened or the app restarts.
+  This is the I4 trade-off as designed.

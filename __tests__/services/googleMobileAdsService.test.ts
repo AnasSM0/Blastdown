@@ -1038,3 +1038,38 @@ describe("GoogleMobileAdsService second review fixes (2027-01-01)", () => {
     expect(sdk.showConsentForm).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("GoogleMobileAdsService third review fixes (2027-01-01)", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it("a tap's load that fails after the tap gave up does not stop the next tap loading", async () => {
+    jest.useFakeTimers();
+    const { ads, sdk, service } = harness();
+    void service.showRewarded("rewarded_continue");
+    await flush(100);
+    jest.advanceTimersByTime(REWARDED_TAP_WAIT_MS);
+    await flush();
+    ads[0].emit(AdEventType.ERROR);
+    await flush(50);
+    void service.showRewarded("rewarded_continue");
+    await flush(100);
+    expect(sdk.createRewarded).toHaveBeenCalledTimes(2);
+  });
+
+  it("no consent form opens for a tap's own first load once the tap gave up", async () => {
+    jest.useFakeTimers();
+    const { sdk, service } = harness();
+    const info = deferred<ConsentInfo>();
+    jest.mocked(sdk.requestConsentInfo).mockReturnValue(info.promise);
+    void service.showRewarded("rewarded_continue");
+    await flush(50);
+    jest.advanceTimersByTime(REWARDED_TAP_WAIT_MS);
+    await flush();
+    info.resolve(FORM_NEEDED);
+    await flush(100);
+    expect(sdk.showConsentForm).not.toHaveBeenCalled();
+  });
+});

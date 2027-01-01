@@ -403,3 +403,27 @@ describe("I1: the saved reward at the event, the shown one after the close", () 
     await app.view.unmount();
   });
 });
+
+describe("third review, M-b: an earned reward whose show ends in error", () => {
+  it("CONTINUE is still applied on screen after an earned event", async () => {
+    const manual = manualAds();
+    const app = await mountApp({ ads: manual.ads });
+    await act(async () => {
+      app.p().session.startNewRun();
+    });
+    await act(async () => {
+      app.p().session.controller.hydrate(endedRunWithFuses());
+    });
+    await app.show(<GameScreen />);
+    await fireEvent.press(await app.view.findByTestId("run-end-continue", {}, { timeout: 3000 }));
+    await act(async () => {});
+    await act(async () => {
+      manual.earn();
+      manual.close("error");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(app.p().session.controller.state.reviveUsed).toBe(true);
+    expect(app.p().session.controller.state.status).toBe("playing");
+    await app.view.unmount();
+  });
+});

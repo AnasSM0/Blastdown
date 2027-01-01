@@ -141,6 +141,8 @@ type LoadEntry = {
   promise: Promise<LoadedAd | null>;
   askForm: boolean;
   claimed: boolean;
+  /** The taps waiting on it, each saying whether it is still wanted. */
+  waiting: Set<() => boolean>;
 };
 
 /** Whether a loaded advertisement is too old to show (playtest finding F14). A
@@ -211,6 +213,7 @@ export function createGoogleMobileAdsService(
   let formTimedOut = false;
   const formWatchers = new Set<(up: boolean) => void>();
   const setFormUp = (up: boolean) => {
+    if (formUp === up) return;
     formUp = up;
     formWatchers.forEach((watch) => watch(up));
   };
@@ -302,7 +305,10 @@ export function createGoogleMobileAdsService(
   }
 
   /** The consent answer, asking the form if needed. Null: not known yet. */
-  async function gatherConsent(infoWaitMs?: number): Promise<boolean | null> {
+  async function gatherConsent(
+    infoWaitMs?: number,
+    stillAsked: () => boolean = () => true,
+  ): Promise<boolean | null> {
     if (consentAnswer !== null) return consentAnswer;
     const pending = consentInfo();
     let info: ConsentInfo | null;
@@ -315,6 +321,9 @@ export function createGoogleMobileAdsService(
     if (!info) return null;
     if (consentAnswer !== null) return consentAnswer;
     if (!info.formRequired) return info.canRequestAds;
+    // No form for a request nobody waits for any more: it would open over
+    // whatever the player went on to (third review).
+    if (!stillAsked()) return null;
     return consentForm();
   }
 
@@ -355,9 +364,14 @@ export function createGoogleMobileAdsService(
     // and start limits.
     if (existing) return existing;
     const unitId = unitIds.rewarded[placement];
-    if (!unitId) return { promise: Promise.resolve(null), askForm, claimed: false };
+    if (!unitId) {
+      return { promise: Promise.resolve(null), askForm, claimed: false, waiting: new Set() };
+    }
 
-    const consent = askForm ? gatherConsent() : knownConsent();
+    const waiting = new Set<() => boolean>();
+    const consent = askForm
+      ? gatherConsent(undefined, () => [...waiting].some((wanted) => wanted()))
+      : knownConsent();
     const promise: Promise<LoadedAd | null> = prepareForAds(consent)
       .then((canRequestAds) =>
         canRequestAds ? loadAd(sdk.createRewarded(unitId), RewardedAdEventType.LOADED) : null,
@@ -369,10 +383,12 @@ export function createGoogleMobileAdsService(
           loaded?.ad.removeAllListeners();
           return null;
         }
-        if (!loaded && !askForm) pendingLoads.delete(placement);
+        // A load that ended with nothing is forgotten, so the next request
+        // loads again (third review).
+        if (!loaded) pendingLoads.delete(placement);
         return loaded;
       });
-    const entry: LoadEntry = { promise, askForm, claimed: false };
+    const entry: LoadEntry = { promise, askForm, claimed: false, waiting };
     pendingLoads.set(placement, entry);
     return entry;
   }
@@ -409,14 +425,18 @@ export function createGoogleMobileAdsService(
     wanted: () => boolean,
   ): Promise<LoadedAd | null> {
     const first = beginLoad(placement);
+    first.waiting.add(wanted);
     const firstLoaded = await first.promise;
+    first.waiting.delete(wanted);
     if (!wanted()) return null;
     const taken = claim(placement, first, firstLoaded);
     if (taken) return taken;
     const tryAgain = !first.askForm || firstLoaded !== null;
     if (!tryAgain) return null;
     const second = beginLoad(placement);
+    second.waiting.add(wanted);
     const secondLoaded = await second.promise;
+    second.waiting.delete(wanted);
     if (!wanted()) return null;
     return claim(placement, second, secondLoaded);
   }

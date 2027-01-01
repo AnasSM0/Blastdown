@@ -700,12 +700,9 @@ export function GameView({
         // Taken back on screen now, whether or not this screen is still up;
         // the save above already holds it. Spent once: a second undo of the
         // same run is refused by the domain's count.
-        if (
-          result === "earned" &&
-          earnedCopy &&
-          runId(controller.readState()) === asked &&
-          controller.undo()
-        ) {
+        // Any earned reward, even one whose show then ended in error (third
+        // review).
+        if (earnedCopy && runId(controller.readState()) === asked && controller.undo()) {
           applied = true;
           if (mountedRef.current) feedback.emit("undoApplied");
         }
@@ -921,7 +918,9 @@ export function GameView({
       .then((result) => {
         // Shown now, whether or not this screen is still up; the save above
         // already holds it.
-        if (result === "earned" && earnedCopy && sameEndedRun()) controller.revive();
+        // Any earned reward, even one whose show then ended in error (third
+        // review).
+        if (earnedCopy && sameEndedRun()) controller.revive();
         track({ name: "continue_result", result: rewardOutcome(result) });
         if (result === "unavailable" || result === "error") {
           setNoAdFor(endKey);
