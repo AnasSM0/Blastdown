@@ -427,3 +427,81 @@ describe("third review, M-b: an earned reward whose show ends in error", () => {
     await app.view.unmount();
   });
 });
+
+// Retest leftover R2 (2027-01-01): during CONTINUE's wait PLAY AGAIN and "see
+// results" looked normal but ignored taps for up to six seconds. Either now
+// gives the request up and leaves at once; the advertisement, if it comes, is
+// never shown over the next screen and grants nothing.
+describe("R2: leaving while CONTINUE waits for its advertisement", () => {
+  async function waitingForContinue() {
+    const manual = manualAds();
+    const app = await mountApp({ ads: manual.ads });
+    await act(async () => {
+      app.p().session.startNewRun();
+    });
+    await act(async () => {
+      app.p().session.controller.hydrate(endedRunWithFuses());
+    });
+    await app.show(<GameScreen />);
+    await fireEvent.press(await app.view.findByTestId("run-end-continue", {}, { timeout: 3000 }));
+    await act(async () => {});
+    expect(app.view.getByTestId("run-end-continue-loading")).toBeTruthy();
+    return { manual, app };
+  }
+
+  it("PLAY AGAIN gives the request up and starts the next run, which takes a move", async () => {
+    const { manual, app } = await waitingForContinue();
+    expect(app.view.getByTestId("run-end-play-again").props.accessibilityState.disabled).toBe(
+      false,
+    );
+
+    await fireEvent.press(app.view.getByTestId("run-end-play-again"));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(manual.shows[0].options.stillWanted?.()).toBe(false);
+    expect(app.p().session.controller.state.status).toBe("playing");
+    expect(app.p().session.controller.state.score).toBe(0);
+    expect(app.view.queryByTestId("run-end-panel")).toBeNull();
+
+    // Nothing holds the new run: Pause opens at once.
+    await fireEvent.press(app.view.getByTestId("pause-button"));
+    expect(app.view.getByTestId("pause-overlay")).toBeTruthy();
+
+    // The advertisement that would have come is never shown, grants nothing.
+    await act(async () => {
+      manual.close("unavailable");
+    });
+    expect(app.p().session.controller.state.reviveUsed).toBe(false);
+    expect(app.p().session.controller.state.score).toBe(0);
+    await app.view.unmount();
+  });
+
+  it("see results gives the request up and opens the results at once", async () => {
+    const { manual, app } = await waitingForContinue();
+
+    await fireEvent.press(app.view.getByTestId("run-end-results"));
+    expect(mockReplace).toHaveBeenCalledWith("/results");
+    expect(manual.shows[0].options.stillWanted?.()).toBe(false);
+    await app.view.unmount();
+  });
+
+  it("once the advertisement is being shown the exits wait; both work after it closes", async () => {
+    const { manual, app } = await waitingForContinue();
+    await act(async () => {
+      manual.shows[0].options.onShowing?.();
+    });
+
+    await fireEvent.press(app.view.getByTestId("run-end-play-again"));
+    await fireEvent.press(app.view.getByTestId("run-end-results"));
+    expect(app.p().session.controller.state.status).toBe("gameOver");
+    expect(mockReplace).not.toHaveBeenCalledWith("/results");
+
+    await act(async () => {
+      manual.close("closed");
+    });
+    await fireEvent.press(app.view.getByTestId("run-end-results"));
+    expect(mockReplace).toHaveBeenCalledWith("/results");
+    await app.view.unmount();
+  });
+});

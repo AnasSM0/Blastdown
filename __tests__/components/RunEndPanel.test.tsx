@@ -175,6 +175,45 @@ describe("RunEndPanel", () => {
       expect(onContinue).not.toHaveBeenCalled();
     });
 
+    // Retest leftover R2: an exit that could not leave (the advertisement had
+    // begun to show) must not stop both exits for good.
+    it("an exit that did not act leaves both exits open to a later tap", async () => {
+      const onPlayAgain = jest.fn().mockReturnValueOnce(false);
+      const onResults = jest.fn();
+      const result = await render(
+        <RunEndPanel
+          score={4_120}
+          previousBest={3_000}
+          onPlayAgain={onPlayAgain}
+          onResults={onResults}
+          reducedMotion
+        />,
+      );
+
+      await fireEvent.press(result.getByTestId("run-end-play-again"));
+      await fireEvent.press(result.getByTestId("run-end-results"));
+      expect(onPlayAgain).toHaveBeenCalledTimes(1);
+      expect(onResults).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the exits open while only CONTINUE is held", async () => {
+      const onContinue = jest.fn();
+      const { view, onPlayAgain } = panel({
+        disabled: true,
+        exitsDisabled: false,
+        continueOffer: { noAd: false, pending: true, onContinue },
+      });
+      const result = await view;
+
+      expect(result.getByTestId("run-end-play-again").props.accessibilityState.disabled).toBe(
+        false,
+      );
+      await fireEvent.press(result.getByTestId("run-end-continue"));
+      expect(onContinue).not.toHaveBeenCalled();
+      await fireEvent.press(result.getByTestId("run-end-play-again"));
+      expect(onPlayAgain).toHaveBeenCalledTimes(1);
+    });
+
     it("does not continue once PLAY AGAIN has been chosen", async () => {
       const onContinue = jest.fn();
       const result = await panel({ continueOffer: { noAd: false, onContinue } }).view;

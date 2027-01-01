@@ -12,11 +12,17 @@ type RunEndPanelProps = {
   score: number;
   /** The best this run was played against, before it was saved. */
   previousBest: number;
-  onPlayAgain: () => void;
-  onResults: () => void;
+  /** Each returns false when it did not act (the screen was not free to
+   *  leave after all): the panel then stays open to a later tap. */
+  onPlayAgain: () => boolean | void;
+  onResults: () => boolean | void;
   /** While something else owns the screen (a reward in flight), the buttons
    *  do nothing and stay usable afterwards. */
   disabled?: boolean;
+  /** For PLAY AGAIN and "see results" alone, in place of `disabled`: while
+   *  CONTINUE only waits for its advertisement, leaving gives it up (retest
+   *  leftover R2). Defaults to `disabled`. */
+  exitsDisabled?: boolean;
   reducedMotion?: boolean;
   /** The run's one continue (stage 4a). Absent when the run has none left.
    *  `noAd`: no advertisement could be shown; the button then offers to try
@@ -47,6 +53,7 @@ export function RunEndPanel({
   onPlayAgain,
   onResults,
   disabled = false,
+  exitsDisabled = disabled,
   reducedMotion,
   continueOffer,
 }: RunEndPanelProps) {
@@ -73,14 +80,14 @@ export function RunEndPanel({
   // One way on: once either button has acted, neither acts again.
   const chosenRef = useRef(false);
   const choose = useCallback(
-    (action: () => void) => () => {
-      if (disabled || chosenRef.current) {
+    (action: () => boolean | void) => () => {
+      if (exitsDisabled || chosenRef.current) {
         return;
       }
       chosenRef.current = true;
-      action();
+      if (action() === false) chosenRef.current = false;
     },
-    [disabled],
+    [exitsDisabled],
   );
   // The continue is not one way on: an advertisement closed early comes back
   // to this same panel, with every button still there.
@@ -171,7 +178,7 @@ export function RunEndPanel({
           style={styles.playAgain}
           accessibilityRole="button"
           accessibilityLabel="Play again"
-          accessibilityState={{ disabled }}
+          accessibilityState={{ disabled: exitsDisabled }}
           testID="run-end-play-again"
         >
           <Text style={styles.playAgainText}>PLAY AGAIN</Text>
@@ -182,7 +189,7 @@ export function RunEndPanel({
           style={styles.results}
           accessibilityRole="button"
           accessibilityLabel="See results"
-          accessibilityState={{ disabled }}
+          accessibilityState={{ disabled: exitsDisabled }}
           testID="run-end-results"
         >
           <Text style={styles.resultsText}>see results</Text>

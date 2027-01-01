@@ -798,14 +798,26 @@ export function GameView({
       });
   }, [animator, controller, defuseOutcome, feedback, flushActiveRun, free, reward, state, track]);
 
-  const handleEndRun = useCallback(() => {
-    if (reward.pending || resultsTransitionRef.current) {
-      return;
-    }
+  // Set while CONTINUE's request is out. While it only waits for its
+  // advertisement, the run-end panel's exits give it up and leave at once
+  // (retest leftover R2); once the advertisement is being shown they wait.
+  const continueInFlightRef = useRef(false);
+  const exitFreed = useCallback(
+    () => !reward.pending || (continueInFlightRef.current && reward.giveUp()),
+    [reward],
+  );
+
+  const handleEndRun = useCallback((): boolean => {
+    if (resultsTransitionRef.current) return false;
     resultsTransitionRef.current = true;
+    if (!exitFreed()) {
+      resultsTransitionRef.current = false;
+      return false;
+    }
     feedback.emit("uiTap");
     onResults?.();
-  }, [feedback, onResults, reward.pending]);
+    return true;
+  }, [exitFreed, feedback, onResults]);
 
   const handlePause = useCallback(() => {
     // Pausing mid-reward is disallowed so the confirm/overlay stack stays sane.
@@ -898,7 +910,6 @@ export function GameView({
   // event. One closed early leaves the same panel; one that cannot be shown
   // turns the button into the no-ad line for this panel.
   const [noAdFor, setNoAdFor] = useState<string | null>(null);
-  const continueInFlightRef = useRef(false);
   const continueAvailable = endKey !== null && canRevive(state);
   const handleContinue = useCallback(() => {
     if (reward.pending || continueInFlightRef.current || endKey === null || !canRevive(state)) {
@@ -939,7 +950,11 @@ export function GameView({
         // review).
         if (earnedCopy && sameEndedRun()) controller.revive();
         track({ name: "continue_result", result: rewardOutcome(result) });
-        if (result === "unavailable" || result === "error") {
+        // Not once the player has left this panel: given up, it answers
+        // `unavailable`, and the panel must not flash the no-ad line while
+        // PLAY AGAIN finishes leaving.
+        const left = leavingRef.current || resultsTransitionRef.current;
+        if ((result === "unavailable" || result === "error") && !left) {
           setNoAdFor(endKey);
         }
       })
@@ -1010,24 +1025,22 @@ export function GameView({
   useEffect(() => {
     leavingRef.current = false;
   }, [endKey]);
-  const handlePlayAgain = useCallback(() => {
-    if (reward.pending || endKey === null || playAgainForRef.current === endKey) {
-      return;
+  const handlePlayAgain = useCallback((): boolean => {
+    if (endKey === null || playAgainForRef.current === endKey) {
+      return false;
+    }
+    // Set first, so a CONTINUE request given up below is no longer wanted.
+    leavingRef.current = true;
+    if (!exitFreed()) {
+      leavingRef.current = false;
+      return false;
     }
     playAgainForRef.current = endKey;
-    leavingRef.current = true;
     feedback.emit("uiTap");
     clearPendingUi();
     (onPlayAgain ?? onRestart ?? controller.restart)();
-  }, [
-    clearPendingUi,
-    controller.restart,
-    endKey,
-    feedback,
-    onPlayAgain,
-    onRestart,
-    reward.pending,
-  ]);
+    return true;
+  }, [clearPendingUi, controller.restart, endKey, exitFreed, feedback, onPlayAgain, onRestart]);
 
   const handleHome = useCallback(() => {
     if (homeTransitionRef.current) {
@@ -1327,6 +1340,7 @@ export function GameView({
             onPlayAgain={handlePlayAgain}
             onResults={handleEndRun}
             disabled={reward.pending}
+            exitsDisabled={reward.pending && reward.waitingFor !== REWARD_PLACEMENTS.continue}
             reducedMotion={reducedMotion}
             continueOffer={continueOffer}
           />

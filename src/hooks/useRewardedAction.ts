@@ -37,6 +37,17 @@ export type RewardedAction = {
   /** True while a reward request is outstanding anywhere in the app: screens
    *  lock conflicting input and their exits on this. */
   pending: boolean;
+  /** The placement of this caller's request while it still waits for its
+   *  advertisement (not yet being shown), or null. Only such a request can be
+   *  given up. */
+  waitingFor: RewardedPlacement | null;
+  /** Gives up this caller's request while it still waits for its
+   *  advertisement (retest leftover R2): it is no longer wanted, so nothing is
+   *  shown and nothing granted; `afterShow` runs and the app-wide gate is
+   *  released at once; `run` answers `unavailable`. Returns false, changing
+   *  nothing, when there is no such request or its advertisement is already
+   *  being shown. */
+  giveUp: () => boolean;
 };
 
 export type RewardedActionOptions = {
@@ -46,6 +57,8 @@ export type RewardedActionOptions = {
   /** Restore lifecycle resources after native rewarded UI resolves or throws. */
   afterShow?: () => void;
 };
+
+type WaitingRequest = { giveUp: () => boolean };
 
 /** Wraps the injected `AdService` with the state-safety the run lifecycle
  *  needs: an app-wide single-flight gate (no overlapping or duplicate
@@ -59,6 +72,9 @@ export function useRewardedAction(options: RewardedActionOptions = {}): Rewarded
   // Without a provider gate (a component drawn alone), a gate of its own.
   const [localPending, setLocalPending] = useState(false);
   const localInFlightRef = useRef(false);
+  // This caller's request while it still waits for its advertisement.
+  const [waitingFor, setWaitingFor] = useState<RewardedPlacement | null>(null);
+  const waitingRef = useRef<WaitingRequest | null>(null);
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -102,6 +118,13 @@ export function useRewardedAction(options: RewardedActionOptions = {}): Rewarded
       let restored = false;
       let tried = false;
       let applied = false;
+      // Given up while waiting (`giveUp`); being shown once the adapter says
+      // so; released once this request has handed the gate back. Each request
+      // releases it at most once, so a late answer never ends the hold of a
+      // request begun after it was given up.
+      let givenUp = false;
+      let showing = false;
+      let released = false;
       const applyOnce = () => {
         if (tried) return;
         tried = true;
@@ -141,46 +164,85 @@ export function useRewardedAction(options: RewardedActionOptions = {}): Rewarded
           reportCaught("reward", error, { placement, phase: "after_show" });
         }
       };
-      try {
-        await beforeShow?.();
-        result = await adService.showRewarded(placement, {
-          onEarned,
-          stillWanted: handlers.stillWanted,
-        });
-        // Only a reward advertisement watched to the end (its reward earned)
-        // starts the two-minute gap before the advertisement between runs;
-        // one closed early changes nothing (owner decision of 2027-01-01,
-        // "Only watched ads count"). An earned reward whose show then ended
-        // in error was still watched.
-        if (result === "earned" || tried) startGap();
-        // One closed early used its advertisement up while the offer still
-        // stands: the next loads now, for the next tap (retest leftover R1).
-        // Never after a tap that found none: that tap's own load is left to
-        // finish for the next. A preload never asks the consent form.
-        if (result === "closed" && !tried) {
-          void adService.preloadRewarded(placement).catch(() => {});
-        }
-        // A service that does not report the earned event: applied now.
-        if (result === "earned") applyOnce();
-        // The native overlay has closed. Restore feedback before presenting an
-        // applied reward so its success cue is not dropped by the
-        // interruption gate.
-        restoreAfterShow();
-        if (result === "earned" && applied && mountedRef.current) {
-          handlers.present?.();
-        }
-      } catch (error) {
-        // Ad SDK failure: treated as "error" (no reward), reported for
-        // diagnostics. The placement id is a safe enumerated value.
-        reportCaught("reward", error, { placement });
-      } finally {
-        restoreAfterShow();
+      const request: WaitingRequest = {
+        giveUp: () => {
+          if (givenUp || showing || released) return false;
+          givenUp = true;
+          restoreAfterShow();
+          release();
+          answerGivenUp("unavailable");
+          return true;
+        },
+      };
+      const stopWaiting = () => {
+        if (waitingRef.current !== request) return;
+        waitingRef.current = null;
+        if (mountedRef.current) setWaitingFor(null);
+      };
+      const release = () => {
+        if (released) return;
+        released = true;
+        stopWaiting();
         end();
-      }
-      return result;
+      };
+      let answerGivenUp: (value: RewardedResult) => void = () => {};
+      const answeredGivenUp = new Promise<RewardedResult>((resolve) => {
+        answerGivenUp = resolve;
+      });
+      waitingRef.current = request;
+      if (mountedRef.current) setWaitingFor(placement);
+
+      const shown = (async (): Promise<RewardedResult> => {
+        try {
+          await beforeShow?.();
+          // Given up while the run was being saved: nothing is asked for.
+          if (givenUp) return "unavailable";
+          result = await adService.showRewarded(placement, {
+            onEarned,
+            stillWanted: () => !givenUp && (handlers.stillWanted?.() ?? true),
+            onShowing: () => {
+              showing = true;
+              stopWaiting();
+            },
+          });
+          // Only a reward advertisement watched to the end (its reward earned)
+          // starts the two-minute gap before the advertisement between runs;
+          // one closed early changes nothing (owner decision of 2027-01-01,
+          // "Only watched ads count"). An earned reward whose show then ended
+          // in error was still watched.
+          if (result === "earned" || tried) startGap();
+          // One closed early used its advertisement up while the offer still
+          // stands: the next loads now, for the next tap (retest leftover R1).
+          // Never after a tap that found none: that tap's own load is left to
+          // finish for the next. A preload never asks the consent form.
+          if (result === "closed" && !tried && !givenUp) {
+            void adService.preloadRewarded(placement).catch(() => {});
+          }
+          // A service that does not report the earned event: applied now.
+          if (result === "earned") applyOnce();
+          // The native overlay has closed. Restore feedback before presenting an
+          // applied reward so its success cue is not dropped by the
+          // interruption gate.
+          restoreAfterShow();
+          if (result === "earned" && applied && !givenUp && mountedRef.current) {
+            handlers.present?.();
+          }
+        } catch (error) {
+          // Ad SDK failure: treated as "error" (no reward), reported for
+          // diagnostics. The placement id is a safe enumerated value.
+          reportCaught("reward", error, { placement });
+        } finally {
+          restoreAfterShow();
+          release();
+        }
+        return result;
+      })();
+      return Promise.race([shown, answeredGivenUp]);
     },
     [adService, afterShow, beforeShow, end, tryBegin, updateProfile],
   );
 
-  return { run, pending: gate ? gate.pending : localPending };
+  const giveUp = useCallback((): boolean => waitingRef.current?.giveUp() ?? false, []);
+
+  return { run, pending: gate ? gate.pending : localPending, waitingFor, giveUp };
 }

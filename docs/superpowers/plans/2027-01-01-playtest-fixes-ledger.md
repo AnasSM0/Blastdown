@@ -1206,3 +1206,59 @@ an obvious cause. Inferred, not proven.
   the form only at the next leave, so nothing can load before then, and the
   first due advertisement is missed that time.
 - `docs/MONETIZATION.md`: one line on when it is loaded ahead.
+
+## R2. PLAY AGAIN and "see results" ignored taps during CONTINUE's wait
+
+Done the full way: either exit now gives the pending request up and leaves at
+once. Not unsafe, because a request that is only waiting has shown nothing and
+granted nothing, and the adapter already keeps an advertisement that arrives
+for a tap nobody wants any more for the next tap (device item D1).
+
+- Cause: the run-end panel's buttons were all disabled while any reward
+  request was out (`disabled={reward.pending}`), and the app-wide reward gate
+  stays held until the adapter answers, up to the 6-second tap wait. Only
+  setting "no longer wanted" would not do: the gate would still lock the next
+  run's board and Pause for those seconds.
+- Tests, failing first unless noted:
+  - `useRewardedAction` "giving up a request that is still waiting": "releases
+    the gate at once, is no longer wanted and answers unavailable", "does
+    nothing once the advertisement is being shown", "given up while the run is
+    still being saved, it never asks for the advertisement", "a request begun
+    after it keeps the gate when the given-up one settles".
+  - The adapter: "tells the caller just before it shows; never for a tap no
+    longer wanted".
+  - `RunEndPanel`: "an exit that did not act leaves both exits open to a later
+    tap", "keeps the exits open while only CONTINUE is held".
+  - `rewardsKeptAndLocked` "R2": "PLAY AGAIN gives the request up and starts
+    the next run, which takes a move" (Pause opens at once; the late answer
+    grants nothing), "see results gives the request up and opens the results
+    at once", and "once the advertisement is being shown the exits wait; both
+    work after it closes" (passed before too: it pins that the exits still
+    wait once the advertisement is opening).
+- Fix:
+  - The adapter tells the caller `onShowing` just before it asks an
+    advertisement to show, after the last "still wanted" check (Google's
+    adapter and the stand-in). From then on a request cannot be given up: the
+    advertisement may already be opening, and its reward must still count.
+  - `useRewardedAction` gains `waitingFor` and `giveUp()`. Giving up marks the
+    request no longer wanted, runs `afterShow` (the sound comes back before the
+    advertisement between runs may pause it again), hands the gate back at
+    once and answers `unavailable`. Each request hands the gate back at most
+    once, so its late answer never ends a later request's hold. A request
+    given up while the run is still being saved never asks for one.
+  - The game screen lets the exits through while the request out is
+    CONTINUE's and only waiting: each exit first gives it up, then leaves as
+    before (PLAY AGAIN's leave path, the between-runs advertisement if due).
+    An exit that could not leave (the advertisement had begun to show)
+    reports so, and the panel keeps both exits open for a later tap.
+  - The panel's CONTINUE stays disabled and busy while waiting; PLAY AGAIN and
+    "see results" stay enabled (`exitsDisabled`).
+  - A given-up continue does not put "No ad is ready." on the panel being
+    left.
+- Statistics: a given-up continue is reported as `continue_result` with the
+  existing outcome `unavailable`; no new event or field.
+- Not covered: the consent form raised by CONTINUE's own load covers the
+  screen, so neither exit can be tapped while it is up; a form that never
+  answers is still bounded by its 120-second limit.
+- Spec section 2 (the continue) gained one sentence saying the exits work
+  during the wait.

@@ -865,6 +865,38 @@ describe("GoogleMobileAdsService device playtest items (2027-01-01)", () => {
       expect(result).toBe("closed");
     });
 
+    // Retest leftover R2: the caller may give a waiting request up until the
+    // advertisement is asked to show, and is told that moment.
+    it("tells the caller just before it shows; never for a tap no longer wanted", async () => {
+      jest.useFakeTimers();
+      const { ads, service } = harness();
+      const order: string[] = [];
+      let wanted = true;
+      void service.showRewarded("rewarded_continue", {
+        stillWanted: () => wanted,
+        onShowing: () => order.push("showing"),
+      });
+      await flush(100);
+      (ads[0].show as jest.Mock).mockImplementation(() => {
+        order.push("show");
+        return Promise.resolve();
+      });
+      ads[0].emit(RewardedAdEventType.LOADED);
+      await flush(50);
+      expect(order).toEqual(["showing", "show"]);
+      ads[0].emit(AdEventType.CLOSED);
+      await flush();
+
+      const onShowing = jest.fn();
+      void service.showRewarded("rewarded_continue", { stillWanted: () => wanted, onShowing });
+      await flush(100);
+      wanted = false;
+      ads[1].emit(RewardedAdEventType.LOADED);
+      await flush(50);
+      expect(onShowing).not.toHaveBeenCalled();
+      expect(ads[1].show).not.toHaveBeenCalled();
+    });
+
     it("the wait stops while the consent form is up", async () => {
       jest.useFakeTimers();
       const { ads, sdk, service } = harness();

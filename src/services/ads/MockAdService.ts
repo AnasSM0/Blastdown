@@ -71,6 +71,7 @@ export function createMockAdService(config: MockAdServiceConfig = {}): AdService
       options: RewardedShowOptions = {},
     ): Promise<RewardedResult> {
       if (options.stillWanted && !options.stillWanted()) return "unavailable";
+      options.onShowing?.();
       shown.push(placement);
       const result = nextRewarded(placement);
       // As Google does: the reward is reported before the advertisement closes.

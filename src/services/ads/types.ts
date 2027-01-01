@@ -26,6 +26,11 @@ export type RewardedShowOptions = {
   /** Asked just before the advertisement would be shown. False: it is not
    *  shown (it is kept for the next request) and the answer is `unavailable`. */
   stillWanted?: () => boolean;
+  /** Called once, just before the advertisement is asked to show, after the
+   *  last `stillWanted`. From then on the caller can no longer give the
+   *  request up: the advertisement may already be opening (retest leftover
+   *  R2). */
+  onShowing?: () => void;
 };
 
 /** What a caller of `showInterstitial` may be told along the way. */

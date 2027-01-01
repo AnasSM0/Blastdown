@@ -601,6 +601,11 @@ export function createGoogleMobileAdsService(
             }
             stopWaiting();
             formWatchers.delete(watchForm);
+            try {
+              options.onShowing?.();
+            } catch {
+              // The caller's own failure; the advertisement goes on.
+            }
             void presentRewarded(loaded.ad, options.onEarned).then(answer);
           },
           () => answer("error"),

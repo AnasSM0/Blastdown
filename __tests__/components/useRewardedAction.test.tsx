@@ -3,7 +3,11 @@ import type { ReactNode } from "react";
 
 import { AdServiceProvider } from "../../src/services/ads/AdServiceProvider";
 import { createMockAdService } from "../../src/services/ads/MockAdService";
-import type { AdService } from "../../src/services/ads/types";
+import type {
+  AdService,
+  RewardedResult,
+  RewardedShowOptions,
+} from "../../src/services/ads/types";
 import { useRewardedAction } from "../../src/hooks/useRewardedAction";
 import { STORAGE_KEYS } from "../../src/services/storage";
 import { defaultProfile } from "../../src/services/storage/schemas";
@@ -158,6 +162,141 @@ describe("useRewardedAction", () => {
 
     expect(afterShow).toHaveBeenCalledTimes(1);
     expect(result.current.pending).toBe(false);
+  });
+
+  // Retest leftover R2 (2027-01-01): the run-end panel's exits ignored taps
+  // for up to six seconds while CONTINUE looked for its advertisement. The
+  // request can now be given up while it waits, never once it is shown.
+  describe("giving up a request that is still waiting", () => {
+    function heldAds() {
+      const shows: {
+        options: RewardedShowOptions;
+        answer: (result: RewardedResult) => void;
+      }[] = [];
+      const service: AdService = {
+        ...createMockAdService(),
+        showRewarded: (_placement, options = {}) =>
+          new Promise<RewardedResult>((resolve) => {
+            shows.push({ options, answer: resolve });
+          }),
+      };
+      return { service, shows };
+    }
+
+    it("releases the gate at once, is no longer wanted and answers unavailable", async () => {
+      const { service, shows } = heldAds();
+      const afterShow = jest.fn();
+      const apply = jest.fn(() => true);
+      const { result } = await renderHook(() => useRewardedAction({ afterShow }), {
+        wrapper: wrapperFor(service),
+      });
+      let outcome: Promise<RewardedResult> = Promise.resolve("error");
+      await act(async () => {
+        outcome = result.current.run("rewarded_continue", { apply });
+      });
+      expect(result.current.pending).toBe(true);
+      expect(result.current.waitingFor).toBe("rewarded_continue");
+
+      let gaveUp = false;
+      await act(async () => {
+        gaveUp = result.current.giveUp();
+      });
+      expect(gaveUp).toBe(true);
+      expect(result.current.pending).toBe(false);
+      expect(result.current.waitingFor).toBeNull();
+      expect(afterShow).toHaveBeenCalledTimes(1);
+      expect(shows[0].options.stillWanted?.()).toBe(false);
+      await expect(outcome).resolves.toBe("unavailable");
+
+      // The late answer changes nothing.
+      await act(async () => {
+        shows[0].answer("unavailable");
+      });
+      expect(apply).not.toHaveBeenCalled();
+      expect(afterShow).toHaveBeenCalledTimes(1);
+    });
+
+    it("does nothing once the advertisement is being shown", async () => {
+      const { service, shows } = heldAds();
+      const { result } = await renderHook(() => useRewardedAction(), {
+        wrapper: wrapperFor(service),
+      });
+      let outcome: Promise<RewardedResult> = Promise.resolve("error");
+      await act(async () => {
+        outcome = result.current.run("rewarded_continue", { apply: () => true });
+      });
+      await act(async () => {
+        shows[0].options.onShowing?.();
+      });
+      expect(result.current.waitingFor).toBeNull();
+
+      let gaveUp = true;
+      await act(async () => {
+        gaveUp = result.current.giveUp();
+      });
+      expect(gaveUp).toBe(false);
+      expect(result.current.pending).toBe(true);
+      expect(shows[0].options.stillWanted?.()).toBe(true);
+      await act(async () => {
+        shows[0].answer("closed");
+        await outcome;
+      });
+      expect(result.current.pending).toBe(false);
+    });
+
+    it("given up while the run is still being saved, it never asks for the advertisement", async () => {
+      const { service, shows } = heldAds();
+      let saved: () => void = () => {};
+      const beforeShow = () =>
+        new Promise<void>((resolve) => {
+          saved = resolve;
+        });
+      const { result } = await renderHook(() => useRewardedAction({ beforeShow }), {
+        wrapper: wrapperFor(service),
+      });
+      let outcome: Promise<RewardedResult> = Promise.resolve("error");
+      await act(async () => {
+        outcome = result.current.run("rewarded_continue", { apply: () => true });
+      });
+      await act(async () => {
+        result.current.giveUp();
+      });
+      await act(async () => {
+        saved();
+        await outcome;
+      });
+      expect(shows).toHaveLength(0);
+    });
+
+    it("a request begun after it keeps the gate when the given-up one settles", async () => {
+      const { service, shows } = heldAds();
+      const { result } = await renderHook(() => useRewardedAction(), {
+        wrapper: wrapperFor(service),
+      });
+      await act(async () => {
+        void result.current.run("rewarded_continue", { apply: () => true });
+      });
+      await act(async () => {
+        result.current.giveUp();
+      });
+      let second: Promise<RewardedResult> = Promise.resolve("error");
+      await act(async () => {
+        second = result.current.run("rewarded_freeze", { apply: () => true });
+      });
+      expect(result.current.pending).toBe(true);
+
+      await act(async () => {
+        shows[0].answer("unavailable");
+      });
+      expect(result.current.pending).toBe(true);
+      expect(result.current.waitingFor).toBe("rewarded_freeze");
+
+      await act(async () => {
+        shows[1].answer("closed");
+        await second;
+      });
+      expect(result.current.pending).toBe(false);
+    });
   });
 
   describe("the pace of advertisements between runs (stage 4a)", () => {

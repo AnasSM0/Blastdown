@@ -95,7 +95,10 @@ between runs feels like, and only they exercise the consent form.
 - The advertisement is loaded when the player taps CONTINUE (earlier only once
   the consent answer is known). If none can be loaded, the button turns into
   the same "no ad right now" line the game already uses. Closing the
-  advertisement early grants nothing and returns to the same panel.
+  advertisement early grants nothing and returns to the same panel. While the
+  advertisement is still being looked for, PLAY AGAIN and "see results" work:
+  either gives the request up and leaves at once, and an advertisement that
+  comes later is never shown and grants nothing (retest, 2027-01-01).
 - After the advertisement is earned, the blast clears the two fullest rows and
   the two fullest columns. Fullness is counted once, on the board as it stood
   when the run ended, and rubble counts as filled. A tie goes to the row
