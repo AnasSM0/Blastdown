@@ -1151,3 +1151,57 @@ as before: test first, one commit per item, no emulator, no build, no push.
   form) when a paid power-up becomes due; CONTINUE's preload already did so at
   the end of a player's first run. No doc names a moment for that request.
 - `docs/MONETIZATION.md`: the CONTINUE preload bullet now names all five.
+
+## R3. The first due advertisement between runs missing on 1 of 3 cleared profiles
+
+What happens on a first-ever launch, from the code:
+
+1. At start nothing talks to Google: the start-up warm-up
+   (`useWarmBetweenRunsAd`) waits until a run has finished, and the consent
+   form is never asked before the first finished run is left.
+2. Run 1 ends. CONTINUE's preload asks Google for the consent information (no
+   form), then starts the advertisement system and loads a reward
+   advertisement. This is the first advertisement request of the profile.
+3. PLAY AGAIN on run 1 counts it (`finishedRuns` 1). The start-up warm-up and
+   the leave itself then load the advertisement between runs, joining the
+   same consent request. The leave waits at most `CONSENT_INFO_WAIT_MS` for
+   it and raises the form if one is needed (the approved moment).
+4. If the consent information fails or takes longer than
+   `CONSENT_INFO_LIMIT_MS` (15 s), or the system does not start within
+   `ADS_START_LIMIT_MS`, every one of those attempts ends with nothing, and
+   the failure is forgotten so the next request asks again. But nothing asked
+   again until run 2 ended: the next requests were CONTINUE's preload on run
+   2's panel and the leave of run 2, exactly when the advertisement was due,
+   and a leave never waits for a load. So none showed, and the one loaded
+   then showed at the next exit.
+
+This matches the device log in the retest: no advertisement request at all
+when run 1 ended and was left (12:02), the first at 12:04:50, about when run 2
+ended. Had the information merely been slow (between 2 and 15 s), the load
+would have gone ahead when it arrived, and a request would show in the log
+at 12:02. So one of the three steps in point 4 failed; the log the tester kept
+(`.local/tmp/rt`) has no Google lines, so which one is not established. The
+profile had been cleared offline and the network turned back on shortly
+before; that may be why. Inferred, not proven.
+
+- Fault that can be fixed without asking for consent earlier: no retry
+  between the failed attempt and the leave at which the advertisement is due.
+- Tests (`__tests__/integration/betweenRunsAdRetry.test.tsx`), failing first:
+  "is loaded during the next run and shown when that run is left" (Google's
+  adapter over a fake SDK whose consent information fails once: before, no
+  load until the leave and none shown), and "at the start of a run, once a run
+  has finished, and again after a minute of play". Passing before and after:
+  "not before any run has finished: none can be due when this one is left".
+- Fix: the game screen loads the advertisement between runs at the start of
+  each normal run once a run has finished, and once more when the run has
+  been played `BETWEEN_RUNS_AD_RETRY_AFTER_PLAY_MS` (one minute, from its start
+  to its last move; a new setting). Run start alone can join an attempt that
+  is about to run out of time, so the second point comes later. It uses the
+  same form-free load as before: nothing is loaded until the consent answer
+  allows it, and a load on its way or one already loaded is kept. Never a
+  Daily, practice or the tutorial.
+- Inherent in the approved timing, unchanged: a player who needs the consent
+  form but whose consent information was too slow when run 1 was left gets
+  the form only at the next leave, so nothing can load before then, and the
+  first due advertisement is missed that time.
+- `docs/MONETIZATION.md`: one line on when it is loaded ahead.

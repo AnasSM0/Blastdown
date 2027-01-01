@@ -76,6 +76,7 @@ import { usePieceDrag } from "../src/hooks/usePieceDrag";
 import { useRewardOutcome } from "../src/hooks/useRewardOutcome";
 import { AudioServiceProvider } from "../src/services/audio";
 import type { AudioService } from "../src/services/audio";
+import { BETWEEN_RUNS_AD_RETRY_AFTER_PLAY_MS } from "../src/config/ads";
 import { bestBeforeRun, bestScoreFor, runId } from "../src/services/profile/settlement";
 import { StorageServiceProvider, createMemoryStorageService } from "../src/services/storage";
 import { SettingsProvider, useSettings } from "../src/state/SettingsProvider";
@@ -1550,6 +1551,28 @@ export default function GameScreen() {
         runId(heldRunRef.current) === ended,
     );
   }, [controller, leaveFinishedRun, settleCurrentRun, startNewRun]);
+
+  // Once a run has finished, a normal run loads the advertisement between runs
+  // at its start and again a minute into play (retest leftover R3): an earlier
+  // attempt that loaded nothing is tried again well before the run is left,
+  // since leaving never waits for a load. It never asks the consent form and
+  // loads only once the consent answer allows it.
+  const adService = useAdService();
+  const liveRun = controller.state;
+  const warmBetweenRunsAd =
+    loaded &&
+    loadedRun === "normal" &&
+    !held &&
+    liveRun.status === "playing" &&
+    profile.finishedRuns >= 1
+      ? `${runId(liveRun)}:${
+          liveRun.lastUpdatedAt - liveRun.startedAt >= BETWEEN_RUNS_AD_RETRY_AFTER_PLAY_MS
+        }`
+      : null;
+  useEffect(() => {
+    if (warmBetweenRunsAd === null) return;
+    void adService.preloadInterstitial().catch(() => {});
+  }, [adService, warmBetweenRunsAd]);
 
   // A scored try closed by the Daily (its day ended while it sat here) no
   // longer counts, so the screen gives way to Home. A try that ends by being

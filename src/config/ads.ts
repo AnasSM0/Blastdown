@@ -27,6 +27,15 @@ export const FULL_SCREEN_AD_MIN_GAP_MS = 120_000;
  *  player leaves a run; it never appears in the middle of a run. */
 export const CONSENT_INFO_WAIT_MS = 2_000;
 
+/** Once a run has finished, each normal run loads the advertisement between
+ *  runs at its start and once more when it has been played this long, measured
+ *  from its start to its last move (retest leftover R3). An earlier attempt
+ *  that loaded nothing (consent information or the start of the advertisement
+ *  system failing or too slow) is then tried again well before the run is
+ *  left, since leaving never waits for a load. A load on its way, or one
+ *  already loaded, is kept; it never asks the consent form. */
+export const BETWEEN_RUNS_AD_RETRY_AFTER_PLAY_MS = 60_000;
+
 /** If Google's advertisement between runs never reports that it closed, it is
  *  taken as closed this long after the game is back in front, so the player is
  *  never left on a screen that does not answer. */

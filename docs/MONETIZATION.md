@@ -56,6 +56,9 @@ finished run. The pace ("Standard", `src/config/ads.ts`, kept in the profile by
 - If an advertisement between runs never reports that it closed, it counts as
   closed three seconds after the game is back in front.
 - One that is not loaded is skipped and stays due; the player is never held.
+  So it is loaded ahead: at start once a run has finished, when a finished
+  run is left, and in each normal run at its start and again a minute into
+  play, never asking the form (retest, 2027-01-01).
 - Sound and music pause while it is on screen.
 
 ## Reward contract
