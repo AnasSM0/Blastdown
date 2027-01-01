@@ -600,3 +600,8 @@ planner. Not recorded in `docs/DECISIONS.md`, which this task may not touch.
   on). Writes now run one after another from the newest copy. Android's
   AsyncStorage runs its writes in order, so this does not explain the symptom
   on the emulator; it is fixed because it is cheap and certain.
+
+**Review Minor 4, follow-up.** `routeLinks.test.tsx` "a run started in the same
+update as the game screen opens it" starts the run and puts the game screen up
+in one update, as the buttons do; the game opens. A guard test (it passed);
+the on-phone pass the reviewer asked for is still not done.

@@ -112,6 +112,8 @@ export async function mountApp(
       await view.rerender(tree(screen));
       await act(async () => {});
     },
+    /** Puts `screen` up without its own act, for a caller already in one. */
+    rerender: (screen: ReactNode) => view.rerender(tree(screen)),
     savedProfile: (): PersistedProfile =>
       JSON.parse(storage.store.get(STORAGE_KEYS.profile) ?? "{}") as PersistedProfile,
   };

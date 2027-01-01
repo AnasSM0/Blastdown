@@ -117,4 +117,18 @@ describe("F11: routes opened by a link", () => {
     expect(app.view.getByTestId("results-screen")).toBeTruthy();
     await app.view.unmount();
   });
+
+  // Review of the playtest fixes, Minor 4: the buttons start the run and
+  // navigate in the same tick; the game must still open.
+  it("a run started in the same update as the game screen opens it", async () => {
+    const app = await mountApp();
+    await act(async () => {
+      app.p().session.startNewRun();
+      await app.rerender(<GameScreen />);
+    });
+    await act(async () => {});
+    expect(mockReplace).not.toHaveBeenCalledWith("/");
+    expect(app.view.queryByTestId("pause-button")).not.toBeNull();
+    await app.view.unmount();
+  });
 });
