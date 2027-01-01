@@ -86,12 +86,16 @@ function checkPush({ installed, runtimeVersion, parts, track = "test" }) {
 
 /** Throws when a build would carry the runtime version of an earlier build
  *  with other phone-level parts: a push for one would then reach the other. */
-function checkBuild({ installed, runtimeVersion, parts }) {
+function checkBuild({ installed, runtimeVersion, parts, track = "test" }) {
   if (!installed || runtimeVersion !== installed.runtimeVersion) return;
   const changed = changedParts(installed.parts, parts);
   if (changed.length === 0) return;
+  const where =
+    track === "closed"
+      ? "src/config/closedTestUpdates.json"
+      : "src/config/testUpdates.json and in android/app/src/main/res/values/strings.xml";
   throw new Error(
-    `Phone-level parts differ from build ${installed.versionCode}, which also has runtime version ${runtimeVersion}:\n${list(changed)}\nGive this build a new runtimeVersion in src/config/testUpdates.json and in android/app/src/main/res/values/strings.xml.`,
+    `Phone-level parts differ from build ${installed.versionCode}, which also has runtime version ${runtimeVersion}:\n${list(changed)}\nGive this build a new runtimeVersion in ${where}.`,
   );
 }
 
@@ -502,8 +506,9 @@ function readRecordArgs(args) {
 }
 
 /** The record of a closed-test build, made only from the commit it was built
- *  from and with the closed track's runtime version. */
-function closedBuildRecord({ versionCode, commit, head, runtimeVersion, parts }) {
+ *  from and with the closed track's runtime version, and never over an earlier
+ *  record that has the same runtime version with other phone-level parts. */
+function closedBuildRecord({ versionCode, commit, head, runtimeVersion, parts, previous = null }) {
   if (!head.startsWith(commit)) {
     throw new Error(
       `This tree is at ${head.slice(0, 12)}, not ${commit}. Check out the commit the build was made from (clean) and run this again.`,
@@ -514,6 +519,7 @@ function closedBuildRecord({ versionCode, commit, head, runtimeVersion, parts })
       `The closed track's runtime version is ${runtimeVersion}, not ${CLOSED_UPDATES.runtimeVersion}.`,
     );
   }
+  checkBuild({ installed: previous, runtimeVersion, parts, track: "closed" });
   return { versionCode, runtimeVersion, commit, parts };
 }
 
@@ -551,6 +557,15 @@ async function closedBuild(args) {
       `The closed track resolves to ${config.runtimeVersion}, not ${CLOSED_UPDATES.runtimeVersion}.`,
     );
   }
+  // Refused before anything is built: a second closed build with the runtime
+  // version of the recorded one but other phone-level parts (review of
+  // 2027-01-01).
+  checkBuild({
+    installed: readInstalledBuild("closed"),
+    runtimeVersion: config.runtimeVersion,
+    parts: await phoneLevelParts("closed"),
+    track: "closed",
+  });
   const { version } = require("../eas.json").cli;
   const commit = git("log", "-1", "--format=%h").trim();
   const shown = [
@@ -590,6 +605,7 @@ async function closedRecord(args) {
     head,
     runtimeVersion: config.runtimeVersion,
     parts: await phoneLevelParts("closed"),
+    previous: readInstalledBuild("closed"),
   });
   fs.writeFileSync(CLOSED_BUILD_FILE, `${JSON.stringify(record, null, 2)}\n`);
   console.log(

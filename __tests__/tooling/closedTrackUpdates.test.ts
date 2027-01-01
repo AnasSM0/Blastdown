@@ -30,7 +30,14 @@ const tool = require("../../scripts/test-updates.cjs") as {
     head: string;
     runtimeVersion: string;
     parts: Parts;
+    previous?: Record_ | null;
   }) => Record_;
+  checkBuild: (input: {
+    installed: Record_ | null;
+    runtimeVersion: string;
+    parts: Parts;
+    track?: Track;
+  }) => void;
   checkServed: (manifest: object, expected: { note: string; runtimeVersion: string }) => void;
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -193,5 +200,38 @@ describe("the closed-test cloud build", () => {
         parts: PARTS,
       }),
     ).toThrow(/play-36/);
+  });
+
+  // Independent review of 2027-01-01, Important 1: a second closed build must
+  // not reuse the runtime version of an earlier one with other phone-level
+  // parts, or a push for one would reach the other's phones.
+  it("refuses a second closed build that reuses the runtime version with other parts", () => {
+    const changed: Parts = { ...PARTS, "node_modules/expo-updates/android": "u2" };
+    const record = { versionCode: 37, commit: "abc1234", head: "abc1234def" };
+    expect(() =>
+      tool.closedBuildRecord({
+        ...record,
+        runtimeVersion: "play-36",
+        parts: changed,
+        previous: RECORDED,
+      }),
+    ).toThrow(/closedTestUpdates\.json/);
+    expect(() =>
+      tool.checkBuild({
+        installed: RECORDED,
+        runtimeVersion: "play-36",
+        parts: changed,
+        track: "closed",
+      }),
+    ).toThrow(/closedTestUpdates\.json/);
+    // The same parts (a build made again from the same commit) are fine.
+    expect(
+      tool.closedBuildRecord({
+        ...record,
+        runtimeVersion: "play-36",
+        parts: PARTS,
+        previous: RECORDED,
+      }),
+    ).toMatchObject({ versionCode: 37 });
   });
 });

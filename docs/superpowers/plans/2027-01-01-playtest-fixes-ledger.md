@@ -835,14 +835,25 @@ DONE, decided 2026-12-27; a new OPEN row for the closed-test build and channel),
 1. Set Expo's counter so the next build is 36:
    `npx eas-cli@23.2.0 build:version:set --platform android --profile closed-test`
    (enter 35).
-2. From a clean tree at the commit to build:
+2. Before the first `--run` (added after the review of 2027-01-01): make sure
+   Expo holds the app's Play upload key for Android. Every earlier build was
+   made on this computer from the hand-kept `android/`, so Expo may hold no
+   key, or a different one. `--run` starts `eas build` with `CI=1`, so a
+   missing key fails the build rather than asking; a key made up by Expo
+   would be refused by Play as the wrong upload key. Check it in Expo's
+   credentials for the project (by hand, or `eas credentials`, which this
+   session did not run) and upload the existing keystore if it is not there.
+3. From a clean tree at the commit to build:
    `node scripts/test-updates.cjs closed-build` (check the printed command),
-   then `node scripts/test-updates.cjs closed-build --run`.
-3. When Expo's build has finished, from the same commit:
+   then `node scripts/test-updates.cjs closed-build --run`. The run itself
+   also sets the test-build variables (`CI=1`, `NODE_ENV=production`,
+   `EXPO_NO_DOTENV=1`) and drops any `EXPO_PUBLIC_*`, `ADMOB_*` and
+   `BLASTDOWN_*` from the shell; the printed line does not show those.
+4. When Expo's build has finished, from the same commit:
    `node scripts/test-updates.cjs closed-record --version-code 36 --commit <sha>`,
    then commit `scripts/closed-test-build.json`.
-4. Upload the app bundle to the closed test by hand in Play Console.
-5. Later, reviewed fixes for the testers:
+5. Upload the app bundle to the closed test by hand in Play Console.
+6. Later, reviewed fixes for the testers:
    `node scripts/test-updates.cjs push --track closed --note "..."`.
 
 ## Rulings
@@ -1003,3 +1014,52 @@ played. `docs/privacy-policy.html` was rebuilt with
 effective date stays January 1, 2027. No test pinned the old sentence; the
 tooling tests (202) pass. `app/privacy.tsx`, `docs/PLAYSTORE_LISTING.md` and
 the gh-pages branch are untouched; the planner publishes the public page.
+
+## Independent review of the owner decisions and the closed-test setup
+
+One fresh reviewer (Fable 5.2, read-only) over `fb5de50`, `5d4f410` and the
+four setup commits `d524005`, `3f25b89`, `d5cf3c9`, `fc8ae2c`. Nothing
+Critical; nothing Important in P1 or P2. It checked and found sound: single
+counting of a given-up run (also across a death between the profile write and
+the save being cleared), the profile read after the settlement, the
+generation guard against a late clear, the Restart latch, the Pause and Back
+locks and their release on the new run, and `totalRuns` unchanged in meaning.
+
+- Important 1, fixed: nothing stopped a second closed build from keeping
+  runtime `play-36` with other phone-level parts; `closed-record` would
+  overwrite the record and `push --track closed` would then reach build 36's
+  phones with a bundle they cannot run. Test first
+  (`__tests__/tooling/closedTrackUpdates.test.ts`, "refuses a second closed
+  build that reuses the runtime version with other parts", failed: did not
+  throw). Now `closed-build` refuses before starting anything, and
+  `closed-record` refuses to write, when the recorded closed build has the
+  same runtime version and other parts; the message names
+  `src/config/closedTestUpdates.json`. The same parts (a build made again from
+  the same commit) still pass.
+- Important 2, operational, not code: the cloud build's signing key. Added as
+  step 2 of the planner commands above. Not checked here: no `eas` command was
+  run.
+- Minor 3: the printed build line leaves out the variables the run sets;
+  written into step 3 above, code unchanged.
+- Minor 4: `closed-record` trusts the typed version code and commit (it only
+  checks the tree is at that commit). Recorded; the planner types the version
+  code Expo reports.
+- Minor 5: `clearActiveRun` leaves the persistence hook's `activeRef` true
+  until the next render; a background flush in that gap (the advertisement
+  opening at once) would save the given-up run again, and a game killed then
+  would offer it under CONTINUE, not counted twice. Recorded, not changed.
+- Minor 6: "one minute of play" is measured start to last move, so a short
+  run resumed the next day counts (already the P2 ruling above). The planner
+  may want to show the owner this reading.
+- Minor 7: an advertisement between runs that never answers now holds the
+  Restart or NEW GAME wait with Back kept; the existing limits
+  (`FULL_SCREEN_AD_OPEN_LIMIT_MS`, `INTERSTITIAL_RETURN_GRACE_MS`) end a show
+  that does not open or does not report its close once the game is back in
+  front, and the consent form has its 120-second limit; a show that opens and
+  never closes while the game stays behind it is not bounded. Recorded.
+- Minor 8: a reminder tap during a wait can put Home over a still-mounted
+  game screen and the advertisement could then open over Home; PLAY AGAIN has
+  the same exposure. Recorded.
+- Test gaps it named and left: a failed profile write during a give-up; a
+  double tap on the Restart confirm (latched by `restartTransitionRef`); the
+  screen unmounting mid-wait.
