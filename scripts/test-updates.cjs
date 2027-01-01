@@ -5,6 +5,20 @@
  *   node scripts/test-updates.cjs before-build    (called by the build script)
  *   node scripts/test-updates.cjs after-build     (called by the build script)
  *
+ * The Google Play closed test has a track of its own (channel `closed`,
+ * runtime version `play-36`), built in Expo's cloud from the `closed-test`
+ * profile. Its commands:
+ *
+ *   node scripts/test-updates.cjs closed-build [--run]
+ *       checks the tree and prints the cloud build it would start; --run starts it
+ *   node scripts/test-updates.cjs closed-record --version-code 36 --commit <sha>
+ *       after that build, from the same commit: writes scripts/closed-test-build.json
+ *   node scripts/test-updates.cjs push --track closed [--note "what changed"]
+ *       the push, to the closed channel only
+ *
+ * A push without --track goes to `test` only; no command sends one export to
+ * both channels.
+ *
  * A pushed version holds only the game's script, pictures and sounds. Sent to
  * an installed app that lacks a phone-level part it needs, it would crash. So
  * the phone-level parts are hashed one by one: the build writes them down in
@@ -24,9 +38,11 @@ const { spawnSync } = require("node:child_process");
 
 const TEST_BUILD_ENV = require("./test-build-env.json");
 const TEST_UPDATES = require("../src/config/testUpdates.json");
+const CLOSED_UPDATES = require("../src/config/closedTestUpdates.json");
 
 const ROOT = path.resolve(__dirname, "..");
 const INSTALLED_BUILD_FILE = path.join(__dirname, "test-update-build.json");
+const CLOSED_BUILD_FILE = path.join(__dirname, "closed-test-build.json");
 const LOCAL_ONLY_PATHS = path.join(__dirname, "local-only-paths.gitignore");
 const WORK_DIR = path.join(ROOT, ".local", "tmp", "test-updates");
 const PENDING_BUILD_FILE = path.join(WORK_DIR, "pending-build.json");
@@ -47,10 +63,12 @@ function list(names) {
 }
 
 /** Throws unless the installed test build can run what this tree would push. */
-function checkPush({ installed, runtimeVersion, parts }) {
+function checkPush({ installed, runtimeVersion, parts, track = "test" }) {
   if (!installed) {
     throw new Error(
-      "No test build is recorded in scripts/test-update-build.json. Build one first.",
+      track === "closed"
+        ? "No closed-test build is recorded in scripts/closed-test-build.json. Record one first (closed-record)."
+        : "No test build is recorded in scripts/test-update-build.json. Build one first.",
     );
   }
   if (runtimeVersion !== installed.runtimeVersion) {
@@ -124,8 +142,10 @@ function folderHashes(root, folder) {
   return hashes;
 }
 
-/** Every phone-level part of this tree and its hash. */
-async function phoneLevelParts() {
+/** Every phone-level part of this tree and its hash. The closed track is
+ *  built in Expo's cloud, which never sees the hand-kept android/ folder: its
+ *  parts are Expo's fingerprint alone, under the closed-test environment. */
+async function phoneLevelParts(track = "test") {
   const { createFingerprintAsync, SourceSkips } = require("expo/fingerprint");
   const { sources } = await createFingerprintAsync(ROOT, {
     platforms: ["android"],
@@ -144,7 +164,7 @@ async function phoneLevelParts() {
     if (!source.hash) throw new Error(`Expo's fingerprint gave no hash for ${name}.`);
     parts[name] = source.hash.slice(0, 16);
   }
-  return { ...parts, ...folderHashes(ROOT, "android") };
+  return track === "closed" ? parts : { ...parts, ...folderHashes(ROOT, "android") };
 }
 
 // --- Push -----------------------------------------------------------------
@@ -157,13 +177,21 @@ function checkNote(note) {
 }
 
 function readPushArgs(args) {
-  if (args.length === 0) return { note: null };
-  if (args.length !== 2 || args[0] !== "--note" || args[1].startsWith("--")) {
-    throw new Error(
-      'Usage: node scripts/test-updates.cjs push [--note "what changed"]\nIt publishes to the test channel only and takes no other option.',
-    );
+  const usage = new Error(
+    'Usage: node scripts/test-updates.cjs push [--track closed] [--note "what changed"]\nWithout --track it publishes to the test channel only; with it, to the closed channel only. No other option.',
+  );
+  let note = null;
+  let track = "test";
+  const seen = new Set();
+  for (let index = 0; index < args.length; index += 2) {
+    const [name, value] = [args[index], args[index + 1]];
+    if (seen.has(name) || value === undefined || value.startsWith("--")) throw usage;
+    seen.add(name);
+    if (name === "--note") note = checkNote(value);
+    else if (name === "--track" && value === "closed") track = "closed";
+    else throw usage;
   }
-  return { note: checkNote(args[1]) };
+  return { note, track };
 }
 
 function checkTree(status) {
@@ -171,11 +199,11 @@ function checkTree(status) {
   throw new Error(`Commit or remove these changes first:\n${status.trimEnd()}`);
 }
 
-function updateArgs({ note, inputDir }) {
+function updateArgs({ note, inputDir, track = "test" }) {
   return [
     "update",
     "--channel",
-    TEST_UPDATES.channel,
+    track === "closed" ? CLOSED_UPDATES.channel : TEST_UPDATES.channel,
     "--platform",
     "android",
     "--message",
@@ -191,13 +219,14 @@ function updateArgs({ note, inputDir }) {
 
 /** The test build's environment. Nothing the shell holds can change what kind
  *  of version is exported. */
-function testBuildEnvironment(current, note) {
+function testBuildEnvironment(current, note, track = "test") {
   const kept = Object.entries(current).filter(
     ([name]) => !/^(EXPO_PUBLIC_|ADMOB_|BLASTDOWN_)/i.test(name),
   );
   return {
     ...Object.fromEntries(kept),
     ...TEST_BUILD_ENV,
+    ...(track === "closed" ? { BLASTDOWN_UPDATE_TRACK: "closed" } : {}),
     NODE_ENV: "production",
     CI: "1",
     EXPO_NO_DOTENV: "1",
@@ -206,8 +235,8 @@ function testBuildEnvironment(current, note) {
   };
 }
 
-function enterTestBuildEnvironment() {
-  const env = testBuildEnvironment(process.env);
+function enterTestBuildEnvironment(track = "test") {
+  const env = testBuildEnvironment(process.env, undefined, track);
   for (const name of Object.keys(process.env)) if (!(name in env)) delete process.env[name];
   Object.assign(process.env, env);
 }
@@ -217,9 +246,10 @@ function readConfig() {
   return getConfig(ROOT, { isPublicConfig: true, skipSDKVersionRequirement: true }).exp;
 }
 
-function readInstalledBuild() {
-  if (!fs.existsSync(INSTALLED_BUILD_FILE)) return null;
-  return JSON.parse(fs.readFileSync(INSTALLED_BUILD_FILE, "utf8"));
+function readInstalledBuild(track = "test") {
+  const file = track === "closed" ? CLOSED_BUILD_FILE : INSTALLED_BUILD_FILE;
+  if (!fs.existsSync(file)) return null;
+  return JSON.parse(fs.readFileSync(file, "utf8"));
 }
 
 function run(label, command, args, options = {}) {
@@ -311,8 +341,9 @@ async function fetchMainFileOnce({ url, headers }) {
 }
 
 async function push(args) {
-  const { note: givenNote } = readPushArgs(args);
-  enterTestBuildEnvironment();
+  const { note: givenNote, track } = readPushArgs(args);
+  const channel = track === "closed" ? CLOSED_UPDATES.channel : TEST_UPDATES.channel;
+  enterTestBuildEnvironment(track);
   checkTree(
     git(
       "-c",
@@ -330,10 +361,15 @@ async function push(args) {
 
   const config = readConfig();
   console.log("Comparing phone-level parts with the installed build...");
-  const installed = readInstalledBuild();
-  checkPush({ installed, runtimeVersion: config.runtimeVersion, parts: await phoneLevelParts() });
+  const installed = readInstalledBuild(track);
+  checkPush({
+    installed,
+    runtimeVersion: config.runtimeVersion,
+    parts: await phoneLevelParts(track),
+    track,
+  });
 
-  const env = testBuildEnvironment(process.env, note);
+  const env = testBuildEnvironment(process.env, note, track);
   fs.rmSync(EXPORT_DIR, { recursive: true, force: true });
   run(
     "The export",
@@ -362,7 +398,7 @@ async function push(args) {
   run(
     "The publish",
     process.execPath,
-    [npx, "--yes", `eas-cli@${version}`, ...updateArgs({ note, inputDir: EXPORT_DIR })],
+    [npx, "--yes", `eas-cli@${version}`, ...updateArgs({ note, inputDir: EXPORT_DIR, track })],
     {
       env: {
         ...env,
@@ -389,7 +425,7 @@ async function push(args) {
   console.log(
     [
       "",
-      `Pushed to the ${TEST_UPDATES.channel} channel, for installed build ${installed.versionCode} (${config.runtimeVersion}).`,
+      `Pushed to the ${channel} channel, for installed build ${installed.versionCode} (${config.runtimeVersion}).`,
       `  Note:    ${note}`,
       `  Commit:  ${commit} ${summary}`,
       `  Time:    ${served.createdAt}`,
@@ -439,7 +475,134 @@ async function afterBuild() {
   console.log(`Recorded build ${versionCode} in scripts/test-update-build.json. Commit that file.`);
 }
 
+// --- The closed test's cloud build ------------------------------------------
+
+/** What `eas` is asked to run for the closed test's build. */
+function closedBuildArgs() {
+  return ["build", "--profile", "closed-test", "--platform", "android"];
+}
+
+function readBuildArgs(args) {
+  if (args.length === 0) return { run: false };
+  if (args.length === 1 && args[0] === "--run") return { run: true };
+  throw new Error("Usage: node scripts/test-updates.cjs closed-build [--run]");
+}
+
+function readRecordArgs(args) {
+  const usage = new Error(
+    "Usage: node scripts/test-updates.cjs closed-record --version-code <number> --commit <sha>",
+  );
+  if (args.length !== 4 || args[0] !== "--version-code" || args[2] !== "--commit") throw usage;
+  const versionCode = Number(args[1]);
+  const commit = args[3];
+  if (!Number.isSafeInteger(versionCode) || versionCode <= 0 || !/^[0-9a-f]{7,40}$/.test(commit)) {
+    throw usage;
+  }
+  return { versionCode, commit };
+}
+
+/** The record of a closed-test build, made only from the commit it was built
+ *  from and with the closed track's runtime version. */
+function closedBuildRecord({ versionCode, commit, head, runtimeVersion, parts }) {
+  if (!head.startsWith(commit)) {
+    throw new Error(
+      `This tree is at ${head.slice(0, 12)}, not ${commit}. Check out the commit the build was made from (clean) and run this again.`,
+    );
+  }
+  if (runtimeVersion !== CLOSED_UPDATES.runtimeVersion) {
+    throw new Error(
+      `The closed track's runtime version is ${runtimeVersion}, not ${CLOSED_UPDATES.runtimeVersion}.`,
+    );
+  }
+  return { versionCode, runtimeVersion, commit, parts };
+}
+
+/** The environment `eas build` is started with: eas.json has requireCommit,
+ *  which also counts untracked files; the tree was checked, and this names the
+ *  same local folders to it. */
+function closedBuildEnvironment(current) {
+  return {
+    ...current,
+    GIT_CONFIG_COUNT: "1",
+    GIT_CONFIG_KEY_0: "core.excludesFile",
+    GIT_CONFIG_VALUE_0: LOCAL_ONLY_PATHS,
+  };
+}
+
+function cleanTreeStatus() {
+  return git(
+    "-c",
+    "core.quotepath=false",
+    "-c",
+    `core.excludesFile=${LOCAL_ONLY_PATHS}`,
+    "status",
+    "--porcelain",
+    "-uall",
+  );
+}
+
+async function closedBuild(args) {
+  const { run: start } = readBuildArgs(args);
+  checkTree(cleanTreeStatus());
+  enterTestBuildEnvironment("closed");
+  const config = readConfig();
+  if (config.runtimeVersion !== CLOSED_UPDATES.runtimeVersion) {
+    throw new Error(
+      `The closed track resolves to ${config.runtimeVersion}, not ${CLOSED_UPDATES.runtimeVersion}.`,
+    );
+  }
+  const { version } = require("../eas.json").cli;
+  const commit = git("log", "-1", "--format=%h").trim();
+  const shown = [
+    `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.excludesFile GIT_CONFIG_VALUE_0=${LOCAL_ONLY_PATHS}`,
+    `npx --yes eas-cli@${version} ${closedBuildArgs().join(" ")}`,
+  ].join(" \\\n  ");
+  console.log(
+    `Closed-test build from commit ${commit}, runtime version ${config.runtimeVersion}:\n  ${shown}`,
+  );
+  if (!start) {
+    console.log("\nNothing was started. Run again with --run to start it.");
+    return;
+  }
+  const npx = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js");
+  run(
+    "The cloud build",
+    process.execPath,
+    [npx, "--yes", `eas-cli@${version}`, ...closedBuildArgs()],
+    {
+      env: closedBuildEnvironment(process.env),
+    },
+  );
+  console.log(
+    `\nWhen the build has finished, from this same commit (${commit}):\n  node scripts/test-updates.cjs closed-record --version-code <its version code> --commit ${commit}`,
+  );
+}
+
+async function closedRecord(args) {
+  const { versionCode, commit } = readRecordArgs(args);
+  checkTree(cleanTreeStatus());
+  const head = git("rev-parse", "HEAD").trim();
+  enterTestBuildEnvironment("closed");
+  const config = readConfig();
+  const record = closedBuildRecord({
+    versionCode,
+    commit,
+    head,
+    runtimeVersion: config.runtimeVersion,
+    parts: await phoneLevelParts("closed"),
+  });
+  fs.writeFileSync(CLOSED_BUILD_FILE, `${JSON.stringify(record, null, 2)}\n`);
+  console.log(
+    `Recorded closed-test build ${versionCode} (${record.runtimeVersion}, ${Object.keys(record.parts).length} phone-level parts) in scripts/closed-test-build.json. Commit that file.`,
+  );
+}
+
 module.exports = {
+  closedBuildArgs,
+  closedBuildEnvironment,
+  closedBuildRecord,
+  readBuildArgs,
+  readRecordArgs,
   androidProblems,
   checkBuild,
   checkPush,
@@ -459,11 +622,15 @@ if (require.main === module) {
     push: () => push(args),
     "before-build": beforeBuild,
     "after-build": afterBuild,
+    "closed-build": () => closedBuild(args),
+    "closed-record": () => closedRecord(args),
   };
   const chosen = Object.hasOwn(commands, command ?? "") ? commands[command] : null;
   (chosen
     ? chosen()
-    : Promise.reject(new Error("Commands: push, before-build, after-build"))
+    : Promise.reject(
+        new Error("Commands: push, before-build, after-build, closed-build, closed-record"),
+      )
   ).catch((error) => {
     console.error(`\nStopped. ${error.message}`);
     process.exitCode = 1;

@@ -21,7 +21,7 @@ const tool = require("../../scripts/test-updates.cjs") as {
     runtimeVersion: string;
     parts: Parts;
   }) => void;
-  readPushArgs: (args: string[]) => { note: string | null };
+  readPushArgs: (args: string[]) => { note: string | null; track: string };
   checkTree: (status: string) => void;
   updateArgs: (input: { note: string; inputDir: string }) => string[];
   testBuildEnvironment: (current: Record<string, string>, note?: string) => Record<string, string>;
@@ -93,9 +93,14 @@ describe("the build guard", () => {
 });
 
 describe("the push command", () => {
-  it("takes a note and nothing else", () => {
-    expect(tool.readPushArgs([])).toEqual({ note: null });
-    expect(tool.readPushArgs(["--note", "emulator check 1"])).toEqual({ note: "emulator check 1" });
+  // Since the closed test's track (2027-01-01) it also says which track: the
+  // test one unless --track closed is given (closedTrackUpdates.test.ts).
+  it("takes a note and nothing else, for the test track", () => {
+    expect(tool.readPushArgs([])).toEqual({ note: null, track: "test" });
+    expect(tool.readPushArgs(["--note", "emulator check 1"])).toEqual({
+      note: "emulator check 1",
+      track: "test",
+    });
   });
 
   it.each([
