@@ -308,3 +308,35 @@ belonged to another tester), and no build or over-the-air push was made.
   button path that navigates before its run is held): that path would land on
   Home instead of the game. Not checked on a phone.
 - **Not verified.** That a link actually opens these routes on a phone.
+
+## F12. A Daily record that stopped the app opening
+
+- **Cause.** The Daily parsers accepted any real calendar date and any finite
+  time. `held.lastFinishedDate: "9999-12-31"` passed, and the streak's offer
+  (`addDays`) then made "10000-01-03", which `daysBetween` refuses, so Home
+  threw on every launch. `anchor.timeMs: 1e300` passed too, and the guard's
+  date from it was "NaN-NaN-NaN", leaving the Daily on "loading".
+  `streak.ts` itself has no parser; it only does the date arithmetic.
+- **Tests** (`__tests__/domain/daily/dailyRecordFuzz.test.ts`): the report's
+  two records are cut down (the held streak and the anchor are dropped), and a
+  seeded fuzz of 3,000 damaged records (dates from 0001 to 9999 and an
+  impossible 30 February; times of 0, -1, 1e300, the largest Date and beyond;
+  damaged uptime and boot counts) times four readings (online; same
+  switch-on offline; a restart with the clock back a day at UTC-12; no uptime
+  at UTC+14) runs everything Home and the Daily do with a record (guard,
+  streak view, finish, restore, removal, week row, day counts, try expiry,
+  pruning) without a throw. Both failed on the unfixed code ("Not a daily
+  date: 0NaN-NaN-NaN").
+- **Fix.** `isDailyDate` (used only by the parsers) now also requires a date
+  from 1900-01-01 to 2999-12-31, so every saved date is covered: streak,
+  held, bridged, the guard's latest date, result keys, a saved Daily try's
+  date and the statistics' first-open date. A new `isDailyTime` bounds the
+  anchor's `timeMs` and `wallMs` to the same dates; `uptimeMs` and `bootCount`
+  must be null or non-negative within that bound. A value outside is damage
+  and falls back field by field, as before.
+- **Rulings.** The range starts in 1900, not 1970, so that no value a phone
+  clock can produce (a dead clock reads 1970, and a time zone west of UTC then
+  gives 31 December 1969) is refused: that would be a new fault of the F1
+  kind. It ends in 2999 so that the days the game adds to a date keep four-digit
+  years. If wrong: a player whose phone clock reads after 2999 loses the
+  affected saved field; no phone clock does that.

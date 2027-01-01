@@ -8,7 +8,12 @@ import {
 import { DAILY_RESULT_KEEP_DAYS, dailyVersionById } from "../../config/daily";
 import { INITIAL_AD_PACE, type AdPace } from "../../domain/adPace";
 import { BOARD_SIZE } from "../../domain/board";
-import { daysBetween, isDailyDate, type DailyDate } from "../../domain/daily/dailyDate";
+import {
+  daysBetween,
+  isDailyDate,
+  isDailyTime,
+  type DailyDate,
+} from "../../domain/daily/dailyDate";
 import { EMPTY_GUARD, type GuardAnchor, type GuardState } from "../../domain/daily/dateGuard";
 import { EMPTY_STREAK, type StreakState } from "../../domain/daily/streak";
 import { GAME_STATE_VERSION } from "../../domain/game";
@@ -747,17 +752,21 @@ function parseStreak(value: unknown): StreakState {
   };
 }
 
-function isFiniteOrNull(value: unknown): value is number | null {
-  return value === null || isFiniteNumber(value);
+/** A time since switched on, or a boot count: null, or a non-negative number
+ *  no larger than a saved time may be (playtest finding F12). */
+function isCountOrNull(value: unknown): value is number | null {
+  return value === null || (isFiniteNumber(value) && value >= 0 && isDailyTime(value));
 }
 
 function parseAnchor(value: unknown): GuardAnchor | null {
+  // Times outside the dates a Daily may hold are damage: a time of 1e300
+  // left the Daily on "loading" (playtest finding F12).
   if (
     !isRecord(value) ||
-    !isFiniteNumber(value.timeMs) ||
-    !isFiniteOrNull(value.uptimeMs) ||
-    !isFiniteOrNull(value.bootCount) ||
-    !isFiniteNumber(value.wallMs) ||
+    !isDailyTime(value.timeMs) ||
+    !isCountOrNull(value.uptimeMs) ||
+    !isCountOrNull(value.bootCount) ||
+    !isDailyTime(value.wallMs) ||
     typeof value.fromInternet !== "boolean"
   ) {
     return null;
