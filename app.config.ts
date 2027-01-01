@@ -240,6 +240,10 @@ const config: ExpoConfig = {
     // reminder icon is drawn by scripts/make-icons.py; the colour is the game's
     // amber (colors.accent in src/ui/theme.ts).
     ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#FFC24B" }],
+    // The closed track is made by Expo's cloud build from a fresh prebuild, so
+    // what the hand-kept android/ holds must come from here. Only that track:
+    // the test track's configuration stays exactly as build 35's.
+    ...(IS_CLOSED_TRACK ? ["./plugins/withGradleMetaspace"] : []),
   ],
   extra: {
     appEnv: APP_ENV,

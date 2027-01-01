@@ -733,3 +733,54 @@ on a channel of its own, so nothing reaches its testers before it is reviewed.
 - **Ruling.** `channel: "closed"` is set in the profile as well as in the
   configuration's request header, so Expo's build service and dashboard agree
   with what the app asks for. If wrong: none known; both name the same channel.
+
+## 3. A fresh cloud prebuild against the hand-kept `android/`
+
+- **Pre-flight.** `git archive` of `d524005` into `.local/tmp/closed-prebuild`
+  (outside the tracked tree, `node_modules` joined by a junction, removed
+  afterwards junction first), then `npx expo prebuild --platform android
+--no-install --template ./node_modules/expo/template.tgz` (the template in
+  the installed `expo` package, so nothing was downloaded) with the
+  closed-test environment (`EXPO_PUBLIC_APP_ENV=preview`,
+  `EXPO_PUBLIC_CINEMATIC_BOARD=0`, `BLASTDOWN_BUILD_PLATFORM=android`,
+  `BLASTDOWN_UPDATE_TRACK=closed`, `CI=1`). Compared with `D:\blastdown\android`
+  leaving out build leftovers (`build`, `.gradle`, `.cxx`, `.kotlin`,
+  `local.properties`). Logs: `.local/logs/closed-prebuild-{1,2}.log`.
+- **Every difference found (35 files), and what was done:**
+  - `app/build.gradle` `versionCode` 35 against 1: expected (Expo's counter
+    sets it in the cloud).
+  - `AndroidManifest.xml`: the update channel header (`test` against
+    `closed`) is expected; otherwise the same entries in another order (two
+    `tools:node="remove"` permission lines and the runtime version meta-data
+    line). Order does not matter to Android's manifest merger. Nothing done.
+  - `res/values/strings.xml` `expo_runtime_version` `test-35` against `play-36`:
+    expected; the same string otherwise, reordered.
+  - `res/values/colors.xml`: the same three colours in another order, including
+    the splash colour, so the launch screen colour kept by hand comes out the
+    same. Nothing done.
+  - `gradle.properties` `MaxMetaspaceSize=1024m` against `512m`: **matters**
+    (a build with 512m dies in `:expo-updates:kspReleaseKotlin`). Fixed through
+    configuration: `plugins/withGradleMetaspace.js`, a local plugin on
+    `expo/config-plugins` (already installed), listed in `app.config.ts` on the
+    closed track only, so the test track's configuration is unchanged. A second
+    prebuild with it gave an identical `gradle.properties`. Tests:
+    `__tests__/tooling/gradleMetaspacePlugin.test.ts` (failed before the plugin
+    existed).
+  - 30 launcher and notification pictures (`mipmap-*/ic_launcher*.webp`,
+    `drawable-*/notification_icon.png`): same sizes, same pictures, drawn from
+    the same files under `assets/` that `scripts/make-icons.py` also uses; the
+    bytes differ because the two resize differently. Measured: launcher icons
+    differ by a mean of 0.6 to 5 of 255 per channel (edge pixels); the
+    notification icons' alpha (the only thing Android draws for them) is the
+    same shape, and the large colour difference is in fully transparent pixels.
+    Nothing done: a player sees the same icons. If the owner wants the
+    hand-scaled ones in the Play build too, it would take a plugin that copies
+    them, not done here.
+- **Nothing was stopped for a download or a hand edit.**
+- **Build 35 still accepted.** With the plugin in place the read-only push
+  check still accepts a `test` push for build 35 (159 parts equal).
+- **Not checked without a real cloud build.** Whether Expo's build machine makes
+  the same `android/` (it runs its own prebuild, with the same template and
+  plugins); whether the bundle then builds and signs; whether Play accepts
+  version 36 over 8; whether the `preview` environment at Expo holds nothing
+  that overrides these values.
