@@ -3608,3 +3608,19 @@ Home can still appear late; a Jest worker that does not exit cleanly.
 02:17 UTC (build 35, kind `test`) with statistics switched off; for the last
 twenty minutes "off" was assumed, not read back. Any events in that window are
 test data, not a player.
+
+## 2027-01-01 — Google Play test build 36 made in Expo's cloud
+
+The owner answered "Start cloud build" to "Start Expo's cloud build of Google
+Play test build 36 now?". Claude set Expo's Android counter from 8 to 35 (read
+back) and started the build with `node scripts/test-updates.cjs closed-build
+--run` from commit `54f7905`. It finished at the first try, 2027-01-01 11:23
+UTC: build `94845551-2f1d-44f7-90ca-7b521a94b241`, profile `closed-test`,
+store distribution, version code 36, runtime `play-36`, channel `closed`
+(created by that build), signed with the keystore Expo already held ("Using
+Keystore from configuration", the default one; none was generated). Recorded in
+`scripts/closed-test-build.json` (99 phone-level parts).
+
+Not checked: the bundle has not run on any phone or emulator, and Google Play
+has not seen it. Expo keeps the file until 2027-01-31. Nothing is uploaded;
+the upload waits for the owner's yes.
