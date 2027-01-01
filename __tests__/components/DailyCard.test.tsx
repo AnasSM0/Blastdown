@@ -127,3 +127,19 @@ describe("DailyCard", () => {
     expect(view.getByTestId("daily-week").children).toHaveLength(7);
   });
 });
+
+// Device playtest finding 10 (planner item D7, 2027-01-01): on a slow start the
+// card first drew without its button, then grew and pushed PLAY down.
+describe("D7: the card holds its button's room while loading", () => {
+  it("draws an empty space of the button's height, with nothing to tap", async () => {
+    const { view } = await show({ status: "loading" });
+    const space = view.getByTestId("daily-action-space");
+    const ready = (await show({ status: "ready" })).view.getByTestId("daily-play");
+    const heightOf = (node: { props: { style?: unknown } }) =>
+      (Array.isArray(node.props.style)
+        ? Object.assign({}, ...node.props.style.flat())
+        : node.props.style) as { minHeight?: number };
+    expect(heightOf(space).minHeight).toBe(heightOf(ready).minHeight);
+    onlyButtons(view);
+  });
+});

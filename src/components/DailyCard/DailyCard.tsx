@@ -195,6 +195,13 @@ export function DailyCard({
         </PressableFeedback>
       ) : null}
 
+      {status === "loading" ? (
+        // The button's room, held while the Daily loads, so nothing below the
+        // card moves under the player's finger when it arrives (device
+        // playtest finding 10).
+        <View style={styles.button} accessible={false} testID="daily-action-space" />
+      ) : null}
+
       {status === "done" && nextPuzzleMs !== null ? (
         <Text style={styles.stateLine} testID="daily-next">
           {nextPuzzleLine(nextPuzzleMs)}

@@ -543,3 +543,19 @@ planner. Not recorded in `docs/DECISIONS.md`, which this task may not touch.
 - **6** (F6 residue: after a restart, offline, with the clock exactly one day
   ahead, rule 3 accepts the next day and today's try can close): this is the
   design's existing rule 3 limit on the forward side; not changed.
+
+## D7. Home's Daily card grew under the finger (device finding 10)
+
+- **Cause.** While the Daily loads the card has no button; when it arrives the
+  card grows and PLAY below it moves down.
+- **Test.** `DailyCard.test.tsx` "D7": a loading card draws an empty space with
+  the button's own style (the same `minHeight`) and nothing to tap. Failed on
+  the unfixed code (no such space).
+- **Fix.** While `status` is `loading` the card holds an empty view styled as
+  its button. No other look change.
+- **Ruling and limit.** The restore offer row cannot be held: whether there is
+  an offer is only known once the record is read, and it appears at that read,
+  which comes before the date check that ends `loading`. Reserving it for every
+  player would make the card shrink instead for most of them. If wrong: a
+  player with a restore offer on a very slow start can still see the card grow
+  by the offer row. Not checked on a phone.

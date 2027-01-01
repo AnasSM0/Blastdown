@@ -2,8 +2,7 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { StyleSheet, type ViewStyle } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
-import { RunEndPanel } from "../../src/components/modals/RunEndPanel";
-import { CONTINUE_NO_AD_LINE } from "../../src/components/modals/RunEndPanel";
+import { RunEndPanel, CONTINUE_NO_AD_LINE } from "../../src/components/modals/RunEndPanel";
 import { spacing } from "../../src/ui/theme";
 
 function panel(overrides: Partial<Parameters<typeof RunEndPanel>[0]> = {}) {
