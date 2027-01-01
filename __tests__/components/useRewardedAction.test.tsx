@@ -264,6 +264,39 @@ describe("useRewardedAction", () => {
       expect(shows).toHaveLength(0);
     });
 
+    // Review of the retest leftovers, Important 1: the game's save step ends
+    // by silencing the sound for the advertisement; given up during the save,
+    // the sound must come back once the save is done.
+    it("given up during the save, what the save step silenced is restored after it", async () => {
+      const { service } = heldAds();
+      let silenced = false;
+      let saved: () => void = () => {};
+      const beforeShow = async () => {
+        await new Promise<void>((resolve) => {
+          saved = resolve;
+        });
+        silenced = true;
+      };
+      const afterShow = () => {
+        silenced = false;
+      };
+      const { result } = await renderHook(
+        () => useRewardedAction({ beforeShow, afterShow }),
+        { wrapper: wrapperFor(service) },
+      );
+      await act(async () => {
+        void result.current.run("rewarded_continue", { apply: () => true });
+      });
+      await act(async () => {
+        result.current.giveUp();
+      });
+      await act(async () => {
+        saved();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(silenced).toBe(false);
+    });
+
     it("a request begun after it keeps the gate when the given-up one settles", async () => {
       const { service, shows } = heldAds();
       const { result } = await renderHook(() => useRewardedAction(), {

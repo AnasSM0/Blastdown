@@ -195,8 +195,18 @@ export function useRewardedAction(options: RewardedActionOptions = {}): Rewarded
       const shown = (async (): Promise<RewardedResult> => {
         try {
           await beforeShow?.();
-          // Given up while the run was being saved: nothing is asked for.
-          if (givenUp) return "unavailable";
+          // Given up while the run was being saved: nothing is asked for. The
+          // save step may have silenced the game for the advertisement after
+          // the give-up restored it, so it is restored once more (review of
+          // the retest leftovers, Important 1).
+          if (givenUp) {
+            try {
+              afterShow?.();
+            } catch (error) {
+              reportCaught("reward", error, { placement, phase: "after_show" });
+            }
+            return "unavailable";
+          }
           result = await adService.showRewarded(placement, {
             onEarned,
             stillWanted: () => !givenUp && (handlers.stillWanted?.() ?? true),

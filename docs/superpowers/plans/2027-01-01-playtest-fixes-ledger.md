@@ -1262,3 +1262,17 @@ for a tap nobody wants any more for the next tap (device item D1).
   answers is still bounded by its 120-second limit.
 - Spec section 2 (the continue) gained one sentence saying the exits work
   during the wait.
+
+## Independent review of the retest leftovers
+
+One fresh reviewer (Fable 5.2, read-only) over `a93918b..c538af1`. Nothing
+Critical.
+
+- Important 1, fixed: a CONTINUE request given up while the run was still
+  being saved (the step before the advertisement) got its sound back at the
+  give-up, but the save step then silenced it for the advertisement, and
+  nothing restored it: the next run or the results had no sound until the app
+  was left and reopened. Test (failed first): `useRewardedAction` "given up
+  during the save, what the save step silenced is restored after it". Fix: a
+  request given up during the save restores the sound once more when the save
+  ends, and asks for nothing.
