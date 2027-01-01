@@ -468,6 +468,22 @@ function migrateClassicState(state: unknown): unknown {
   };
 }
 
+/** A run stamped while the phone clock was set back to before its start, by a
+ *  version from before that was prevented: its last update is moved up to its
+ *  start, in the run and in its copy for Undo. Only that one fault is mended;
+ *  anything else stays for the full check to reject (playtest finding F1). */
+function repairClockSetBack(state: unknown): unknown {
+  const mend = (run: unknown): unknown =>
+    isRecord(run) &&
+    isNonNegativeInteger(run.startedAt) &&
+    isNonNegativeInteger(run.lastUpdatedAt) &&
+    run.lastUpdatedAt < run.startedAt
+      ? { ...run, lastUpdatedAt: run.startedAt }
+      : run;
+  const run = mend(state);
+  return isRecord(run) && isRecord(run.undo) ? { ...run, undo: mend(run.undo) } : run;
+}
+
 /** A sound run whose copy for Undo fails the check keeps going without it: the
  *  player loses one undo, not the run. The undo count is kept, and a damaged
  *  run or count is left for the full check to reject. */
@@ -533,7 +549,7 @@ export function inspectActiveRun(raw: string | null): ActiveRunParseResult {
   if (!isNonNegativeInteger(migrated.seq) || !isNonNegativeInteger(migrated.savedAt)) {
     return { kind: "invalid", reason: "invalid_envelope" };
   }
-  const state = dropDamagedUndoCopy(migrated.state);
+  const state = dropDamagedUndoCopy(repairClockSetBack(migrated.state));
   if (!isValidGameState(state)) {
     return { kind: "invalid", reason: "invalid_game_state" };
   }

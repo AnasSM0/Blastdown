@@ -269,13 +269,26 @@ describe("parseActiveRun", () => {
     ["turn/counter mismatch", { turn: 2, piecesPlaced: 1 }],
     ["negative freeze", { freezeTurnsRemaining: -1 }],
     ["invalid rng state", { rngState: 2 ** 40 }],
-    ["backwards timestamp", { startedAt: NOW, lastUpdatedAt: NOW - 1 }],
+    ["backwards timestamp with another fault", { lastUpdatedAt: NOW - 1, score: -1 }],
     ["invalid status", { status: "sleeping" }],
   ])("rejects invalid gameplay state values: %s", (_label, statePatch) => {
     const envelope = validEnvelope();
     expect(
       parseActiveRun(JSON.stringify({ ...envelope, state: { ...envelope.state, ...statePatch } })),
     ).toBeNull();
+  });
+
+  // Playtest finding F1 (2027-01-01): a clock set back to before the run's
+  // start is the only fault here, so the run is repaired, not deleted.
+  it("repairs a backwards timestamp that is the only fault", () => {
+    const envelope = validEnvelope();
+    const parsed = parseActiveRun(
+      JSON.stringify({
+        ...envelope,
+        state: { ...envelope.state, startedAt: NOW, lastUpdatedAt: NOW - 1 },
+      }),
+    );
+    expect(parsed?.state.lastUpdatedAt).toBe(NOW);
   });
 
   it("opens a run saved while a freeze still held two moves, and one with three freezes used", () => {

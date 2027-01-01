@@ -332,7 +332,7 @@ export function placePiece(
     explosions: state.explosions + expiration.explosionCount,
     rubbleCleared: state.rubbleCleared + rubbleClearedThisTurn,
     lastExplosionId: expiration.lastExplosionId ?? state.lastExplosionId,
-    lastUpdatedAt: now,
+    lastUpdatedAt: updatedAt(state, now),
   };
 
   // Check whether any current hand piece can fit. A Daily also ends once
@@ -348,6 +348,13 @@ export function placePiece(
   }
 
   return { ok: true, state: nextState, events };
+}
+
+/** The time a change to a run is stamped with. A phone clock set back must not
+ *  put it before the run's start, which the save guard would reject
+ *  (playtest finding F1, 2027-01-01). */
+function updatedAt(state: GameState, now: number): number {
+  return Math.max(state.startedAt, now);
 }
 
 /** Rewarded freeze: hold all timers for the next FREEZE_PLACEMENTS
@@ -367,7 +374,7 @@ export function activateFreeze(state: GameState, now: number): TurnResult {
     freezeTurnsRemaining: FREEZE_PLACEMENTS,
     rewardedFreezeUses: state.rewardedFreezeUses + 1,
     undo: null,
-    lastUpdatedAt: now,
+    lastUpdatedAt: updatedAt(state, now),
   };
   return {
     ok: true,
@@ -408,7 +415,7 @@ export function applyRewardedDefuse(state: GameState, now: number): TurnResult {
     rewardedDefuseUses: state.rewardedDefuseUses + 1,
     piecesDefused: state.piecesDefused + 1,
     undo: null,
-    lastUpdatedAt: now,
+    lastUpdatedAt: updatedAt(state, now),
   };
   return {
     ok: true,
@@ -433,7 +440,7 @@ export function undoLastMove(state: GameState, now: number): TurnResult {
     rewardedFreezeUses: state.rewardedFreezeUses,
     rewardedDefuseUses: state.rewardedDefuseUses,
     reviveUsed: state.reviveUsed,
-    lastUpdatedAt: now,
+    lastUpdatedAt: updatedAt(state, now),
   };
   return { ok: true, state: nextState, events: [{ type: "moveUndone" }] };
 }
@@ -471,7 +478,7 @@ export function applyRevive(state: GameState, now: number): TurnResult {
     reviveUsed: true,
     status: "playing",
     undo: null,
-    lastUpdatedAt: now,
+    lastUpdatedAt: updatedAt(state, now),
   };
   return { ok: true, state: nextState, events: [{ type: "reviveApplied", rows, columns }] };
 }
