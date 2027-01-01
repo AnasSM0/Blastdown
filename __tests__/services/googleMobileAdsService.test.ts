@@ -545,3 +545,237 @@ describe("GoogleMobileAdsService", () => {
     });
   });
 });
+
+/** Captures AppState listeners so a test can send the game to the back and
+ *  bring it to the front again. */
+function captureAppState() {
+  const handlers: ((state: string) => void)[] = [];
+  jest.spyOn(AppState, "addEventListener").mockImplementation((_type, handler) => {
+    handlers.push(handler as (state: string) => void);
+    return {
+      remove: jest.fn(() => {
+        const index = handlers.indexOf(handler as (state: string) => void);
+        if (index >= 0) handlers.splice(index, 1);
+      }),
+    } as unknown as ReturnType<typeof AppState.addEventListener>;
+  });
+  return (state: string) => [...handlers].forEach((handler) => handler(state));
+}
+
+function deferred<T>() {
+  let resolve: (value: T) => void = () => {};
+  const promise = new Promise<T>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
+
+describe("GoogleMobileAdsService playtest fixes (2027-01-01)", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  // F4: an early tap joined a preload that never shows the form, and lost the
+  // continue when the preload ended with nothing.
+  it("a tap that joins a preload ending empty starts one fresh load that asks the form", async () => {
+    const { ads, sdk, service } = harness();
+    const info = deferred<ConsentInfo>();
+    jest.mocked(sdk.requestConsentInfo).mockReturnValue(info.promise);
+
+    void service.preloadRewarded("rewarded_continue");
+    await flush();
+    let result: string | null = null;
+    const shown = service.showRewarded("rewarded_continue").then((value) => {
+      result = value;
+    });
+    await flush();
+    info.resolve(FORM_NEEDED);
+    await flush(100);
+    await emitLoaded(ads);
+
+    expect(sdk.showConsentForm).toHaveBeenCalledTimes(1);
+    expect(sdk.createRewarded).toHaveBeenCalledTimes(1);
+    ads[0].emit(RewardedAdEventType.EARNED_REWARD);
+    ads[0].emit(AdEventType.CLOSED);
+    await shown;
+    expect(result).toBe("earned");
+  });
+
+  // F5: a reward advertisement that never reports closing locked the game.
+  describe("a reward advertisement that never reports closing", () => {
+    it("answers closed, with no reward, a moment after the game is back in front", async () => {
+      jest.useFakeTimers();
+      const setAppState = captureAppState();
+      const { ads, service } = harness();
+      let result: string | null = null;
+      const shown = service.showRewarded("rewarded_freeze").then((value) => {
+        result = value;
+      });
+      await emitLoaded(ads);
+      setAppState("background");
+      setAppState("active");
+      jest.advanceTimersByTime(INTERSTITIAL_RETURN_GRACE_MS - 1);
+      await flush();
+      expect(result).toBeNull();
+      jest.advanceTimersByTime(1);
+      await flush();
+      expect(result).toBe("closed");
+      await shown;
+    });
+
+    it("still honours a genuine earned that came before the safety net", async () => {
+      jest.useFakeTimers();
+      const setAppState = captureAppState();
+      const { ads, service } = harness();
+      let result: string | null = null;
+      const shown = service.showRewarded("rewarded_freeze").then((value) => {
+        result = value;
+      });
+      await emitLoaded(ads);
+      setAppState("background");
+      ads[0].emit(RewardedAdEventType.EARNED_REWARD);
+      setAppState("active");
+      jest.advanceTimersByTime(INTERSTITIAL_RETURN_GRACE_MS);
+      await flush();
+      expect(result).toBe("earned");
+      await shown;
+    });
+
+    it("never grants when the close comes late and nothing was earned", async () => {
+      jest.useFakeTimers();
+      const setAppState = captureAppState();
+      const { ads, service } = harness();
+      const shown = service.showRewarded("rewarded_freeze");
+      await emitLoaded(ads);
+      setAppState("background");
+      setAppState("active");
+      jest.advanceTimersByTime(INTERSTITIAL_RETURN_GRACE_MS);
+      await flush();
+      // A late earned after the answer changes nothing.
+      ads[0].emit(RewardedAdEventType.EARNED_REWARD);
+      ads[0].emit(AdEventType.CLOSED);
+      await expect(shown).resolves.toBe("closed");
+    });
+
+    it("answers error when the advertisement never opens and the game stays in front", async () => {
+      jest.useFakeTimers();
+      captureAppState();
+      const { ads, service } = harness();
+      let result: string | null = null;
+      const shown = service.showRewarded("rewarded_freeze").then((value) => {
+        result = value;
+      });
+      await emitLoaded(ads);
+      jest.mocked(ads[0].show).mockReturnValue(new Promise(() => {}));
+      jest.advanceTimersByTime(60 * 60_000);
+      await flush();
+      expect(result).toBe("error");
+      await shown;
+    });
+  });
+
+  describe("consent and start that never answer", () => {
+    it("a reward tap comes back when the consent information never arrives", async () => {
+      jest.useFakeTimers();
+      const { sdk, service } = harness();
+      jest.mocked(sdk.requestConsentInfo).mockReturnValue(new Promise(() => {}));
+      let result: string | null = null;
+      void service.showRewarded("rewarded_freeze").then((value) => {
+        result = value;
+      });
+      jest.advanceTimersByTime(60_000);
+      await flush();
+      expect(result).toBe("error");
+    });
+
+    it("a reward tap comes back when the SDK never finishes starting", async () => {
+      jest.useFakeTimers();
+      const { sdk, service } = harness();
+      jest.mocked(sdk.initialize).mockReturnValue(new Promise(() => {}));
+      let result: string | null = null;
+      void service.showRewarded("rewarded_freeze").then((value) => {
+        result = value;
+      });
+      await flush();
+      jest.advanceTimersByTime(60_000);
+      await flush();
+      expect(result).toBe("error");
+    });
+
+    it("leaving a run comes back when the consent form never answers", async () => {
+      jest.useFakeTimers();
+      const { sdk, service } = harness();
+      jest.mocked(sdk.requestConsentInfo).mockResolvedValue(FORM_NEEDED);
+      jest.mocked(sdk.showConsentForm).mockReturnValue(new Promise(() => {}));
+      let done = false;
+      void service.requestConsent().then(() => {
+        done = true;
+      });
+      await flush();
+      expect(sdk.showConsentForm).toHaveBeenCalledTimes(1);
+      jest.advanceTimersByTime(10 * 60_000);
+      await flush();
+      expect(done).toBe(true);
+    });
+  });
+
+  // F14: an advertisement loaded long ago was shown anyway.
+  describe("an old loaded advertisement", () => {
+    it("a reward advertisement loaded over 55 minutes ago is loaded again", async () => {
+      jest.useFakeTimers({ now: Date.UTC(2027, 0, 1, 10) });
+      const { ads, sdk, service } = harness();
+      const preload = service.preloadRewarded("rewarded_continue");
+      await emitLoaded(ads);
+      await preload;
+
+      jest.setSystemTime(Date.UTC(2027, 0, 1, 15));
+      const shown = service.showRewarded("rewarded_continue");
+      for (let index = 0; index < 40 && ads.length < 2; index += 1) await Promise.resolve();
+      expect(sdk.createRewarded).toHaveBeenCalledTimes(2);
+      expect(ads[0].show).not.toHaveBeenCalled();
+      ads[1].emit(RewardedAdEventType.LOADED);
+      await flush();
+      expect(ads[1].show).toHaveBeenCalledTimes(1);
+      ads[1].emit(AdEventType.CLOSED);
+      await expect(shown).resolves.toBe("closed");
+    });
+
+    it("a reward advertisement is also reloaded when the clock went back since it loaded", async () => {
+      jest.useFakeTimers({ now: Date.UTC(2027, 0, 1, 10) });
+      const { ads, sdk, service } = harness();
+      const preload = service.preloadRewarded("rewarded_freeze");
+      await emitLoaded(ads);
+      await preload;
+
+      jest.setSystemTime(Date.UTC(2027, 0, 1, 9));
+      void service.showRewarded("rewarded_freeze");
+      for (let index = 0; index < 40 && ads.length < 2; index += 1) await Promise.resolve();
+      expect(sdk.createRewarded).toHaveBeenCalledTimes(2);
+    });
+
+    it("an advertisement between runs loaded over 55 minutes ago is not shown, and loads again", async () => {
+      jest.useFakeTimers({ now: Date.UTC(2027, 0, 1, 10) });
+      const h = harness();
+      await loadInterstitial(h);
+
+      jest.setSystemTime(Date.UTC(2027, 0, 1, 11));
+      await expect(h.service.showInterstitial()).resolves.toBe("unavailable");
+      expect(h.interstitials[0].show).not.toHaveBeenCalled();
+      await flush();
+      expect(h.sdk.createInterstitial).toHaveBeenCalledTimes(2);
+    });
+
+    it("a young advertisement between runs is still shown", async () => {
+      jest.useFakeTimers({ now: Date.UTC(2027, 0, 1, 10) });
+      const h = harness();
+      await loadInterstitial(h);
+      jest.setSystemTime(Date.UTC(2027, 0, 1, 10, 50));
+      const shown = h.service.showInterstitial();
+      await flush();
+      expect(h.interstitials[0].show).toHaveBeenCalledTimes(1);
+      h.interstitials[0].emit(AdEventType.CLOSED);
+      await expect(shown).resolves.toBe("shown");
+    });
+  });
+});

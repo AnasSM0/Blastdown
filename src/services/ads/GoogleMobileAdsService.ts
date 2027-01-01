@@ -10,7 +10,15 @@ import mobileAds, {
 
 import { AppState } from "react-native";
 
-import { CONSENT_INFO_WAIT_MS, INTERSTITIAL_RETURN_GRACE_MS } from "../../config/ads";
+import {
+  ADS_START_LIMIT_MS,
+  CONSENT_FORM_LIMIT_MS,
+  CONSENT_INFO_LIMIT_MS,
+  CONSENT_INFO_WAIT_MS,
+  INTERSTITIAL_RETURN_GRACE_MS,
+  LOADED_AD_MAX_AGE_MS,
+  REWARDED_OPEN_LIMIT_MS,
+} from "../../config/ads";
 import type {
   AdService,
   InterstitialResult,
@@ -119,13 +127,24 @@ function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   });
 }
 
+/** A loaded advertisement and the moment it loaded. */
+type LoadedAd = Readonly<{ ad: NativeRewardedAd; loadedAt: number }>;
+
+/** Whether a loaded advertisement is too old to show (playtest finding F14). A
+ *  clock set back since it loaded makes its age negative: also too old, or
+ *  it would be kept for ever. */
+function isStale(loaded: LoadedAd): boolean {
+  const age = Date.now() - loaded.loadedAt;
+  return age < 0 || age > LOADED_AD_MAX_AGE_MS;
+}
+
 /** Loads one native advertisement; resolves with it once loaded, or null on an
  *  error, a throw or after `LOAD_TIMEOUT_MS`. */
-function loadAd(ad: NativeRewardedAd, loadedEvent: AdEvent): Promise<NativeRewardedAd | null> {
-  return new Promise<NativeRewardedAd | null>((resolve) => {
+function loadAd(ad: NativeRewardedAd, loadedEvent: AdEvent): Promise<LoadedAd | null> {
+  return new Promise<LoadedAd | null>((resolve) => {
     let settled = false;
     let unsubscribe = () => {};
-    const finish = (value: NativeRewardedAd | null) => {
+    const finish = (value: LoadedAd | null) => {
       if (settled) return;
       settled = true;
       clearTimeout(timeout);
@@ -134,7 +153,7 @@ function loadAd(ad: NativeRewardedAd, loadedEvent: AdEvent): Promise<NativeRewar
     };
     const timeout = setTimeout(() => finish(null), LOAD_TIMEOUT_MS);
     unsubscribe = ad.addAdEventsListener(({ type }) => {
-      if (type === loadedEvent) finish(ad);
+      if (type === loadedEvent) finish({ ad, loadedAt: Date.now() });
       if (type === AdEventType.ERROR) finish(null);
     });
     try {
@@ -162,7 +181,11 @@ export function createGoogleMobileAdsService(
   unitIds: AdUnitIds,
   sdk: GoogleMobileAdsSdk = nativeSdk,
 ): AdService {
-  const pendingLoads = new Map<RewardedPlacement, Promise<NativeRewardedAd | null>>();
+  // One load per placement. `askForm` tells a tap's load from a preload's.
+  const pendingLoads = new Map<
+    RewardedPlacement,
+    { promise: Promise<LoadedAd | null>; askForm: boolean }
+  >();
   // Reset by `showPrivacyOptions`; late answers from before it are dropped.
   let generation = 0;
   let consentAnswer: boolean | null = null;
@@ -171,22 +194,44 @@ export function createGoogleMobileAdsService(
   // Set once a wait for the consent information ran out this session.
   let infoWaitSpent = false;
   let initialization: Promise<boolean> | null = null;
-  let interstitialLoad: Promise<NativeInterstitialAd | null> | null = null;
-  let loadedInterstitial: NativeInterstitialAd | null = null;
+  let interstitialLoad: Promise<LoadedAd | null> | null = null;
+  let loadedInterstitial: LoadedAd | null = null;
+
+  /** Calls `ask` safely: a throw, a rejection or no answer within `limitMs`
+   *  gives null (playtest finding F5). An answer that comes after the limit
+   *  still reaches `onAnswer`. */
+  function limited<T>(ask: () => Promise<T>, limitMs: number, onAnswer: (value: T) => void) {
+    let asked: Promise<T>;
+    try {
+      asked = ask();
+    } catch (error) {
+      asked = Promise.reject(error);
+    }
+    const answered = asked.then(
+      (value) => {
+        onAnswer(value);
+        return value;
+      },
+      () => null,
+    );
+    return within(answered, limitMs);
+  }
 
   function consentInfo(): Promise<ConsentInfo | null> {
     if (infoRequest) return infoRequest;
     const asked = generation;
-    const request = sdk.requestConsentInfo().then(
+    const request = limited(
+      () => sdk.requestConsentInfo(),
+      CONSENT_INFO_LIMIT_MS,
       (info) => {
         if (asked === generation && !info.formRequired) consentAnswer ??= info.canRequestAds;
-        return info;
       },
-      () => {
-        if (asked === generation && infoRequest === request) infoRequest = null;
-        return null;
-      },
-    );
+    ).then((info) => {
+      // A failure, or no answer in time, is not remembered: the next request
+      // asks again.
+      if (info === null && asked === generation && infoRequest === request) infoRequest = null;
+      return info;
+    });
     infoRequest = request;
     return request;
   }
@@ -194,16 +239,18 @@ export function createGoogleMobileAdsService(
   function consentForm(): Promise<boolean | null> {
     if (formRequest) return formRequest;
     const asked = generation;
-    const request = sdk.showConsentForm().then(
+    const request = limited(
+      () => sdk.showConsentForm(),
+      CONSENT_FORM_LIMIT_MS,
       (canRequestAds) => {
         if (asked === generation) consentAnswer = canRequestAds;
-        return canRequestAds;
       },
-      () => {
-        if (asked === generation && formRequest === request) formRequest = null;
-        return null;
-      },
-    );
+    ).then((canRequestAds) => {
+      if (canRequestAds === null && asked === generation && formRequest === request) {
+        formRequest = null;
+      }
+      return canRequestAds;
+    });
     formRequest = request;
     return request;
   }
@@ -234,13 +281,15 @@ export function createGoogleMobileAdsService(
 
   function initialize(): Promise<boolean> {
     if (initialization) return initialization;
-    const request = sdk.initialize().then(
-      () => true,
-      () => {
-        if (initialization === request) initialization = null;
-        return false;
-      },
-    );
+    const request = limited(
+      () => sdk.initialize().then(() => true),
+      ADS_START_LIMIT_MS,
+      () => {},
+    ).then((started) => {
+      if (started === true) return true;
+      if (initialization === request) initialization = null;
+      return false;
+    });
     initialization = request;
     return request;
   }
@@ -256,30 +305,64 @@ export function createGoogleMobileAdsService(
   function beginLoad(
     placement: RewardedPlacement,
     askForm = true,
-  ): Promise<NativeRewardedAd | null> {
+  ): { promise: Promise<LoadedAd | null>; askForm: boolean } {
     const existing = pendingLoads.get(placement);
     if (existing) return existing;
     const unitId = unitIds.rewarded[placement];
-    if (!unitId) return Promise.resolve(null);
+    if (!unitId) return { promise: Promise.resolve(null), askForm };
 
     const consent = askForm ? gatherConsent() : knownConsent();
-    const pending: Promise<NativeRewardedAd | null> = prepareForAds(consent)
+    const promise: Promise<LoadedAd | null> = prepareForAds(consent)
       .then((canRequestAds) =>
         canRequestAds ? loadAd(sdk.createRewarded(unitId), RewardedAdEventType.LOADED) : null,
       )
       .catch(() => null)
-      .then((ad) => {
-        if (!ad && !askForm && pendingLoads.get(placement) === pending) {
+      .then((loaded) => {
+        if (!loaded && !askForm && pendingLoads.get(placement) === entry) {
           pendingLoads.delete(placement);
         }
-        return ad;
+        return loaded;
       });
-    pendingLoads.set(placement, pending);
-    return pending;
+    const entry = { promise, askForm };
+    pendingLoads.set(placement, entry);
+    return entry;
+  }
+
+  /** Forget `entry` if it is still the placement's load. */
+  function forgetLoad(
+    placement: RewardedPlacement,
+    entry: { promise: Promise<LoadedAd | null> },
+  ): void {
+    if (pendingLoads.get(placement) === entry) pendingLoads.delete(placement);
+  }
+
+  /** The advertisement a tap shows: the one loading or loaded, or a fresh load.
+   *  A preload that ended with nothing (it may not ask the consent form) and
+   *  an advertisement too old to show are each followed by one fresh load that
+   *  may ask the form (playtest findings F4 and F14). */
+  async function adForTap(placement: RewardedPlacement): Promise<NativeRewardedAd | null> {
+    let entry = beginLoad(placement);
+    let loaded = await entry.promise;
+    forgetLoad(placement, entry);
+    const joinedPreload = !entry.askForm;
+    if (loaded && isStale(loaded)) {
+      loaded.ad.removeAllListeners();
+      loaded = null;
+    } else if (loaded || !joinedPreload) {
+      return loaded?.ad ?? null;
+    }
+    entry = beginLoad(placement);
+    loaded = await entry.promise;
+    forgetLoad(placement, entry);
+    return loaded?.ad ?? null;
   }
 
   async function loadInterstitial(): Promise<void> {
     const unitId = unitIds.interstitial;
+    if (loadedInterstitial && isStale(loadedInterstitial)) {
+      loadedInterstitial.ad.removeAllListeners();
+      loadedInterstitial = null;
+    }
     if (!unitId || loadedInterstitial) return;
     if (!interstitialLoad) {
       const request = prepareForAds(knownConsent())
@@ -287,12 +370,12 @@ export function createGoogleMobileAdsService(
           canRequestAds ? loadAd(sdk.createInterstitial(unitId), AdEventType.LOADED) : null,
         )
         .catch(() => null)
-        .then((ad) => {
+        .then((loaded) => {
           if (interstitialLoad === request) {
             interstitialLoad = null;
-            loadedInterstitial = ad;
+            loadedInterstitial = loaded;
           }
-          return ad;
+          return loaded;
         });
       interstitialLoad = request;
     }
@@ -302,32 +385,78 @@ export function createGoogleMobileAdsService(
   return {
     async preloadRewarded(placement) {
       if (!unitIds.rewarded[placement]) return;
-      await beginLoad(placement, false);
+      const entry = beginLoad(placement, false);
+      const loaded = await entry.promise;
+      // An old one is replaced now, so the tap finds a fresh one.
+      if (loaded && isStale(loaded)) {
+        forgetLoad(placement, entry);
+        loaded.ad.removeAllListeners();
+        await beginLoad(placement, false).promise;
+      }
     },
 
     async showRewarded(placement): Promise<RewardedResult> {
       if (!unitIds.rewarded[placement]) return "unavailable";
-      const ad = await beginLoad(placement);
-      pendingLoads.delete(placement);
+      const ad = await adForTap(placement);
       if (!ad) return "error";
 
       return new Promise<RewardedResult>((resolve) => {
         let earned = false;
         let settled = false;
         let unsubscribe = () => {};
+        let grace: ReturnType<typeof setTimeout> | null = null;
+        // Safety nets (playtest finding F5). If the close is never reported,
+        // the advertisement is taken as closed a moment after the game is back
+        // in front: a reward earned before then is still given, never one
+        // that was not. If it never opens while the game stays in front, it is
+        // taken as failed.
+        let opening: ReturnType<typeof setTimeout> | null = setTimeout(
+          () => finish("error"),
+          REWARDED_OPEN_LIMIT_MS,
+        );
+        const opened = () => {
+          if (opening) clearTimeout(opening);
+          opening = null;
+        };
+        const appState: { remove(): void } | undefined = AppState.addEventListener(
+          "change",
+          (state) => {
+            if (grace) clearTimeout(grace);
+            grace = null;
+            if (state === "active") {
+              if (!opening) {
+                grace = setTimeout(
+                  () => finish(earned ? "earned" : "closed"),
+                  INTERSTITIAL_RETURN_GRACE_MS,
+                );
+              }
+            } else {
+              opened();
+            }
+          },
+        );
         const finish = (result: RewardedResult) => {
           if (settled) return;
           settled = true;
+          opened();
+          if (grace) clearTimeout(grace);
+          // Optional: some test doubles of AppState return no subscription.
+          appState?.remove();
           unsubscribe();
           ad.removeAllListeners();
           resolve(result);
         };
         unsubscribe = ad.addAdEventsListener(({ type }) => {
+          if (type === AdEventType.OPENED) opened();
           if (type === RewardedAdEventType.EARNED_REWARD) earned = true;
           if (type === AdEventType.CLOSED) finish(earned ? "earned" : "closed");
           if (type === AdEventType.ERROR) finish("error");
         });
-        void ad.show().catch(() => finish("error"));
+        try {
+          void ad.show().catch(() => finish("error"));
+        } catch {
+          finish("error");
+        }
       });
     },
 
@@ -362,9 +491,17 @@ export function createGoogleMobileAdsService(
     },
 
     async showInterstitial(): Promise<InterstitialResult> {
-      const ad = loadedInterstitial;
-      if (!unitIds.interstitial || !ad) return "unavailable";
+      const loaded = loadedInterstitial;
+      if (!unitIds.interstitial || !loaded) return "unavailable";
       loadedInterstitial = null;
+      if (isStale(loaded)) {
+        // Too old to show (playtest finding F14): none this time, and a fresh
+        // one loads in the background for a later leave.
+        loaded.ad.removeAllListeners();
+        void loadInterstitial().catch(() => {});
+        return "unavailable";
+      }
+      const ad = loaded.ad;
 
       const result = await new Promise<InterstitialResult>((resolve) => {
         let settled = false;

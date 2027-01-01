@@ -109,3 +109,53 @@ belonged to another tester), and no build or over-the-air push was made.
 - **Pre-existing, not changed.** With `BLASTDOWN_BUILD_PLATFORM` unset, the
   production branch reads the Android units and then overwrites them with the
   iOS ones. Builds set the platform, so this does not reach a build; noted only.
+
+## F4, F5, F14. The Google adapter (`GoogleMobileAdsService.ts`)
+
+- **Causes.** F4: a tap joined a pending preload (which never shows the consent
+  form) and, when it ended with nothing, answered `error`; the CONTINUE button
+  is then gone. F5: the reward show had no safety net if Google never reported
+  closing, and consent information, SDK start and the consent form were waited
+  for without limit, so PLAY AGAIN and the reward buttons could stay locked.
+  F14: a preloaded advertisement was kept for ever, however old.
+- **Tests** (`googleMobileAdsService.test.ts`, "playtest fixes" block; 11
+  failed on the unfixed code): the F4 tap during a preload that needs the form
+  now shows the form once and the one fresh advertisement, `earned`; F5 a show
+  that never closes answers `closed` exactly `INTERSTITIAL_RETURN_GRACE_MS`
+  after the game is back in front, an `earned` before that is honoured, a late
+  `earned` after the answer changes nothing, an advertisement that never opens
+  while the game stays in front answers `error`, a consent request or SDK start
+  that never answers lets the tap come back with `error`, and leaving a run
+  comes back from a form that never answers; F14 a reward advertisement loaded
+  five hours earlier, or loaded "after" the clock was set back, is loaded again
+  and the new one shown, and an old advertisement between runs answers
+  `unavailable` and a new one loads, while one 50 minutes old is still shown.
+- **Fix.** Each pending load remembers whether it may ask the form; a tap that
+  joined a preload which ended empty, or got an advertisement too old, starts
+  one fresh load that may ask the form. Map entries are removed only if they
+  are still the same load. A loaded advertisement carries the time it loaded;
+  older than `LOADED_AD_MAX_AGE_MS` (55 minutes) or with a negative age (clock
+  set back) it is thrown away, for reward advertisements and the one between
+  runs alike. The reward show now has the between-runs safety net: once the
+  game has left the front and come back, no close within
+  `INTERSTITIAL_RETURN_GRACE_MS` answers `earned` if the reward was earned,
+  otherwise `closed`; plus an opening watchdog (`REWARDED_OPEN_LIMIT_MS`, 15 s)
+  that answers `error` if the advertisement neither reports opening nor takes
+  the game out of the front; a throw from `show()` answers `error`. Consent
+  information and SDK start are limited to 15 s each and the consent form to
+  120 s; a limit that runs out is not remembered (the next request asks again),
+  and an answer that arrives later is still kept for the session.
+- **Rulings and their cost if wrong.** (1) The watchdog relies on Google's
+  `opened` event or the app leaving the front. If a device gives neither while
+  the advertisement is really showing, the player watches it and gets no
+  reward after 15 s (`error`). Not verified on a phone. (2) The form limit is
+  120 s: a player still reading the form after that gets no advertisement this
+  time (their answer is kept for the next). (3) Reuse of the between-runs grace
+  (3 s) for the reward show: a close that Google reports more than 3 s after
+  the game is back in front would be answered as the safety net's answer
+  instead; the reward is still given if it was earned.
+- **Side effects on out-of-scope notes.** N3 (closing a reward advertisement
+  early resets the two-minute gap) is unchanged: the safety net answers as a
+  close does.
+- **Not verified.** Real Google advertisements, consent forms and their timing;
+  whether Google ever fails to report a close.
