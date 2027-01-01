@@ -579,3 +579,24 @@ planner. Not recorded in `docs/DECISIONS.md`, which this task may not touch.
   `app.config.ts` changed (turning the sitemap off there would change the
   fingerprinted configuration and stop pushes to build 35).
 - **Not verified.** Opening these links on a phone.
+
+## D9. Fast switch taps on Pause (device finding 16): not reproduced
+
+- **What was tried.** `__tests__/state/fastSettingToggles.test.tsx` "five fast
+  rounds over the four switches": the real `SettingsProvider` and
+  `useSettingToggle`, four switches tapped in turn for five rounds in one tick,
+  each tap carrying the flipped value a native switch would send. All four
+  ended flipped, in memory and in storage, on the code as it was. Different
+  settings do not overwrite each other: each change merges into the newest
+  copy. So the symptom (three switches ending where they began) was not
+  reproduced in Jest. The likely cause is below the app: the native `Switch`
+  is controlled, and on a slow emulator a tap that lands before the re-render
+  is reset to the old value; this cannot be run in Jest and was not checked on
+  a phone.
+- **Found on the way, fixed.** Settings writes were not ordered: each change
+  started its own write, so a storage that finished them out of order could
+  keep an older copy. "the last change is the one saved even when storage
+  finishes writes out of order" failed on the code as it was (music saved as
+  on). Writes now run one after another from the newest copy. Android's
+  AsyncStorage runs its writes in order, so this does not explain the symptom
+  on the emulator; it is fixed because it is cheap and certain.

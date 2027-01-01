@@ -30,6 +30,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<PersistedSettings>(() => defaultSettings());
   const [loaded, setLoaded] = useState(false);
   const loadedRef = useRef(false);
+  // The newest settings, readable outside render, and the writes in order:
+  // each starts after the one before has finished, so an older copy can never
+  // land after a newer one, whatever the storage does.
+  const settingsRef = useRef<PersistedSettings>(defaultSettings());
+  const writeChainRef = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     let cancelled = false;
@@ -49,6 +54,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       if (cancelled) {
         return;
       }
+      settingsRef.current = stored;
       setSettings(stored);
       loadedRef.current = true;
       setLoaded(true);
@@ -61,15 +67,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   const updateSettings = useCallback(
     (patch: Partial<PersistedSettings>) => {
-      setSettings((current) => {
-        const next = { ...current, ...patch };
-        if (loadedRef.current) {
-          void saveSettings(storage, next).catch((error) =>
-            reportCaught("persistence", error, { op: "saveSettings" }),
-          );
-        }
-        return next;
-      });
+      const next = { ...settingsRef.current, ...patch };
+      settingsRef.current = next;
+      setSettings(next);
+      if (loadedRef.current) {
+        writeChainRef.current = writeChainRef.current
+          .then(() => saveSettings(storage, next))
+          .catch((error: unknown) => reportCaught("persistence", error, { op: "saveSettings" }));
+      }
     },
     [storage],
   );
