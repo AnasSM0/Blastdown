@@ -3741,3 +3741,39 @@ approves it. Play still offers "Remove changes" while the review runs.
 **Open.** Store listing still on the September text and pictures; tester list
 at 8 addresses with 1 opted in (12 opted in for 14 days are needed); invite
 text and feedback form not drafted; internal testing still on build 8.
+
+## 2027-01-02 — Google approved build 36; feedback form made and linked in Play
+
+**Found.** Play Console's Submission activity lists submission 3 (sent
+2027-01-02, "Closed testing - Alpha, App Content") as "Published". The
+Publishing overview reads "Last published on January 2, 2027" and no longer
+shows anything in review; the track summary reads "Active", latest release
+36 (1.0.0). So build 36 and the four form changes passed Google's review the
+same day and are live for opted-in testers.
+
+**Owner decisions (verbatim labels).** "Draft them" (invite messages and
+feedback questions), "Create the form", "Publish it", "Save it there".
+
+**Done.**
+
+- `docs/CLOSED_TEST_TESTER_KIT.md`: join steps, four invite messages, nine
+  feedback questions.
+- A Google Form, "BlastDown closed test: your feedback", built in the owner's
+  account from those questions, published with responders "Anyone with the
+  link", no email collection, only question 1 required. Its tester link
+  served the questions with no sign-in (HTTP 200).
+- The form's tester link entered in Play Console, "Closed testing - Alpha",
+  Testers tab, field "Feedback URL or email address", and saved. Play
+  answered "Changes updated" and lists it under "Changes not yet submitted
+  for review" as "Testers: Change feedback channel". It is not sent.
+
+**Claude's call.** The form's links are kept out of this public repository
+so that strangers cannot fill the form.
+
+**Not checked.** A real answer arriving in the form's Responses; build 36 on
+any device; the first push to the `closed` channel.
+
+**Open.** Sending the feedback-link change for review needs the owner's yes.
+Store listing still on the September text and pictures; tester list at 8
+addresses with 1 opted in (12 opted in for 14 days are needed); internal
+testing still on build 8.

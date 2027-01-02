@@ -97,6 +97,11 @@ link"; the tester link was fetched with no sign-in and served the questions
 strangers cannot fill the form: the owner pastes it over "[form link]" when
 sending message 4.
 
+Also 2027-01-02, on the owner's word: the tester link was entered in Play
+Console's Testers tab ("Feedback URL or email address") and saved. Play holds
+it under "Changes not yet submitted for review"; testers see it in Play only
+after it is sent for review and approved.
+
 1. **How many days did you play BlastDown?** One / 2–3 / 4–7 / more than 7
 2. **Which phone did you play on?** Short text, for example "Redmi Note 12".
    Optional.
