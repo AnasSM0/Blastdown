@@ -90,8 +90,12 @@ addresses, no sign-in required, every question optional except the first.
 
 Status 2027-01-02: built in Google Forms in the owner's account as
 "BlastDown closed test: your feedback" (nine questions plus the two
-follow-ups under questions 5 and 6, read back in Google's preview). Not
-published yet, so there is no link for testers until the owner approves it.
+follow-ups under questions 5 and 6, read back in Google's preview).
+Published the same day on the owner's word, responders "Anyone with the
+link"; the tester link was fetched with no sign-in and served the questions
+(HTTP 200). The link itself is kept out of this public repository so that
+strangers cannot fill the form: the owner pastes it over "[form link]" when
+sending message 4.
 
 1. **How many days did you play BlastDown?** One / 2–3 / 4–7 / more than 7
 2. **Which phone did you play on?** Short text, for example "Redmi Note 12".
