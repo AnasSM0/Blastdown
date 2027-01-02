@@ -88,6 +88,11 @@ weekly thread.
 About two minutes, nine questions. Form settings: do not collect email
 addresses, no sign-in required, every question optional except the first.
 
+Status 2027-01-02: built in Google Forms in the owner's account as
+"BlastDown closed test: your feedback" (nine questions plus the two
+follow-ups under questions 5 and 6, read back in Google's preview). Not
+published yet, so there is no link for testers until the owner approves it.
+
 1. **How many days did you play BlastDown?** One / 2–3 / 4–7 / more than 7
 2. **Which phone did you play on?** Short text, for example "Redmi Note 12".
    Optional.
