@@ -3722,3 +3722,22 @@ carries build 8. The Data safety deletion question is unanswered (optional).
 
 **Not checked.** Build 36 on any device; Play's review; the first push to the
 `closed` channel.
+
+## 2027-01-02 — Build 36 and four form changes sent to Google for review
+
+**Owner decision (verbatim label).** "Send for review".
+
+**Done.** In Play Console's Publishing overview, after Play's quick checks had
+passed ("Your changes can now be sent for review"), Claude pressed "Submit 5
+changes for review" and confirmed. The page then read "Changes in review" for
+the same five items: release 36 (1.0.0) full rollout on "Closed testing -
+Alpha", "Resume track", the privacy policy link, Data safety, and the trader
+status. Play said reviews are typically completed within 7 days. Managed
+publishing is off, so the release goes to opted-in testers as soon as Google
+approves it. Play still offers "Remove changes" while the review runs.
+
+**Not checked.** Google's verdict; build 36 on any device.
+
+**Open.** Store listing still on the September text and pictures; tester list
+at 8 addresses with 1 opted in (12 opted in for 14 days are needed); invite
+text and feedback form not drafted; internal testing still on build 8.
