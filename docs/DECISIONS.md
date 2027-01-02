@@ -3675,3 +3675,50 @@ tap can appear over the results screen after "see results".
 **Statistics.** The retest had the statistics switch on for two short moments
 (10:23:52 to 10:25:07 UTC, and about 40 seconds near 10:55 UTC); events of
 build 35, kind `test`, in the window 10:21 to 12:10 UTC are test data.
+
+## 2027-01-02 — Build 36 uploaded to the Google Play closed test; forms brought up to date (not yet sent for review)
+
+**Owner decisions (verbatim labels).** "You drive it" (Claude drives Play
+Console in the app's browser pane, the owner signs in, a yes before every
+save); "Save all three (Recommended)" (release draft, Data safety rows to
+Required, privacy policy link); "Yes, applies (Recommended)" (trader status
+applies to BlastDown; Terms of Service link left empty); "Use this text
+(Recommended)" (release notes).
+
+**What Play Console already held.** Developer account Naxum Games (personal).
+A closed-test track "Closed testing - Alpha" already existed (active, 178
+countries, last release version 6 of October, superseded by internal build 8);
+no new track was made. Tester list "Blastdown testers": 8 addresses, 1 opted
+in. Ten declarations filled in September 2026; target age already "18 and
+over" only.
+
+**Done in Play Console, all saved, none sent for review.**
+
+- The owner dropped the bundle
+  (`qa-evidence/V2-PLAY/BlastDown-build36-closed-test.aab`, 123 MB, downloaded
+  from Expo; the browser tool cannot attach files over 10 MB). Play accepted
+  it as version 36 (1.0.0), target SDK 36, API 24+, signed with the same key
+  as before. Read from the file before upload: package `com.blastdown.app`,
+  update channel `closed`, runtime `play-36`, Google's sample AdMob app id.
+- Release "36 (1.0.0)" on the Alpha track at 100%, with the approved release
+  notes. Play's preview: no errors, two warnings (download size 42.4 MB
+  against 10.3 MB before; no deobfuscation file).
+- Trader status: "Yes, my trader status applies to this app".
+- Privacy policy link: from the old page
+  (`anassm0.github.io/blastdown-privacy/`, still live, no word on statistics)
+  to `https://anassm0.github.io/Blastdown/privacy-policy.html`.
+- Data safety: Approximate location, Diagnostics, App interactions and Device
+  or other IDs changed from "Users can choose" to "Data collection is
+  required", as `docs/PLAYSTORE_DATA_SAFETY.md` says since advertisements
+  between runs. Nothing else in that form was changed.
+
+Publishing overview now lists five changes not yet sent: release 36 full
+rollout, "Resume track" (was pending before this session), privacy policy,
+Data safety, trader status. Sending them for review needs the owner's yes.
+
+**Found, not changed.** The store listing still carries the September text,
+icon and pictures, not the ones approved in December. Internal testing still
+carries build 8. The Data safety deletion question is unanswered (optional).
+
+**Not checked.** Build 36 on any device; Play's review; the first push to the
+`closed` channel.
